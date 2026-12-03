@@ -1,0 +1,111 @@
+# r2_probe_tz (sql/r2_probe_tz.sql)
+# target: pg18
+# run at: 2026-12-04 05:46:50 JST (2026-12-03T20:46:50Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- オフセットの無い日時の文字列を timestamptz にするとき、セッションのタイムゾーンで解釈されるか
+-- （r2_p1_datetime で、Asia/Tokyo のセッションの '2026-12-03 12:00:00'::timestamptz が TiDB では 21:00+09 になった）
+-- 列へ入る経路ごとに、入った時刻を UTC のエポック秒で比べる。PostgreSQL では、オフセットの無い入力はセッションのタイムゾーンの時刻になる
+DROP TABLE IF EXISTS r2_tz;
+NOTICE:  00000: table "r2_tz" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1519
+DROP TABLE
+CREATE TABLE r2_tz (k TEXT PRIMARY KEY, t TIMESTAMPTZ, ts TIMESTAMP);
+CREATE TABLE
+SET TIME ZONE 'Asia/Tokyo';
+SET
+SHOW TimeZone;
+  TimeZone  
+------------
+ Asia/Tokyo
+(1 row)
+
+-- 1. 式
+SELECT '2026-12-03 12:00:00'::timestamptz AS naive_literal,
+       '2026-12-03 12:00:00+09'::timestamptz AS with_offset,
+       '2026-12-03 12:00:00'::timestamp::timestamptz AS via_timestamp,
+       '2026-12-03'::date::timestamptz AS via_date;
+     naive_literal      |      with_offset       |     via_timestamp      |        via_date        
+------------------------+------------------------+------------------------+------------------------
+ 2026-12-03 12:00:00+09 | 2026-12-03 12:00:00+09 | 2026-12-03 12:00:00+09 | 2026-12-03 00:00:00+09
+(1 row)
+
+-- 2. 列へ入れる
+INSERT INTO r2_tz (k, t) VALUES ('naive', '2026-12-03 12:00:00');
+INSERT 0 1
+INSERT INTO r2_tz (k, t) VALUES ('offset+09', '2026-12-03 12:00:00+09');
+INSERT 0 1
+INSERT INTO r2_tz (k, t) VALUES ('via_timestamp', '2026-12-03 12:00:00'::timestamp);
+INSERT 0 1
+INSERT INTO r2_tz (k, t, ts) VALUES ('ts_column', NULL, '2026-12-03 12:00:00');
+INSERT 0 1
+UPDATE r2_tz SET t = ts WHERE k = 'ts_column';
+UPDATE 1
+PREPARE r2_tz_ins(text, timestamptz) AS INSERT INTO r2_tz (k, t) VALUES ($1, $2);
+PREPARE
+EXECUTE r2_tz_ins('prepared', '2026-12-03 12:00:00');
+INSERT 0 1
+DEALLOCATE r2_tz_ins;
+DEALLOCATE
+-- 3. 入った時刻（UTC のエポック秒。東京の 12:00 は 1796266800、UTC の 12:00 は 1796299200）
+SELECT k, t, extract(epoch FROM t) AS epoch_utc FROM r2_tz ORDER BY k;
+       k       |           t            |     epoch_utc     
+---------------+------------------------+-------------------
+ naive         | 2026-12-03 12:00:00+09 | 1796266800.000000
+ offset+09     | 2026-12-03 12:00:00+09 | 1796266800.000000
+ prepared      | 2026-12-03 12:00:00+09 | 1796266800.000000
+ ts_column     | 2026-12-03 12:00:00+09 | 1796266800.000000
+ via_timestamp | 2026-12-03 12:00:00+09 | 1796266800.000000
+(5 rows)
+
+SET TIME ZONE 'UTC';
+SET
+SELECT k, t FROM r2_tz ORDER BY k;
+       k       |           t            
+---------------+------------------------
+ naive         | 2026-12-03 03:00:00+00
+ offset+09     | 2026-12-03 03:00:00+00
+ prepared      | 2026-12-03 03:00:00+00
+ ts_column     | 2026-12-03 03:00:00+00
+ via_timestamp | 2026-12-03 03:00:00+00
+(5 rows)
+
+-- 4. 条件で探す（東京の 12:00 として入れた行が見つかるか）
+SET TIME ZONE 'Asia/Tokyo';
+SET
+SELECT k FROM r2_tz WHERE t = '2026-12-03 12:00:00' ORDER BY k;
+       k       
+---------------
+ naive
+ offset+09
+ prepared
+ ts_column
+ via_timestamp
+(5 rows)
+
+SELECT k FROM r2_tz WHERE t = '2026-12-03 12:00:00+09' ORDER BY k;
+       k       
+---------------
+ naive
+ offset+09
+ prepared
+ ts_column
+ via_timestamp
+(5 rows)
+
+-- 5. 別のタイムゾーン（ずれる幅がオフセットと同じか）
+SET TIME ZONE 'America/New_York';
+SET
+SELECT '2026-12-03 12:00:00'::timestamptz AS ny_naive, extract(epoch FROM '2026-12-03 12:00:00'::timestamptz) AS ny_epoch;
+        ny_naive        |     ny_epoch      
+------------------------+-------------------
+ 2026-12-03 12:00:00-05 | 1796317200.000000
+(1 row)
+
+RESET TIME ZONE;
+RESET
+DROP TABLE r2_tz;
+DROP TABLE
+
+# psql exit code: 0

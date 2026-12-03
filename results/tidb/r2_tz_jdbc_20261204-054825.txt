@@ -1,0 +1,23 @@
+# r2_tz_jdbc java/TzJdbc.java
+# target: tidb
+# run at: 2026-12-04 05:48:15 JST (2026-12-03T20:48:15Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# jdk image: eclipse-temurin:21-jdk (eclipse-temurin@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0) openjdk version "21.0.13.1" 2026-11-17 LTS / OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS) / OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+# driver: postgresql-42.7.15.jar
+
+JVM default time zone: Asia/Tokyo
+SHOW TimeZone right after connecting: UTC
+== inserts (each one means 2026-12-03 12:00 in Tokyo)
+  (row f holds LOCALTIMESTAMP; only its offset from now() is printed below)
+== what was stored (expected epoch 1796266800 for rows a to e)
+  a setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800 (as meant), t::text 2026-12-03 03:00:00
+  b setObject(LocalDateTime 2026-12-03T12:00): epoch 1796299200 (off by 9 h), t::text 2026-12-03 12:00:00
+  c setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800 (as meant), t::text 2026-12-03 03:00:00
+  d setString("2026-12-03 12:00:00") on a timestamptz column: epoch 1796299200 (off by 9 h), t::text 2026-12-03 12:00:00
+  e literal in the SQL text: epoch 1796299200 (off by 9 h), t::text 2026-12-03 12:00:00
+  f LOCALTIMESTAMP into timestamptz: now() - t, rounded to hours = 0
+== read back through JDBC (JVM in Asia/Tokyo)
+  a: getTimestamp 2026-12-03 12:00:00.0, getObject(OffsetDateTime) 2026-12-03T03:00Z
+  c: getTimestamp 2026-12-03 12:00:00.0, getObject(OffsetDateTime) 2026-12-03T03:00Z
+
+# exit code: 0
