@@ -1,0 +1,13 @@
+# r2_par_counter-rc java/Parallel.java counter-rc 8 100
+# target: tidb
+# run at: 2026-12-03 22:00:37 JST (2026-12-03T13:00:37Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# jdk image: eclipse-temurin:21-jdk (eclipse-temurin@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0) openjdk version "21.0.13.1" 2026-11-17 LTS / OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS) / OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+# driver: postgresql-42.7.15.jar
+
+mode counter-rc, threads 8, iterations 100
+  committed: 800
+  final n 800
+  check: final n = successes ? true
+
+# exit code: 0

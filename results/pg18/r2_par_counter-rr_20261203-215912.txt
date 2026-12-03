@@ -1,0 +1,14 @@
+# r2_par_counter-rr java/Parallel.java counter-rr 8 100
+# target: pg18
+# run at: 2026-12-03 21:59:07 JST (2026-12-03T12:59:07Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# jdk image: eclipse-temurin:21-jdk (eclipse-temurin@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0) openjdk version "21.0.13.1" 2026-11-17 LTS / OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS) / OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+# driver: postgresql-42.7.15.jar
+
+mode counter-rr, threads 8, iterations 100
+  UPDATE 40001: 692
+  committed: 108
+  final n 108
+  check: final n = successes ? true
+
+# exit code: 0
