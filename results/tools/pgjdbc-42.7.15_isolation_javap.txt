@@ -1,0 +1,113 @@
+# javap -c -p -constants -classpath java/lib/postgresql-42.7.15.jar org.postgresql.jdbc.PgConnection
+# run in eclipse-temurin:21-jdk on 2026-12-03 18:37 JST; excerpt: getTransactionIsolation and setTransactionIsolation
+
+  public int getTransactionIsolation() throws java.sql.SQLException;
+    Code:
+       0: aload_0
+       1: invokevirtual #651                // Method checkClosed:()V
+       4: aconst_null
+       5: astore_1
+       6: aload_0
+       7: ldc_w         #1018               // String SHOW TRANSACTION ISOLATION LEVEL
+      10: invokevirtual #1020               // Method execSQLQuery:(Ljava/lang/String;)Ljava/sql/ResultSet;
+      13: astore_2
+      14: aload_2
+      15: invokeinterface #1023,  1         // InterfaceMethod java/sql/ResultSet.next:()Z
+      20: ifeq          31
+      23: aload_2
+      24: iconst_1
+      25: invokeinterface #1025,  2         // InterfaceMethod java/sql/ResultSet.getString:(I)Ljava/lang/String;
+      30: astore_1
+      31: aload_2
+      32: invokeinterface #1028,  1         // InterfaceMethod java/sql/ResultSet.close:()V
+      37: aload_1
+      38: ifnonnull     43
+      41: iconst_2
+      42: ireturn
+      43: aload_1
+      44: getstatic     #530                // Field java/util/Locale.US:Ljava/util/Locale;
+      47: invokevirtual #1031               // Method java/lang/String.toUpperCase:(Ljava/util/Locale;)Ljava/lang/String;
+      50: astore_1
+      51: ldc_w         #1034               // String READ COMMITTED
+      54: aload_1
+      55: invokevirtual #1036               // Method java/lang/String.equals:(Ljava/lang/Object;)Z
+      58: ifeq          63
+      61: iconst_2
+      62: ireturn
+      63: ldc_w         #1039               // String READ UNCOMMITTED
+      66: aload_1
+      67: invokevirtual #1036               // Method java/lang/String.equals:(Ljava/lang/Object;)Z
+      70: ifeq          75
+      73: iconst_1
+      74: ireturn
+      75: ldc_w         #1041               // String REPEATABLE READ
+      78: aload_1
+      79: invokevirtual #1036               // Method java/lang/String.equals:(Ljava/lang/Object;)Z
+      82: ifeq          87
+      85: iconst_4
+      86: ireturn
+      87: ldc_w         #1043               // String SERIALIZABLE
+      90: aload_1
+      91: invokevirtual #1036               // Method java/lang/String.equals:(Ljava/lang/Object;)Z
+      94: ifeq          100
+      97: bipush        8
+      99: ireturn
+     100: iconst_2
+     101: ireturn
+
+  public void setTransactionIsolation(int) throws java.sql.SQLException;
+    Code:
+       0: aload_0
+       1: invokevirtual #651                // Method checkClosed:()V
+       4: aload_0
+       5: getfield      #1                  // Field queryExecutor:Lorg/postgresql/core/QueryExecutor;
+       8: invokeinterface #941,  1          // InterfaceMethod org/postgresql/core/QueryExecutor.getTransactionState:()Lorg/postgresql/core/TransactionState;
+      13: getstatic     #945                // Field org/postgresql/core/TransactionState.IDLE:Lorg/postgresql/core/TransactionState;
+      16: if_acmpeq     40
+      19: new           #305                // class org/postgresql/util/PSQLException
+      22: dup
+      23: ldc_w         #1045               // String Cannot change transaction isolation level in the middle of a transaction.
+      26: iconst_0
+      27: anewarray     #57                 // class java/lang/Object
+      30: invokestatic  #309                // Method org/postgresql/util/GT.tr:(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
+      33: getstatic     #953                // Field org/postgresql/util/PSQLState.ACTIVE_SQL_TRANSACTION:Lorg/postgresql/util/PSQLState;
+      36: invokespecial #321                // Method org/postgresql/util/PSQLException."<init>":(Ljava/lang/String;Lorg/postgresql/util/PSQLState;)V
+      39: athrow
+      40: aload_0
+      41: iload_1
+      42: invokevirtual #1047               // Method getIsolationLevelName:(I)Ljava/lang/String;
+      45: astore_2
+      46: aload_2
+      47: ifnonnull     78
+      50: new           #305                // class org/postgresql/util/PSQLException
+      53: dup
+      54: ldc_w         #1050               // String Transaction isolation level {0} not supported.
+      57: iconst_1
+      58: anewarray     #57                 // class java/lang/Object
+      61: dup
+      62: iconst_0
+      63: iload_1
+      64: invokestatic  #259                // Method java/lang/Integer.valueOf:(I)Ljava/lang/Integer;
+      67: aastore
+      68: invokestatic  #309                // Method org/postgresql/util/GT.tr:(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
+      71: getstatic     #749                // Field org/postgresql/util/PSQLState.NOT_IMPLEMENTED:Lorg/postgresql/util/PSQLState;
+      74: invokespecial #321                // Method org/postgresql/util/PSQLException."<init>":(Ljava/lang/String;Lorg/postgresql/util/PSQLState;)V
+      77: athrow
+      78: new           #594                // class java/lang/StringBuilder
+      81: dup
+      82: invokespecial #596                // Method java/lang/StringBuilder."<init>":()V
+      85: ldc_w         #1052               // String SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL
+      88: invokevirtual #618                // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      91: aload_2
+      92: invokevirtual #618                // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      95: invokevirtual #633                // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      98: astore_3
+      99: aload_0
+     100: aload_3
+     101: invokevirtual #1054               // Method execSQLUpdate:(Ljava/lang/String;)V
+     104: getstatic     #32                 // Field LOGGER:Ljava/util/logging/Logger;
+     107: getstatic     #36                 // Field java/util/logging/Level.FINE:Ljava/util/logging/Level;
+     110: ldc_w         #1056               // String   setTransactionIsolation = {0}
+     113: aload_2
+     114: invokevirtual #50                 // Method java/util/logging/Logger.log:(Ljava/util/logging/Level;Ljava/lang/String;Ljava/lang/Object;)V
+     117: return
