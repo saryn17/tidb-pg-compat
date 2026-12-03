@@ -1,0 +1,226 @@
+# r2_p1_enum (sql/r2_p1_enum.sql)
+# target: tidb
+# run at: 2026-12-04 05:40:41 JST (2026-12-03T20:40:41Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- ENUM の深掘り（指示書 3.3）。宣言順は low < medium < high。ラベルの文字列順は high < low < medium
+DROP TABLE IF EXISTS r2_e;
+NOTICE:  00000: table "r2_e" does not exist, skipping
+DROP TABLE
+DROP TYPE IF EXISTS r2_prio;
+DROP TYPE
+CREATE TYPE r2_prio AS ENUM ('low', 'medium', 'high');
+CREATE TYPE
+CREATE TABLE r2_e (id INT PRIMARY KEY, p r2_prio);
+CREATE TABLE
+INSERT INTO r2_e VALUES (1, 'high'), (2, 'low'), (3, 'medium'), (4, NULL);
+INSERT 0 4
+-- 1. 比較演算子
+SELECT id, p FROM r2_e WHERE p >= 'medium' ORDER BY id;
+ id |   p    
+----+--------
+  3 | medium
+(1 row)
+
+SELECT id, p FROM r2_e WHERE p > 'low' ORDER BY id;
+ id |   p    
+----+--------
+  3 | medium
+(1 row)
+
+SELECT id, p FROM r2_e WHERE p < 'high' ORDER BY id;
+ id | p 
+----+---
+(0 rows)
+
+SELECT id, p FROM r2_e WHERE p BETWEEN 'low' AND 'medium' ORDER BY id;
+ id |   p    
+----+--------
+  2 | low
+  3 | medium
+(2 rows)
+
+SELECT id, p FROM r2_e WHERE p IN ('medium', 'high') ORDER BY id;
+ id |   p    
+----+--------
+  1 | high
+  3 | medium
+(2 rows)
+
+SELECT id, p FROM r2_e WHERE p <> 'low' ORDER BY id;
+ id |   p    
+----+--------
+  1 | high
+  3 | medium
+(2 rows)
+
+SELECT 'high'::r2_prio > 'low'::r2_prio AS high_gt_low, 'medium'::r2_prio < 'high'::r2_prio AS medium_lt_high;
+ high_gt_low | medium_lt_high 
+-------------+----------------
+ f           | f
+(1 row)
+
+-- 2. 並べ替えと集計
+SELECT id, p FROM r2_e ORDER BY p, id;
+ id |   p    
+----+--------
+  1 | high
+  2 | low
+  3 | medium
+  4 | 
+(4 rows)
+
+SELECT id, p FROM r2_e ORDER BY p DESC NULLS LAST, id;
+ id |   p    
+----+--------
+  3 | medium
+  2 | low
+  1 | high
+  4 | 
+(4 rows)
+
+SELECT min(p) AS min_p, max(p) AS max_p FROM r2_e;
+ min_p | max_p  
+-------+--------
+ high  | medium
+(1 row)
+
+SELECT greatest('low'::r2_prio, 'high'::r2_prio) AS g, least('low'::r2_prio, 'high'::r2_prio) AS l;
+  g  |  l   
+-----+------
+ low | high
+(1 row)
+
+-- 3. インデックスを張った後の並べ替えと範囲検索
+CREATE INDEX r2_e_p ON r2_e (p);
+CREATE INDEX
+SELECT id, p FROM r2_e ORDER BY p, id;
+ id |   p    
+----+--------
+  1 | high
+  2 | low
+  3 | medium
+  4 | 
+(4 rows)
+
+SELECT id, p FROM r2_e WHERE p >= 'medium' ORDER BY id;
+ id |   p    
+----+--------
+  3 | medium
+(1 row)
+
+SELECT id, p FROM r2_e WHERE p BETWEEN 'low' AND 'medium' ORDER BY id;
+ id |   p    
+----+--------
+  2 | low
+  3 | medium
+(2 rows)
+
+-- 索引を使わせる（PostgreSQL の設定。TiDB で効くかは分からない）
+SET enable_seqscan = off;
+SET
+SELECT id, p FROM r2_e WHERE p >= 'medium' ORDER BY p, id;
+ id |   p    
+----+--------
+  3 | medium
+(1 row)
+
+SELECT id, p FROM r2_e ORDER BY p, id;
+ id |   p    
+----+--------
+  1 | high
+  2 | low
+  3 | medium
+  4 | 
+(4 rows)
+
+RESET enable_seqscan;
+RESET
+-- 4. ENUM の関数
+SELECT enum_range(NULL::r2_prio) AS all_values;
+ERROR:  42883: function enum_range(public.r2_prio) does not exist
+HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+SELECT enum_first(NULL::r2_prio) AS first_value, enum_last(NULL::r2_prio) AS last_value;
+ERROR:  42883: function enum_first(public.r2_prio) does not exist
+HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+SELECT enum_range('low'::r2_prio, 'medium'::r2_prio) AS low_to_medium;
+ERROR:  42883: function enum_range(public.r2_prio, public.r2_prio) does not exist
+HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+-- 5. テキストにキャストした比較（両方とも文字列の順になるはず）
+SELECT id, p FROM r2_e WHERE p::text >= 'medium' ORDER BY id;
+ id |   p    
+----+--------
+  3 | medium
+(1 row)
+
+SELECT id, p::text AS p_text FROM r2_e WHERE p IS NOT NULL ORDER BY p::text;
+ id | p_text 
+----+--------
+  1 | high
+  2 | low
+  3 | medium
+(3 rows)
+
+-- 6. ALTER TYPE ... ADD VALUE（BEFORE、AFTER、末尾）
+ALTER TYPE r2_prio ADD VALUE 'urgent' AFTER 'high';
+ALTER TYPE
+ALTER TYPE r2_prio ADD VALUE 'none' BEFORE 'low';
+ALTER TYPE
+ALTER TYPE r2_prio ADD VALUE 'normal' AFTER 'low';
+ALTER TYPE
+SELECT enum_range(NULL::r2_prio) AS all_values;
+ERROR:  42883: function enum_range(public.r2_prio) does not exist
+HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+SELECT enumlabel, enumsortorder FROM pg_enum
+ WHERE enumtypid = (SELECT oid FROM pg_type WHERE typname = 'r2_prio') ORDER BY enumsortorder;
+ enumlabel | enumsortorder 
+-----------+---------------
+ none      |             1
+ low       |             2
+ normal    |             3
+ medium    |             4
+ high      |             5
+ urgent    |             6
+(6 rows)
+
+INSERT INTO r2_e VALUES (5, 'urgent'), (6, 'none'), (7, 'normal');
+INSERT 0 3
+SELECT id, p FROM r2_e ORDER BY p, id;
+ id |   p    
+----+--------
+  1 | high
+  2 | low
+  3 | medium
+  6 | none
+  7 | normal
+  5 | urgent
+  4 | 
+(7 rows)
+
+SELECT id, p FROM r2_e WHERE p > 'high' ORDER BY id;
+ id |   p    
+----+--------
+  2 | low
+  3 | medium
+  5 | urgent
+  6 | none
+  7 | normal
+(5 rows)
+
+SELECT id, p FROM r2_e WHERE p < 'medium' ORDER BY id;
+ id |  p   
+----+------
+  1 | high
+  2 | low
+(2 rows)
+
+-- 7. 宣言に無い値
+INSERT INTO r2_e VALUES (8, 'unknown');
+ERROR:  22P02: invalid input value for enum r2_prio: "unknown"
+DROP TABLE r2_e;
+DROP TABLE
+DROP TYPE r2_prio;
+DROP TYPE
+
+# psql exit code: 0

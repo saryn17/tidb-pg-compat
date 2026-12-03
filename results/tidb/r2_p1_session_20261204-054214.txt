@@ -1,0 +1,232 @@
+# r2_p1_session (sql/r2_p1_session.sql)
+# target: tidb
+# run at: 2026-12-04 05:41:53 JST (2026-12-03T20:41:53Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 1セッションで確かめるもの: アドバイザリーロックの関数、LISTEN/NOTIFY、READ ONLY、タイムアウト（指示書 5.3、5.8）
+-- 2セッションでの排他は harness/scenarios.py の p1-adv-session と p1-adv-xact、lock_timeout は p1-lock-timeout
+-- 1. アドバイザリーロックの関数
+SELECT pg_try_advisory_lock(42) AS try_lock;
+ try_lock 
+----------
+ t
+(1 row)
+
+SELECT pg_advisory_unlock(42) AS unlock;
+ unlock 
+--------
+ t
+(1 row)
+
+SELECT pg_advisory_unlock(42) AS unlock_again;
+ unlock_again 
+--------------
+ f
+(1 row)
+
+SELECT pg_advisory_lock(42);
+ pg_advisory_lock 
+------------------
+ 
+(1 row)
+
+SELECT pg_advisory_unlock_all();
+ pg_advisory_unlock_all 
+------------------------
+ 
+(1 row)
+
+SELECT pg_try_advisory_lock(1, 2) AS try_lock_two_keys;
+ try_lock_two_keys 
+-------------------
+ t
+(1 row)
+
+SELECT pg_advisory_unlock(1, 2) AS unlock_two_keys;
+ unlock_two_keys 
+-----------------
+ t
+(1 row)
+
+SELECT pg_try_advisory_lock_shared(42) AS try_shared;
+ try_shared 
+------------
+ t
+(1 row)
+
+SELECT pg_advisory_unlock_shared(42) AS unlock_shared;
+ unlock_shared 
+---------------
+ t
+(1 row)
+
+BEGIN;
+BEGIN
+SELECT pg_advisory_xact_lock(43);
+ pg_advisory_xact_lock 
+-----------------------
+ 
+(1 row)
+
+SELECT pg_try_advisory_xact_lock(44) AS try_xact_lock;
+ try_xact_lock 
+---------------
+ t
+(1 row)
+
+SELECT count(*) AS advisory_locks_held FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid();
+ advisory_locks_held 
+---------------------
+                   2
+(1 row)
+
+COMMIT;
+COMMIT
+SELECT count(*) AS advisory_locks_after_commit FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid();
+ advisory_locks_after_commit 
+-----------------------------
+                           0
+(1 row)
+
+-- 2. LISTEN と NOTIFY（同じセッションで受け取る。psql は受け取った通知を次の文の後に表示する）
+LISTEN r2_chan;
+LISTEN
+NOTIFY r2_chan, 'hello';
+NOTIFY
+Asynchronous notification "r2_chan" with payload "hello" received from server process with PID 1032956468.
+SELECT 1 AS after_notify;
+ after_notify 
+--------------
+            1
+(1 row)
+
+SELECT pg_notify('r2_chan', 'hello2');
+ pg_notify 
+-----------
+ 
+(1 row)
+
+Asynchronous notification "r2_chan" with payload "hello2" received from server process with PID 1032956468.
+SELECT 1 AS after_pg_notify;
+ after_pg_notify 
+-----------------
+               1
+(1 row)
+
+UNLISTEN r2_chan;
+UNLISTEN
+NOTIFY r2_chan, 'not received';
+NOTIFY
+SELECT 1 AS after_unlisten;
+ after_unlisten 
+----------------
+              1
+(1 row)
+
+-- 3. READ ONLY
+DROP TABLE IF EXISTS r2_ro;
+NOTICE:  00000: table "r2_ro" does not exist, skipping
+DROP TABLE
+CREATE TABLE r2_ro (id INT PRIMARY KEY);
+CREATE TABLE
+BEGIN READ ONLY;
+BEGIN
+SELECT count(*) AS rows_in_read_only FROM r2_ro;
+ rows_in_read_only 
+-------------------
+                 0
+(1 row)
+
+INSERT INTO r2_ro VALUES (1);
+ERROR:  25006: cannot execute INSERT in a read-only transaction
+ROLLBACK;
+ROLLBACK
+BEGIN READ ONLY;
+BEGIN
+CREATE TABLE r2_ro2 (id INT);
+ERROR:  25006: cannot execute CREATE TABLE in a read-only transaction
+ROLLBACK;
+ROLLBACK
+BEGIN;
+BEGIN
+SET TRANSACTION READ ONLY;
+SET
+UPDATE r2_ro SET id = 2;
+ERROR:  25006: cannot execute UPDATE in a read-only transaction
+ROLLBACK;
+ROLLBACK
+SET default_transaction_read_only = on;
+SET
+INSERT INTO r2_ro VALUES (3);
+ERROR:  25006: cannot execute INSERT in a read-only transaction
+SHOW transaction_read_only;
+ transaction_read_only 
+-----------------------
+ on
+(1 row)
+
+RESET default_transaction_read_only;
+RESET
+INSERT INTO r2_ro VALUES (4);
+INSERT 0 1
+SELECT id FROM r2_ro ORDER BY id;
+ id 
+----
+  4
+(1 row)
+
+DROP TABLE r2_ro;
+DROP TABLE
+DROP TABLE IF EXISTS r2_ro2;
+NOTICE:  00000: table "r2_ro2" does not exist, skipping
+DROP TABLE
+-- 4. タイムアウトの設定
+SHOW statement_timeout;
+ statement_timeout 
+-------------------
+ 43200000ms
+(1 row)
+
+SHOW lock_timeout;
+ lock_timeout 
+--------------
+ 0
+(1 row)
+
+SHOW idle_in_transaction_session_timeout;
+ idle_in_transaction_session_timeout 
+-------------------------------------
+ 300000ms
+(1 row)
+
+SET statement_timeout = '1s';
+SET
+SELECT pg_sleep(3);
+ERROR:  57014: canceling statement due to statement timeout
+RESET statement_timeout;
+RESET
+SELECT pg_sleep(0.1);
+ pg_sleep 
+----------
+ 
+(1 row)
+
+-- 5. idle_in_transaction_session_timeout（PostgreSQL はセッションを切る。psql はそこで終わるので最後に置く）
+SET idle_in_transaction_session_timeout = '1s';
+SET
+BEGIN;
+BEGIN
+SELECT 1 AS in_transaction;
+ in_transaction 
+----------------
+              1
+(1 row)
+
+\! sleep 3
+SELECT 2 AS after_idle;
+FATAL:  25P03: terminating connection due to idle-in-transaction timeout
+SSL connection has been closed unexpectedly
+connection to server was lost
+
+# psql exit code: 2

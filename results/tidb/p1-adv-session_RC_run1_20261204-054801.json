@@ -1,0 +1,409 @@
+{
+ "target": "tidb",
+ "scenario": "p1-adv-session",
+ "level": "READ COMMITTED",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "A",
+  "B"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "SELECT 1 AS no_prep;\n no_prep \n---------\n       1\n(1 row)\n\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "SELECT pg_advisory_lock(7001);",
+   "output": [
+    "SELECT pg_advisory_lock(7001);",
+    " pg_advisory_lock ",
+    "------------------",
+    " ",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 2.071,
+   "first_output_at": 2.072,
+   "done_at": 2.338,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "SELECT pg_try_advisory_lock(7001) AS b_try;",
+   "output": [
+    "SELECT pg_try_advisory_lock(7001) AS b_try;",
+    " b_try ",
+    "-------",
+    " f",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 2.338,
+   "first_output_at": 2.339,
+   "done_at": 2.604,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "B",
+   "sql": "SELECT pg_advisory_lock(7001);",
+   "output": [
+    "SELECT pg_advisory_lock(7001);",
+    " pg_advisory_lock ",
+    "------------------",
+    " ",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 2.604,
+   "first_output_at": 2.605,
+   "waited": true,
+   "awaited_from": 7.879,
+   "done_at": 7.977,
+   "completed": true
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "A",
+   "sql": "SELECT pg_advisory_unlock(7001) AS a_unlock;",
+   "output": [
+    "SELECT pg_advisory_unlock(7001) AS a_unlock;",
+    " a_unlock ",
+    "----------",
+    " t",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 7.616,
+   "first_output_at": 7.618,
+   "done_at": 7.879,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "result of step 3 is shown there",
+   "output": []
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "A",
+   "sql": "SELECT pg_try_advisory_lock(7001) AS a_try_while_b_holds;",
+   "output": [
+    "SELECT pg_try_advisory_lock(7001) AS a_try_while_b_holds;",
+    " a_try_while_b_holds ",
+    "---------------------",
+    " f",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 7.977,
+   "first_output_at": 7.979,
+   "done_at": 8.223,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "SELECT pg_advisory_unlock(7001) AS b_unlock;",
+   "output": [
+    "SELECT pg_advisory_unlock(7001) AS b_unlock;",
+    " b_unlock ",
+    "----------",
+    " t",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 8.223,
+   "first_output_at": 8.226,
+   "done_at": 8.47,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    1.6708043000107864,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    1.8700588000065181,
+    " ready "
+   ],
+   [
+    1.8701959000027273,
+    "-------"
+   ],
+   [
+    1.8702858000033302,
+    "     1"
+   ],
+   [
+    1.8703270000114571,
+    "(1 row)"
+   ],
+   [
+    1.8703406999993604,
+    ""
+   ],
+   [
+    1.8704415000102017,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    1.8705031999998027,
+    "@@DONE 0@@"
+   ],
+   [
+    2.0723473000107333,
+    "SELECT pg_advisory_lock(7001);"
+   ],
+   [
+    2.3368698000122095,
+    " pg_advisory_lock "
+   ],
+   [
+    2.3371301000006497,
+    "------------------"
+   ],
+   [
+    2.3371563000109745,
+    " "
+   ],
+   [
+    2.337313700001687,
+    "(1 row)"
+   ],
+   [
+    2.3373916999989888,
+    ""
+   ],
+   [
+    2.337505700008478,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    2.337543800007552,
+    "@@DONE 1@@"
+   ],
+   [
+    7.618273700005375,
+    "SELECT pg_advisory_unlock(7001) AS a_unlock;"
+   ],
+   [
+    7.879084900007001,
+    " a_unlock "
+   ],
+   [
+    7.879274400009308,
+    "----------"
+   ],
+   [
+    7.879293000005418,
+    " t"
+   ],
+   [
+    7.879362400009995,
+    "(1 row)"
+   ],
+   [
+    7.879371600007289,
+    ""
+   ],
+   [
+    7.879410300010932,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    7.879439800002729,
+    "@@DONE 4@@"
+   ],
+   [
+    7.979016400000546,
+    "SELECT pg_try_advisory_lock(7001) AS a_try_while_b_holds;"
+   ],
+   [
+    8.222908700001426,
+    " a_try_while_b_holds "
+   ],
+   [
+    8.22303040001134,
+    "---------------------"
+   ],
+   [
+    8.223042500001611,
+    " f"
+   ],
+   [
+    8.22305430000415,
+    "(1 row)"
+   ],
+   [
+    8.223059900003136,
+    ""
+   ],
+   [
+    8.223184500006028,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    8.223211800010176,
+    "@@DONE 6@@"
+   ],
+   [
+    8.472867700009374,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    1.8724246000056155,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.0703237999987323,
+    " ready "
+   ],
+   [
+    2.0704380000097444,
+    "-------"
+   ],
+   [
+    2.0704523000022164,
+    "     1"
+   ],
+   [
+    2.0705132000002777,
+    "(1 row)"
+   ],
+   [
+    2.0705231000029016,
+    ""
+   ],
+   [
+    2.070598600010271,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.0706409999984317,
+    "@@DONE 0@@"
+   ],
+   [
+    2.339292300006491,
+    "SELECT pg_try_advisory_lock(7001) AS b_try;"
+   ],
+   [
+    2.603312500010361,
+    " b_try "
+   ],
+   [
+    2.6034279000014067,
+    "-------"
+   ],
+   [
+    2.603463700012071,
+    " f"
+   ],
+   [
+    2.6034801000059815,
+    "(1 row)"
+   ],
+   [
+    2.6035411000048043,
+    ""
+   ],
+   [
+    2.603611099999398,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    2.6036453999986406,
+    "@@DONE 2@@"
+   ],
+   [
+    2.6054260000091745,
+    "SELECT pg_advisory_lock(7001);"
+   ],
+   [
+    7.97634829999879,
+    " pg_advisory_lock "
+   ],
+   [
+    7.976498600008199,
+    "------------------"
+   ],
+   [
+    7.976527300008456,
+    " "
+   ],
+   [
+    7.976588900011848,
+    "(1 row)"
+   ],
+   [
+    7.976601300004404,
+    ""
+   ],
+   [
+    7.976679700004752,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    7.97675440000603,
+    "@@DONE 3@@"
+   ],
+   [
+    8.225559300000896,
+    "SELECT pg_advisory_unlock(7001) AS b_unlock;"
+   ],
+   [
+    8.469717400002992,
+    " b_unlock "
+   ],
+   [
+    8.469835800002329,
+    "----------"
+   ],
+   [
+    8.469856900002924,
+    " t"
+   ],
+   [
+    8.469926400008262,
+    "(1 row)"
+   ],
+   [
+    8.469937800007756,
+    ""
+   ],
+   [
+    8.469987200005562,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    8.470045800000662,
+    "@@DONE 7@@"
+   ],
+   [
+    8.735349800001131,
+    "\\q"
+   ]
+  ]
+ }
+}

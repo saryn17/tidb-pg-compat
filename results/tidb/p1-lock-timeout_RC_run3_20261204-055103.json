@@ -1,0 +1,370 @@
+{
+ "target": "tidb",
+ "scenario": "p1-lock-timeout",
+ "level": "READ COMMITTED",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "A",
+  "B"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "DROP TABLE IF EXISTS r2_items;\nDROP TABLE\nCREATE TABLE r2_items (id INT PRIMARY KEY, qty INT NOT NULL, version INT NOT NULL);\nCREATE TABLE\nINSERT INTO r2_items VALUES (1, 1, 0);\nINSERT 0 1\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 2.174,
+   "first_output_at": 2.176,
+   "done_at": 2.376,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "A",
+   "sql": "UPDATE r2_items SET qty = 5 WHERE id = 1;",
+   "output": [
+    "UPDATE r2_items SET qty = 5 WHERE id = 1;",
+    "UPDATE 1"
+   ],
+   "sent_at": 2.376,
+   "first_output_at": 2.378,
+   "done_at": 2.58,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "B",
+   "sql": "SET lock_timeout = '1s';",
+   "output": [
+    "SET lock_timeout = '1s';",
+    "SET"
+   ],
+   "sent_at": 2.58,
+   "first_output_at": 2.581,
+   "done_at": 2.771,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 2.771,
+   "first_output_at": 2.772,
+   "done_at": 2.962,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "B",
+   "sql": "UPDATE r2_items SET qty = 7 WHERE id = 1;",
+   "output": [
+    "UPDATE r2_items SET qty = 7 WHERE id = 1;",
+    "ERROR:  55P03: canceling statement due to lock timeout"
+   ],
+   "sent_at": 2.962,
+   "first_output_at": 2.964,
+   "done_at": 4.164,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 4.164,
+   "first_output_at": 4.166,
+   "done_at": 4.37,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "nothing was waiting (the earlier step had already finished)",
+   "output": []
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "ROLLBACK;",
+   "output": [
+    "ROLLBACK;",
+    "ROLLBACK"
+   ],
+   "sent_at": 4.37,
+   "first_output_at": 4.372,
+   "done_at": 4.6,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 9,
+   "brief": 9,
+   "session": "A",
+   "sql": "SELECT qty FROM r2_items WHERE id = 1;",
+   "output": [
+    "SELECT qty FROM r2_items WHERE id = 1;",
+    " qty ",
+    "-----",
+    "   5",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 4.6,
+   "first_output_at": 4.602,
+   "done_at": 4.803,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    1.7809691000002204,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    1.9804745000001276,
+    " ready "
+   ],
+   [
+    1.980587199999718,
+    "-------"
+   ],
+   [
+    1.9806055999943055,
+    "     1"
+   ],
+   [
+    1.9807142000063322,
+    "(1 row)"
+   ],
+   [
+    1.9807393999944907,
+    ""
+   ],
+   [
+    1.9808387999946717,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    1.9808961999951862,
+    "@@DONE 0@@"
+   ],
+   [
+    2.175988899994991,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    2.375631799994153,
+    "BEGIN"
+   ],
+   [
+    2.3757949999999255,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    2.3758615999977337,
+    "@@DONE 1@@"
+   ],
+   [
+    2.3775287000025855,
+    "UPDATE r2_items SET qty = 5 WHERE id = 1;"
+   ],
+   [
+    2.5793700000067474,
+    "UPDATE 1"
+   ],
+   [
+    2.5794897000014316,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    2.5795255999983056,
+    "@@DONE 2@@"
+   ],
+   [
+    4.166082199997618,
+    "COMMIT;"
+   ],
+   [
+    4.369948799998383,
+    "COMMIT"
+   ],
+   [
+    4.370016100001521,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    4.370117800004664,
+    "@@DONE 6@@"
+   ],
+   [
+    4.6021999999939,
+    "SELECT qty FROM r2_items WHERE id = 1;"
+   ],
+   [
+    4.802486900007352,
+    " qty "
+   ],
+   [
+    4.802580000003218,
+    "-----"
+   ],
+   [
+    4.802616400003899,
+    "   5"
+   ],
+   [
+    4.802657699998235,
+    "(1 row)"
+   ],
+   [
+    4.802669600001536,
+    ""
+   ],
+   [
+    4.802712200005772,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    4.802752999996301,
+    "@@DONE 9@@"
+   ],
+   [
+    4.807381100006751,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    1.98267019999912,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.173736299999291,
+    " ready "
+   ],
+   [
+    2.173793599999044,
+    "-------"
+   ],
+   [
+    2.1739257000008365,
+    "     1"
+   ],
+   [
+    2.1740101000032155,
+    "(1 row)"
+   ],
+   [
+    2.1740265999978874,
+    ""
+   ],
+   [
+    2.174106499995105,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.1741935000027297,
+    "@@DONE 0@@"
+   ],
+   [
+    2.5810481999942567,
+    "SET lock_timeout = '1s';"
+   ],
+   [
+    2.770376300002681,
+    "SET"
+   ],
+   [
+    2.7705137000011746,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    2.7705358999955934,
+    "@@DONE 3@@"
+   ],
+   [
+    2.771979299999657,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    2.961868400001549,
+    "BEGIN"
+   ],
+   [
+    2.961979400002747,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    2.962014699995052,
+    "@@DONE 4@@"
+   ],
+   [
+    2.9637043999973685,
+    "UPDATE r2_items SET qty = 7 WHERE id = 1;"
+   ],
+   [
+    4.163938900004723,
+    "ERROR:  55P03: canceling statement due to lock timeout"
+   ],
+   [
+    4.164116800006013,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    4.164173800003482,
+    "@@DONE 5@@"
+   ],
+   [
+    4.372260000003735,
+    "ROLLBACK;"
+   ],
+   [
+    4.599791800006642,
+    "ROLLBACK"
+   ],
+   [
+    4.599919100000989,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    4.599999099998968,
+    "@@DONE 8@@"
+   ],
+   [
+    5.054292800006806,
+    "\\q"
+   ]
+  ]
+ }
+}

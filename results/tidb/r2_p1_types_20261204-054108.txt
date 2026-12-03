@@ -1,0 +1,174 @@
+# r2_p1_types (sql/r2_p1_types.sql)
+# target: tidb
+# run at: 2026-12-04 05:40:56 JST (2026-12-03T20:40:56Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 型の深掘り（指示書 3.4）。JDBC から見た型は java/P1Jdbc.java で確かめる
+DROP TABLE IF EXISTS r2_t;
+NOTICE:  00000: table "r2_t" does not exist, skipping
+DROP TABLE
+CREATE TABLE r2_t (id INT PRIMARY KEY, v SMALLINT, c CHAR(3), vc VARCHAR(3), r REAL, d DOUBLE PRECISION);
+CREATE TABLE
+INSERT INTO r2_t VALUES (1, 32767, 'a', 'a', 0.1, 0.1);
+INSERT 0 1
+-- 1. 式の結果の型
+SELECT pg_typeof(1::smallint) AS lit_smallint, pg_typeof(1::int2) AS lit_int2, pg_typeof(1) AS lit_int;
+ lit_smallint | lit_int2 | lit_int 
+--------------+----------+---------
+ integer      | integer  | integer
+(1 row)
+
+SELECT pg_typeof(v) AS col, pg_typeof(v::smallint) AS cast_col, pg_typeof(v + 1) AS plus_int, pg_typeof(v + v) AS plus_self FROM r2_t;
+   col    | cast_col | plus_int | plus_self 
+----------+----------+----------+-----------
+ smallint | integer  | integer  | integer
+(1 row)
+
+SELECT pg_typeof(sum(v)) AS sum_t, pg_typeof(avg(v)) AS avg_t, pg_typeof(count(*)) AS count_t, pg_typeof(max(v)) AS max_t FROM r2_t;
+ sum_t  |  avg_t  | count_t |  max_t   
+--------+---------+---------+----------
+ bigint | numeric | bigint  | smallint
+(1 row)
+
+-- 2. SMALLINT の範囲を超える式（列を通らない）
+SELECT v + 1 AS v_plus_1 FROM r2_t;
+ v_plus_1 
+----------
+    32768
+(1 row)
+
+SELECT v + v AS v_plus_v FROM r2_t;
+ v_plus_v 
+----------
+    65534
+(1 row)
+
+SELECT v * 2::smallint AS v_times_2 FROM r2_t;
+ v_times_2 
+-----------
+     65534
+(1 row)
+
+SELECT 32768::smallint AS s1;
+  s1   
+-------
+ 32768
+(1 row)
+
+SELECT (-32769)::smallint AS s2;
+   s2   
+--------
+ -32769
+(1 row)
+
+SELECT 2147483648::smallint AS s3;
+ERROR:  22003: integer out of range
+SELECT '40000'::smallint AS s4;
+  s4   
+-------
+ 40000
+(1 row)
+
+SELECT CAST(40000 AS smallint) AS s5;
+  s5   
+-------
+ 40000
+(1 row)
+
+-- 3. 列への代入（第1ラウンドの Case 1 の再確認）
+UPDATE r2_t SET v = v + 1 WHERE id = 1;
+ERROR:  22003: smallint out of range
+INSERT INTO r2_t (id, v) VALUES (2, 40000);
+ERROR:  22003: smallint out of range
+SELECT id, v FROM r2_t ORDER BY id;
+ id |   v   
+----+-------
+  1 | 32767
+(1 row)
+
+-- 4. INTEGER と BIGINT のオーバーフロー
+SELECT 2147483647 + 1 AS int_overflow;
+ERROR:  22003: integer out of range
+SELECT 2147483647::int * 2 AS int_mul;
+ERROR:  22003: integer out of range
+SELECT (-2147483648)::int / (-1) AS int_div;
+ERROR:  22003: integer out of range
+SELECT 9223372036854775807 + 1 AS bigint_overflow;
+ERROR:  22003: bigint out of range
+SELECT 9223372036854775807::bigint * 2 AS bigint_mul;
+ERROR:  22003: bigint out of range
+SELECT sum(x) AS sum_int, pg_typeof(sum(x)) AS sum_type FROM (VALUES (2147483647), (1)) AS t(x);
+  sum_int   | sum_type 
+------------+----------
+ 2147483648 | bigint
+(1 row)
+
+SELECT abs((-2147483648)::int) AS abs_min_int;
+ERROR:  22003: integer out of range
+-- 5. CHAR(n)（公式: VARCHAR として保存し、空白で埋めない）
+SELECT 'a'::char(3) = 'a  ' AS eq_padded, 'a'::char(3) = 'a' AS eq_plain, 'a '::varchar = 'a' AS varchar_trailing;
+ eq_padded | eq_plain | varchar_trailing 
+-----------+----------+------------------
+ f         | t        | f
+(1 row)
+
+SELECT length('a'::char(3)) AS len, octet_length('a'::char(3)) AS octets, 'a'::char(3) || 'b' AS concat;
+ len | octets | concat 
+-----+--------+--------
+   1 |      1 | ab
+(1 row)
+
+SELECT '[' || c || ']' AS c_bracket, length(c) AS c_len, c = 'a  ' AS c_eq_padded, c = vc AS c_eq_vc FROM r2_t WHERE id = 1;
+ c_bracket | c_len | c_eq_padded | c_eq_vc 
+-----------+-------+-------------+---------
+ [a]       |     1 | f           | t
+(1 row)
+
+SELECT pg_typeof(c) AS c_type, pg_typeof('a'::char(3)) AS lit_type FROM r2_t WHERE id = 1;
+      c_type       |     lit_type      
+-------------------+-------------------
+ character varying | character varying
+(1 row)
+
+SELECT 'abcd'::char(3) AS truncated_cast;
+ truncated_cast 
+----------------
+ abc
+(1 row)
+
+INSERT INTO r2_t (id, c) VALUES (3, 'abcd');
+ERROR:  22001: value too long for type character varying(3)
+INSERT INTO r2_t (id, c) VALUES (4, 'ab ');
+INSERT 0 1
+SELECT id, '[' || c || ']' AS c_bracket FROM r2_t WHERE id IN (3, 4) ORDER BY id;
+ id | c_bracket 
+----+-----------
+  4 | [ab ]
+(1 row)
+
+-- 6. REAL（公式: DOUBLE PRECISION として保存）
+SELECT r, d, r = d AS r_eq_d, r = 0.1 AS r_eq_lit, r::numeric AS r_numeric FROM r2_t WHERE id = 1;
+  r  |  d  | r_eq_d | r_eq_lit | r_numeric 
+-----+-----+--------+----------+-----------
+ 0.1 | 0.1 | t      | t        |       0.1
+(1 row)
+
+SELECT pg_typeof(r) AS r_type, pg_typeof(r + 1) AS r_plus_type FROM r2_t WHERE id = 1;
+      r_type      |   r_plus_type    
+------------------+------------------
+ double precision | double precision
+(1 row)
+
+SELECT 0.1::real AS real_lit, 16777217::real AS real_big, 1e39::real AS real_over;
+ERROR:  22P02: invalid input syntax for type NUMERIC: "1e39"
+SELECT 0.1::real + 0.2::real AS real_sum, 0.1::float8 + 0.2::float8 AS double_sum;
+      real_sum       |     double_sum      
+---------------------+---------------------
+ 0.30000000000000004 | 0.30000000000000004
+(1 row)
+
+DROP TABLE r2_t;
+DROP TABLE
+
+# psql exit code: 0

@@ -1,0 +1,66 @@
+# p1jdbc java/P1Jdbc.java
+# target: tidb
+# run at: 2026-12-04 05:42:25 JST (2026-12-03T20:42:25Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# jdk image: eclipse-temurin:21-jdk (eclipse-temurin@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0) openjdk version "21.0.13.1" 2026-11-17 LTS / OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS) / OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+# driver: postgresql-42.7.15.jar
+
+== 1. ENUM through JDBC
+  p: getColumnType VARCHAR, getColumnTypeName text, getColumnClassName java.lang.String, getObject java.lang.String high
+  p_text: getColumnType VARCHAR, getColumnTypeName text, getColumnClassName java.lang.String, getObject java.lang.String high
+  getString: high
+  WHERE p = ? with setString("high"): error 42883 ERROR: operator does not exist: public.r2_j_prio = character varying /   Hint: No operator matches the given name and argument types. You might need to add explicit type casts.
+  WHERE p = ?::r2_j_prio with setString("high"): 1
+== 2. ResultSetMetaData of expressions
+  v: getColumnType SMALLINT, getColumnTypeName int2, getColumnClassName java.lang.Integer, getObject java.lang.Integer 32767
+  cast_v: getColumnType INTEGER, getColumnTypeName int4, getColumnClassName java.lang.Integer, getObject java.lang.Integer 32767
+  plus_1: getColumnType INTEGER, getColumnTypeName int4, getColumnClassName java.lang.Integer, getObject java.lang.Integer 32768
+  c: getColumnType VARCHAR, getColumnTypeName varchar, getColumnClassName java.lang.String, getObject java.lang.String a
+  r: getColumnType DOUBLE, getColumnTypeName float8, getColumnClassName java.lang.Double, getObject java.lang.Double 0.1
+  n: getColumnType NUMERIC, getColumnTypeName numeric, getColumnClassName java.math.BigDecimal, getObject java.math.BigDecimal 1.25
+  sum_v: getColumnType BIGINT, getColumnTypeName int8, getColumnClassName java.lang.Long, getObject java.lang.Long 32767
+  avg_v: getColumnType NUMERIC, getColumnTypeName numeric, getColumnClassName java.math.BigDecimal, getObject java.math.BigDecimal 32767.000000000000
+  count_all: getColumnType BIGINT, getColumnTypeName int8, getColumnClassName java.lang.Long, getObject java.lang.Long 1
+  max_v: getColumnType SMALLINT, getColumnTypeName int2, getColumnClassName java.lang.Integer, getObject java.lang.Integer 32767
+== 3. getShort() outside the SMALLINT range
+  SELECT v FROM r2_j -> type int2, getString 32767, getShort 32767
+  SELECT v + 1 AS v_plus_1 FROM r2_j -> type int4, getString 32768, getShort error 22003 Bad value for type short : 32768
+  SELECT 40000::smallint AS cast_40000 -> type int4, getString 40000, getShort error 22003 Bad value for type short : 40000
+== 4. setQueryTimeout(2) on SELECT pg_sleep(30)
+  error 57014 ERROR: canceling statement due to user request
+  elapsed, rounded to whole seconds: 2
+  the connection still works: SELECT 1 -> 1
+== 5. PreparedStatement 7 times, ALTER TABLE, then 2 more times
+  execution 1: 2 columns, id=1 a=one
+  execution 2: 2 columns, id=1 a=one
+  execution 3: 2 columns, id=1 a=one
+  execution 4: 2 columns, id=1 a=one
+  execution 5: 2 columns, id=1 a=one
+  execution 6: 2 columns, id=1 a=one
+  execution 7: 2 columns, id=1 a=one
+  ALTER TABLE r2_jps ADD COLUMN b TEXT DEFAULT 'bee'
+  execution 8: 3 columns, id=1 a=one b=bee
+  execution 9: 3 columns, id=1 a=one b=bee
+== 6. timestamptz with SET TIME ZONE 'Asia/Tokyo' (the JVM runs in UTC)
+  getString: 2026-12-03 21:00:00+09
+  t::text: 2026-12-03 12:00:00
+  getObject(OffsetDateTime): 2026-12-03T12:00Z
+  getTimestamp().toInstant(): 2026-12-03T12:00:00Z
+  setObject(OffsetDateTime 2026-12-03T21:00+09:00) read back as text: 2026-12-03 12:00:00
+== 7. DatabaseMetaData
+  getDatabaseProductName: PostgreSQL
+  getDatabaseMajorVersion.Minor: 17.0
+  getTables: r2_j TABLE
+  getTables: r2_j_child TABLE
+  getTables: r2_jps TABLE
+  getColumns: id DATA_TYPE INTEGER TYPE_NAME serial COLUMN_SIZE 10 DECIMAL_DIGITS 0 NULLABLE 0 COLUMN_DEF nextval('r2_j_id_seq'::regclass) IS_AUTOINCREMENT YES
+  getColumns: v DATA_TYPE SMALLINT TYPE_NAME int2 COLUMN_SIZE 5 DECIMAL_DIGITS 0 NULLABLE 1 COLUMN_DEF null IS_AUTOINCREMENT NO
+  getColumns: p DATA_TYPE VARCHAR TYPE_NAME r2_j_prio COLUMN_SIZE 2147483647 DECIMAL_DIGITS 0 NULLABLE 1 COLUMN_DEF null IS_AUTOINCREMENT NO
+  getColumns: c DATA_TYPE VARCHAR TYPE_NAME varchar COLUMN_SIZE 3 DECIMAL_DIGITS 0 NULLABLE 1 COLUMN_DEF null IS_AUTOINCREMENT NO
+  getColumns: r DATA_TYPE DOUBLE TYPE_NAME float8 COLUMN_SIZE 17 DECIMAL_DIGITS 17 NULLABLE 1 COLUMN_DEF null IS_AUTOINCREMENT NO
+  getColumns: n DATA_TYPE NUMERIC TYPE_NAME numeric COLUMN_SIZE 10 DECIMAL_DIGITS 2 NULLABLE 1 COLUMN_DEF null IS_AUTOINCREMENT NO
+  getColumns: t DATA_TYPE TIMESTAMP TYPE_NAME timestamptz COLUMN_SIZE 35 DECIMAL_DIGITS 6 NULLABLE 1 COLUMN_DEF null IS_AUTOINCREMENT NO
+  getColumns: vc DATA_TYPE VARCHAR TYPE_NAME varchar COLUMN_SIZE 20 DECIMAL_DIGITS 0 NULLABLE 0 COLUMN_DEF 'x'::character varying IS_AUTOINCREMENT NO
+  error 42883 ERROR: function information_schema._pg_expandarray(pg_catalog.int2[]) does not exist /   Hint: No function matches the given name and argument types. You might need to add explicit type casts.
+
+# exit code: 0

@@ -1,0 +1,62 @@
+# p1-adv-session READ COMMITTED run 2/3
+# target: tidb
+# run at: 2026-12-04 05:48:01 JST (2026-12-03T20:48:01Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## p1-adv-session / READ COMMITTED  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   2.039s, done   2.307s]
+        | SELECT pg_advisory_lock(7001);
+        |  pg_advisory_lock 
+        | ------------------
+        |  
+        | (1 row)
+        | 
+step  2 B  [sent   2.307s, done   2.567s]
+        | SELECT pg_try_advisory_lock(7001) AS b_try;
+        |  b_try 
+        | -------
+        |  f
+        | (1 row)
+        | 
+step  3 B  [sent   2.567s, done   7.905s]  WAITED (no reply within threshold)
+        | SELECT pg_advisory_lock(7001);
+        |  pg_advisory_lock 
+        | ------------------
+        |  
+        | (1 row)
+        | 
+step  4 A  [sent   7.582s, done   7.843s]
+        | SELECT pg_advisory_unlock(7001) AS a_unlock;
+        |  a_unlock 
+        | ----------
+        |  t
+        | (1 row)
+        | 
+step  5 B  (record) result of step 3 is shown there
+step  6 A  [sent   7.905s, done   8.148s]
+        | SELECT pg_try_advisory_lock(7001) AS a_try_while_b_holds;
+        |  a_try_while_b_holds 
+        | ---------------------
+        |  f
+        | (1 row)
+        | 
+step  7 B  [sent   8.148s, done   8.398s]
+        | SELECT pg_advisory_unlock(7001) AS b_unlock;
+        |  b_unlock 
+        | ----------
+        |  t
+        | (1 row)
+        | 
+
+## prep
+SELECT 1 AS no_prep;
+ no_prep 
+---------
+       1
+(1 row)
+
+
+# psql exit code: 0

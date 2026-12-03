@@ -1,0 +1,29 @@
+# spring-jpa migrate
+# spring properties on the command line: spring.jpa.hibernate.ddl-auto=validate spring.flyway.default-schema=public
+# target: tidb
+# run at: 2026-12-04 05:47:02 JST (2026-12-03T20:47:02Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# jdk image: eclipse-temurin:21-jdk (eclipse-temurin@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0) openjdk version "21.0.13.1" 2026-11-17 LTS / OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS) / OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+# app: apps/spring-jpa (Spring Boot 4.2.0, pgJDBC 42.7.15)
+
+reset: dropped r2app_* tables and type
+2026-12-03T20:47:12.910Z  INFO 1 --- [           main] pgcompat.app.App                         : Starting App v0.1.0 using Java <ip> with PID 1 (/app/spring-jpa.jar started by root in /)
+2026-12-03T20:47:12.916Z  INFO 1 --- [           main] pgcompat.app.App                         : No active profile set, falling back to 1 default profile: "default"
+2026-12-03T20:47:17.452Z  INFO 1 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://<redacted>:5432/postgres?sslmode=verify-full&sslrootcert=/certs/ca-bundle.crt (PostgreSQL 17.0)
+2026-12-03T20:47:19.439Z  INFO 1 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."r2app_flyway_history" does not exist yet
+2026-12-03T20:47:19.636Z  INFO 1 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.676s)
+2026-12-03T20:47:22.067Z  INFO 1 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."r2app_flyway_history" with baseline ...
+2026-12-03T20:47:24.244Z  INFO 1 --- [           main] o.f.core.internal.command.DbBaseline     : Successfully baselined schema with version: 0
+2026-12-03T20:47:27.008Z  INFO 1 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0
+2026-12-03T20:47:27.624Z  INFO 1 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - init"
+2026-12-03T20:47:32.267Z  INFO 1 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - seed"
+2026-12-03T20:47:35.788Z  INFO 1 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema "public", now at version v2 (execution time 00:03.514s)
+2026-12-03T20:47:45.287Z  INFO 1 --- [           main] pgcompat.app.App                         : Started App in 33.238 seconds (process running for 38.876)
+
+== migrate: Flyway history after startup
+  1 v0 << Flyway Baseline >> BASELINE success=true
+  2 v1 init SQL success=true
+  3 v2 seed SQL success=true
+  tasks: [{id=1, title=t1, p=high}, {id=2, title=t2, p=low}, {id=3, title=t3, p=medium}]
+
+# exit code: 0

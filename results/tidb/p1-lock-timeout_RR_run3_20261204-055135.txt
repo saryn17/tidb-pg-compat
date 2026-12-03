@@ -1,0 +1,48 @@
+# p1-lock-timeout REPEATABLE READ run 3/3
+# target: tidb
+# run at: 2026-12-04 05:51:24 JST (2026-12-03T20:51:24Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## p1-lock-timeout / REPEATABLE READ  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   2.331s, done   2.529s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 A  [sent   2.529s, done   2.738s]
+        | UPDATE r2_items SET qty = 5 WHERE id = 1;
+        | UPDATE 1
+step  3 B  [sent   2.738s, done   2.930s]
+        | SET lock_timeout = '1s';
+        | SET
+step  4 B  [sent   2.930s, done   3.123s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  5 B  [sent   3.123s, done   4.330s]
+        | UPDATE r2_items SET qty = 7 WHERE id = 1;
+        | ERROR:  55P03: canceling statement due to lock timeout
+step  6 A  [sent   4.330s, done   4.536s]
+        | COMMIT;
+        | COMMIT
+step  7 B  (record) nothing was waiting (the earlier step had already finished)
+step  8 B  [sent   4.536s, done   4.739s]
+        | ROLLBACK;
+        | ROLLBACK
+step  9 A  [sent   4.739s, done   4.942s]
+        | SELECT qty FROM r2_items WHERE id = 1;
+        |  qty 
+        | -----
+        |    5
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS r2_items;
+DROP TABLE
+CREATE TABLE r2_items (id INT PRIMARY KEY, qty INT NOT NULL, version INT NOT NULL);
+CREATE TABLE
+INSERT INTO r2_items VALUES (1, 1, 0);
+INSERT 0 1
+
+# psql exit code: 0

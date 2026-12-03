@@ -1,0 +1,431 @@
+{
+ "target": "tidb",
+ "scenario": "p1-adv-xact",
+ "level": "READ COMMITTED",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "A",
+  "B"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "SELECT 1 AS no_prep;\n no_prep \n---------\n       1\n(1 row)\n\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 2.067,
+   "first_output_at": 2.069,
+   "done_at": 2.263,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "A",
+   "sql": "SELECT pg_advisory_xact_lock(7002);",
+   "output": [
+    "SELECT pg_advisory_xact_lock(7002);",
+    " pg_advisory_xact_lock ",
+    "-----------------------",
+    " ",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 2.263,
+   "first_output_at": 2.266,
+   "done_at": 2.547,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "B",
+   "sql": "SELECT pg_try_advisory_xact_lock(7002) AS b_try;",
+   "output": [
+    "SELECT pg_try_advisory_xact_lock(7002) AS b_try;",
+    " b_try ",
+    "-------",
+    " f",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 2.547,
+   "first_output_at": 2.549,
+   "done_at": 2.813,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 2.813,
+   "first_output_at": 2.815,
+   "done_at": 3.013,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "B",
+   "sql": "SELECT pg_advisory_xact_lock(7002);",
+   "output": [
+    "SELECT pg_advisory_xact_lock(7002);",
+    " pg_advisory_xact_lock ",
+    "-----------------------",
+    " ",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 3.013,
+   "first_output_at": 3.016,
+   "waited": true,
+   "awaited_from": 8.31,
+   "done_at": 8.447,
+   "completed": true
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 8.025,
+   "first_output_at": 8.028,
+   "done_at": 8.31,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "result of step 5 is shown there",
+   "output": []
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 8.447,
+   "first_output_at": 8.449,
+   "done_at": 8.717,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 9,
+   "brief": 9,
+   "session": "A",
+   "sql": "SELECT pg_try_advisory_xact_lock(7002) AS a_try_after_b_commit;",
+   "output": [
+    "SELECT pg_try_advisory_xact_lock(7002) AS a_try_after_b_commit;",
+    " a_try_after_b_commit ",
+    "----------------------",
+    " t",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 8.717,
+   "first_output_at": 8.72,
+   "done_at": 9.044,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    1.669483499994385,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    1.8644548000011127,
+    " ready "
+   ],
+   [
+    1.8645976999978302,
+    "-------"
+   ],
+   [
+    1.8646203999960562,
+    "     1"
+   ],
+   [
+    1.8647252999944612,
+    "(1 row)"
+   ],
+   [
+    1.864804600001662,
+    ""
+   ],
+   [
+    1.8648804999975255,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    1.8649382000003243,
+    "@@DONE 0@@"
+   ],
+   [
+    2.0688852000021143,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    2.2631669999973383,
+    "BEGIN"
+   ],
+   [
+    2.2632697999943048,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    2.2632886999926995,
+    "@@DONE 1@@"
+   ],
+   [
+    2.265772400001879,
+    "SELECT pg_advisory_xact_lock(7002);"
+   ],
+   [
+    2.546837100002449,
+    " pg_advisory_xact_lock "
+   ],
+   [
+    2.5469822000013664,
+    "-----------------------"
+   ],
+   [
+    2.547003300001961,
+    " "
+   ],
+   [
+    2.547021999998833,
+    "(1 row)"
+   ],
+   [
+    2.5470425999956205,
+    ""
+   ],
+   [
+    2.5471586999919964,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    2.547247399998014,
+    "@@DONE 2@@"
+   ],
+   [
+    8.027637199993478,
+    "COMMIT;"
+   ],
+   [
+    8.310006300001987,
+    "COMMIT"
+   ],
+   [
+    8.310145499999635,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    8.31019409999135,
+    "@@DONE 6@@"
+   ],
+   [
+    8.719613900000695,
+    "SELECT pg_try_advisory_xact_lock(7002) AS a_try_after_b_commit;"
+   ],
+   [
+    9.043563100000028,
+    " a_try_after_b_commit "
+   ],
+   [
+    9.043728699994972,
+    "----------------------"
+   ],
+   [
+    9.043750199998613,
+    " t"
+   ],
+   [
+    9.04384869999194,
+    "(1 row)"
+   ],
+   [
+    9.043867600004887,
+    ""
+   ],
+   [
+    9.043923399993218,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    9.043965899996692,
+    "@@DONE 9@@"
+   ],
+   [
+    9.04950939999253,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    1.866842599993106,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.0664192999975057,
+    " ready "
+   ],
+   [
+    2.0665560999914305,
+    "-------"
+   ],
+   [
+    2.066636200004723,
+    "     1"
+   ],
+   [
+    2.066705599994748,
+    "(1 row)"
+   ],
+   [
+    2.0667253999999957,
+    ""
+   ],
+   [
+    2.066774199993233,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.066796600003727,
+    "@@DONE 0@@"
+   ],
+   [
+    2.5493715000047814,
+    "SELECT pg_try_advisory_xact_lock(7002) AS b_try;"
+   ],
+   [
+    2.8130095999949845,
+    " b_try "
+   ],
+   [
+    2.81304629999795,
+    "-------"
+   ],
+   [
+    2.813140199999907,
+    " f"
+   ],
+   [
+    2.81325459999789,
+    "(1 row)"
+   ],
+   [
+    2.8132654999935767,
+    ""
+   ],
+   [
+    2.8133132999937516,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    2.813345999995363,
+    "@@DONE 3@@"
+   ],
+   [
+    2.815416199999163,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    3.0132320999982767,
+    "BEGIN"
+   ],
+   [
+    3.013375900001847,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    3.0134243999928003,
+    "@@DONE 4@@"
+   ],
+   [
+    3.015599699996528,
+    "SELECT pg_advisory_xact_lock(7002);"
+   ],
+   [
+    8.446490699992864,
+    " pg_advisory_xact_lock "
+   ],
+   [
+    8.446561399992788,
+    "-----------------------"
+   ],
+   [
+    8.446578100003535,
+    " "
+   ],
+   [
+    8.44659110000066,
+    "(1 row)"
+   ],
+   [
+    8.446597100002691,
+    ""
+   ],
+   [
+    8.446614799991949,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    8.446630799997365,
+    "@@DONE 5@@"
+   ],
+   [
+    8.448882800003048,
+    "COMMIT;"
+   ],
+   [
+    8.71690210000088,
+    "COMMIT"
+   ],
+   [
+    8.716963099999703,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    8.717002099991078,
+    "@@DONE 8@@"
+   ],
+   [
+    9.30666729999939,
+    "\\q"
+   ]
+  ]
+ }
+}

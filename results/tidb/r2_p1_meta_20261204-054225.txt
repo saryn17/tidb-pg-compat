@@ -1,0 +1,137 @@
+# r2_p1_meta (sql/r2_p1_meta.sql)
+# target: tidb
+# run at: 2026-12-04 05:42:14 JST (2026-12-03T20:42:14Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- メタデータの細部（指示書 3.5）。JDBC の DatabaseMetaData は java/P1Jdbc.java、pg_dump は別に流す
+\pset null '(null)'
+Null display is "(null)".
+DROP TABLE IF EXISTS r2_md_child;
+NOTICE:  00000: table "r2_md_child" does not exist, skipping
+DROP TABLE
+DROP TABLE IF EXISTS r2_md;
+NOTICE:  00000: table "r2_md" does not exist, skipping
+DROP TABLE
+DROP TYPE IF EXISTS r2_md_kind;
+DROP TYPE
+CREATE TYPE r2_md_kind AS ENUM ('a', 'b');
+CREATE TYPE
+CREATE TABLE r2_md (
+  id SERIAL PRIMARY KEY,
+  ident INT GENERATED ALWAYS AS IDENTITY,
+  s SMALLINT DEFAULT 1,
+  c CHAR(3),
+  vc VARCHAR(20) NOT NULL DEFAULT 'x',
+  n NUMERIC(10,2),
+  r REAL,
+  t TIMESTAMPTZ DEFAULT now(),
+  k r2_md_kind,
+  j JSONB,
+  b BYTEA
+);
+CREATE TABLE
+CREATE TABLE r2_md_child (id INT PRIMARY KEY, md_id INT REFERENCES r2_md (id) ON DELETE CASCADE);
+CREATE TABLE
+CREATE INDEX r2_md_vc ON r2_md (vc);
+CREATE INDEX
+-- 1. information_schema.columns
+SELECT column_name, ordinal_position AS pos, data_type, udt_name, column_default, is_nullable, is_identity, identity_generation,
+       character_maximum_length AS char_len, numeric_precision AS num_prec, numeric_scale AS num_scale, datetime_precision AS dt_prec
+  FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'r2_md' ORDER BY ordinal_position;
+ column_name | pos |        data_type         |  udt_name   |          column_default           | is_nullable | is_identity | identity_generation | char_len | num_prec | num_scale | dt_prec 
+-------------+-----+--------------------------+-------------+-----------------------------------+-------------+-------------+---------------------+----------+----------+-----------+---------
+ id          |   1 | integer                  | int4        | nextval('r2_md_id_seq'::regclass) | NO          | NO          | (null)              |   (null) |       32 |         0 |  (null)
+ ident       |   2 | integer                  | int4        | (null)                            | NO          | YES         | ALWAYS              |   (null) |       32 |         0 |  (null)
+ s           |   3 | smallint                 | int2        | 1                                 | YES         | NO          | (null)              |   (null) |       16 |         0 |  (null)
+ c           |   4 | character varying        | varchar     | (null)                            | YES         | NO          | (null)              |        3 |   (null) |    (null) |  (null)
+ vc          |   5 | character varying        | varchar     | 'x'::character varying            | NO          | NO          | (null)              |       20 |   (null) |    (null) |  (null)
+ n           |   6 | numeric                  | numeric     | (null)                            | YES         | NO          | (null)              |   (null) |       10 |         2 |  (null)
+ r           |   7 | double precision         | float8      | (null)                            | YES         | NO          | (null)              |   (null) |       53 |    (null) |  (null)
+ t           |   8 | timestamp with time zone | timestamptz | now()                             | YES         | NO          | (null)              |   (null) |   (null) |    (null) |       6
+ k           |   9 | USER-DEFINED             | r2_md_kind  | (null)                            | YES         | NO          | (null)              |   (null) |   (null) |    (null) |  (null)
+ j           |  10 | jsonb                    | jsonb       | (null)                            | YES         | NO          | (null)              |   (null) |   (null) |    (null) |  (null)
+ b           |  11 | bytea                    | bytea       | (null)                            | YES         | NO          | (null)              |   (null) |   (null) |    (null) |  (null)
+(11 rows)
+
+-- 2. 制約とキー（NOT NULL の CHECK は除く。PostgreSQL 17 は内部番号入りの名前で毎回変わり、18 は列名から付ける）
+SELECT constraint_name, constraint_type FROM information_schema.table_constraints
+ WHERE table_schema = 'public' AND table_name IN ('r2_md', 'r2_md_child') AND constraint_name NOT LIKE '%not\_null'
+ ORDER BY table_name, constraint_type, constraint_name;
+    constraint_name     | constraint_type 
+------------------------+-----------------
+ r2_md_pkey             | PRIMARY KEY
+ r2_md_child_md_id_fkey | FOREIGN KEY
+ r2_md_child_pkey       | PRIMARY KEY
+(3 rows)
+
+SELECT count(*) AS not_null_checks FROM information_schema.table_constraints
+ WHERE table_schema = 'public' AND table_name IN ('r2_md', 'r2_md_child') AND constraint_name LIKE '%not\_null';
+ not_null_checks 
+-----------------
+               0
+(1 row)
+
+SELECT constraint_name, table_name, column_name, ordinal_position FROM information_schema.key_column_usage
+ WHERE table_schema = 'public' AND table_name IN ('r2_md', 'r2_md_child') ORDER BY table_name, constraint_name, ordinal_position;
+    constraint_name     | table_name  | column_name | ordinal_position 
+------------------------+-------------+-------------+------------------
+ r2_md_pkey             | r2_md       | id          |                1
+ r2_md_child_md_id_fkey | r2_md_child | md_id       |                1
+ r2_md_child_pkey       | r2_md_child | id          |                1
+(3 rows)
+
+SELECT constraint_name, unique_constraint_name, update_rule, delete_rule FROM information_schema.referential_constraints
+ WHERE constraint_schema = 'public' AND constraint_name LIKE 'r2_md%' ORDER BY constraint_name;
+    constraint_name     | unique_constraint_name | update_rule | delete_rule 
+------------------------+------------------------+-------------+-------------
+ r2_md_child_md_id_fkey | r2_md_pkey             | NO ACTION   | CASCADE
+(1 row)
+
+-- 3. pg_catalog
+SELECT a.attname, format_type(a.atttypid, a.atttypmod) AS formatted, a.attnotnull, a.attidentity
+  FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+ WHERE n.nspname = 'public' AND c.relname = 'r2_md' AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum;
+ attname |        formatted         | attnotnull | attidentity 
+---------+--------------------------+------------+-------------
+ id      | integer                  | t          | 
+ ident   | integer                  | t          | a
+ s       | smallint                 | f          | 
+ c       | character varying(3)     | f          | 
+ vc      | character varying(20)    | t          | 
+ n       | numeric(10,2)            | f          | 
+ r       | double precision         | f          | 
+ t       | timestamp with time zone | f          | 
+ k       | r2_md_kind               | f          | 
+ j       | jsonb                    | f          | 
+ b       | bytea                    | f          | 
+(11 rows)
+
+SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'r2_md' ORDER BY indexname;
+ indexname  |                            indexdef                             
+------------+-----------------------------------------------------------------
+ r2_md_pkey | CREATE UNIQUE INDEX r2_md_pkey ON public.r2_md USING btree (id)
+ r2_md_vc   | CREATE INDEX r2_md_vc ON public.r2_md USING btree (vc)
+(2 rows)
+
+SELECT pg_get_serial_sequence('r2_md', 'id') AS serial_seq, pg_get_serial_sequence('r2_md', 'ident') AS identity_seq;
+     serial_seq      |      identity_seq      
+---------------------+------------------------
+ public.r2_md_id_seq | public.r2_md_ident_seq
+(1 row)
+
+SELECT sequence_name, data_type, start_value, increment FROM information_schema.sequences
+ WHERE sequence_schema = 'public' AND sequence_name LIKE 'r2_md%' ORDER BY sequence_name;
+ sequence_name | data_type | start_value | increment 
+---------------+-----------+-------------+-----------
+ r2_md_id_seq  | integer   |           1 |         1
+(1 row)
+
+DROP TABLE r2_md_child;
+DROP TABLE
+DROP TABLE r2_md;
+DROP TABLE
+DROP TYPE r2_md_kind;
+DROP TYPE
+
+# psql exit code: 0

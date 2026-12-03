@@ -1,0 +1,316 @@
+# r2_p1_ident (sql/r2_p1_ident.sql)
+# target: tidb
+# run at: 2026-12-04 05:41:33 JST (2026-12-03T20:41:33Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 識別子、スキーマ、照合順序、NULL の並び順（指示書 5.4）
+\pset null '(null)'
+Null display is "(null)".
+-- 1. 識別子の大文字小文字
+DROP TABLE IF EXISTS "R2User";
+NOTICE:  00000: table "R2User" does not exist, skipping
+DROP TABLE
+DROP TABLE IF EXISTS r2user;
+NOTICE:  00000: table "r2user" does not exist, skipping
+DROP TABLE
+CREATE TABLE "R2User" (id INT PRIMARY KEY, "Name" TEXT);
+CREATE TABLE
+CREATE TABLE r2user (id INT PRIMARY KEY, name TEXT);
+CREATE TABLE
+INSERT INTO "R2User" VALUES (1, 'quoted');
+INSERT 0 1
+INSERT INTO r2user VALUES (1, 'plain');
+INSERT 0 1
+SELECT id, "Name" FROM "R2User";
+ id |  Name  
+----+--------
+  1 | quoted
+(1 row)
+
+SELECT id, name FROM r2user;
+ id | name  
+----+-------
+  1 | plain
+(1 row)
+
+SELECT id, name FROM R2User;
+ id | name  
+----+-------
+  1 | plain
+(1 row)
+
+SELECT name FROM "R2User";
+ERROR:  42703: column "name" does not exist
+HINT:  Perhaps you meant to reference the column "R2User.Name".
+SELECT table_name FROM information_schema.tables WHERE lower(table_name) = 'r2user' ORDER BY table_name;
+ table_name 
+------------
+ R2User
+ r2user
+(2 rows)
+
+DROP TABLE "R2User";
+DROP TABLE
+DROP TABLE r2user;
+DROP TABLE
+-- 2. スキーマと search_path（テナントごとにスキーマを分ける設計）
+DROP TABLE IF EXISTS r2_tenant_x.r2_doc;
+NOTICE:  00000: table "r2_doc" does not exist, skipping
+DROP TABLE
+DROP SCHEMA IF EXISTS r2_tenant_x;
+DROP SCHEMA
+DROP TABLE IF EXISTS public.r2_doc;
+NOTICE:  00000: table "r2_doc" does not exist, skipping
+DROP TABLE
+CREATE SCHEMA r2_tenant_x;
+CREATE SCHEMA
+CREATE TABLE r2_tenant_x.r2_doc (id INT PRIMARY KEY, v TEXT);
+CREATE TABLE
+CREATE TABLE public.r2_doc (id INT PRIMARY KEY, v TEXT);
+CREATE TABLE
+INSERT INTO r2_tenant_x.r2_doc VALUES (1, 'tenant x');
+INSERT 0 1
+INSERT INTO public.r2_doc VALUES (1, 'public');
+INSERT 0 1
+SHOW search_path;
+   search_path   
+-----------------
+ "$user", public
+(1 row)
+
+SELECT v FROM r2_doc;
+   v    
+--------
+ public
+(1 row)
+
+SET search_path TO r2_tenant_x, public;
+SET
+SHOW search_path;
+     search_path     
+---------------------
+ r2_tenant_x, public
+(1 row)
+
+SELECT current_schema();
+ current_schema 
+----------------
+ r2_tenant_x
+(1 row)
+
+SELECT v FROM r2_doc;
+    v     
+----------
+ tenant x
+(1 row)
+
+INSERT INTO r2_doc VALUES (2, 'unqualified insert');
+INSERT 0 1
+RESET search_path;
+RESET
+SELECT 'r2_tenant_x' AS schema_name, id, v FROM r2_tenant_x.r2_doc
+UNION ALL SELECT 'public', id, v FROM public.r2_doc ORDER BY 1, 2;
+ schema_name | id |         v          
+-------------+----+--------------------
+ public      |  1 | public
+ r2_tenant_x |  1 | tenant x
+ r2_tenant_x |  2 | unqualified insert
+(3 rows)
+
+SELECT schema_name FROM information_schema.schemata WHERE schema_name = 'r2_tenant_x';
+ schema_name 
+-------------
+ r2_tenant_x
+(1 row)
+
+DROP TABLE r2_tenant_x.r2_doc;
+DROP TABLE
+DROP SCHEMA r2_tenant_x;
+DROP SCHEMA
+DROP TABLE public.r2_doc;
+DROP TABLE
+-- 3. 文字列の比較（末尾の空白、大文字小文字）
+SELECT 'a' = 'a ' AS text_trailing, 'a'::varchar = 'a '::varchar AS varchar_trailing, 'A' = 'a' AS upper_eq_lower;
+ text_trailing | varchar_trailing | upper_eq_lower 
+---------------+------------------+----------------
+ f             | f                | f
+(1 row)
+
+SELECT 'a' < 'B' AS a_lt_upper_b, 'a' < 'b' AS a_lt_b, 'B' < 'a' AS upper_b_lt_a;
+ a_lt_upper_b | a_lt_b | upper_b_lt_a 
+--------------+--------+--------------
+ f            | t      | t
+(1 row)
+
+DROP TABLE IF EXISTS r2_u;
+NOTICE:  00000: table "r2_u" does not exist, skipping
+DROP TABLE
+CREATE TABLE r2_u (s TEXT UNIQUE, vs VARCHAR(10) UNIQUE);
+CREATE TABLE
+INSERT INTO r2_u VALUES ('a', 'a');
+INSERT 0 1
+INSERT INTO r2_u VALUES ('a ', 'a ');
+INSERT 0 1
+INSERT INTO r2_u VALUES ('A', 'A');
+INSERT 0 1
+SELECT '[' || s || ']' AS s, '[' || vs || ']' AS vs FROM r2_u ORDER BY s;
+  s   |  vs  
+------+------
+ [A]  | [A]
+ [a ] | [a ]
+ [a]  | [a]
+(3 rows)
+
+SELECT count(*) AS rows_eq_a FROM r2_u WHERE s = 'a';
+ rows_eq_a 
+-----------
+         1
+(1 row)
+
+DROP TABLE r2_u;
+DROP TABLE
+-- 4. 並び順（英字、記号、数字、ひらがな、カタカナ、漢字、半角カナ、アクセント付き）
+SELECT datcollate, datctype FROM pg_database WHERE datname = current_database();
+ datcollate | datctype 
+------------+----------
+ C          | C
+(1 row)
+
+SELECT s FROM (VALUES ('b'), ('B'), ('a'), ('A'), ('_x'), ('1'), ('あ'), ('ア'), ('亜'), ('ｱ'), ('é'), ('z'), ('い'), ('か')) AS t(s) ORDER BY s;
+ s  
+----
+ 1
+ A
+ B
+ _x
+ a
+ b
+ z
+ é
+ あ
+ い
+ か
+ ア
+ 亜
+ ｱ
+(14 rows)
+
+SELECT s FROM (VALUES ('b'), ('B'), ('a'), ('A'), ('_x'), ('1'), ('あ'), ('ア'), ('亜'), ('ｱ'), ('é'), ('z'), ('い'), ('か')) AS t(s) ORDER BY s COLLATE "C";
+ s  
+----
+ 1
+ A
+ B
+ _x
+ a
+ b
+ z
+ é
+ あ
+ い
+ か
+ ア
+ 亜
+ ｱ
+(14 rows)
+
+SELECT upper('é') AS upper_e_acute, lower('Ä') AS lower_a_umlaut, length('あいう') AS len_ja, octet_length('あいう') AS octets_ja;
+ upper_e_acute | lower_a_umlaut | len_ja | octets_ja 
+---------------+----------------+--------+-----------
+ É             | ä              |      3 |         9
+(1 row)
+
+-- 5. LIKE と ILIKE
+SELECT 'Tokyo' LIKE 'tok%' AS like_lower, 'Tokyo' LIKE 'Tok%' AS like_exact, 'Tokyo' ILIKE 'tok%' AS ilike;
+ like_lower | like_exact | ilike 
+------------+------------+-------
+ f          | t          | t
+(1 row)
+
+SELECT 'a_b' LIKE 'a\_b' AS escaped_underscore, 'axb' LIKE 'a\_b' AS escaped_no_match, 'TOKYO' ~* 'tokyo' AS regex_ci, 'ÉCOLE' ILIKE 'école' AS ilike_accent;
+ escaped_underscore | escaped_no_match | regex_ci | ilike_accent 
+--------------------+------------------+----------+--------------
+ t                  | f                | t        | t
+(1 row)
+
+SELECT 'あいう' LIKE 'あ%' AS like_ja, 'アイウ' ILIKE 'あ%' AS ilike_kana;
+ like_ja | ilike_kana 
+---------+------------
+ t       | f
+(1 row)
+
+-- 6. NULL の並び順（PostgreSQL は昇順で NULL が最後、降順で最初）
+SELECT v FROM (VALUES (2), (NULL), (1)) AS t(v) ORDER BY v;
+   v    
+--------
+      1
+      2
+ (null)
+(3 rows)
+
+SELECT v FROM (VALUES (2), (NULL), (1)) AS t(v) ORDER BY v DESC;
+   v    
+--------
+ (null)
+      2
+      1
+(3 rows)
+
+SELECT v FROM (VALUES (2), (NULL), (1)) AS t(v) ORDER BY v NULLS FIRST;
+   v    
+--------
+ (null)
+      1
+      2
+(3 rows)
+
+SELECT v FROM (VALUES (2), (NULL), (1)) AS t(v) ORDER BY v DESC NULLS LAST;
+   v    
+--------
+      2
+      1
+ (null)
+(3 rows)
+
+DROP TABLE IF EXISTS r2_n;
+NOTICE:  00000: table "r2_n" does not exist, skipping
+DROP TABLE
+CREATE TABLE r2_n (id INT PRIMARY KEY, v INT);
+CREATE TABLE
+CREATE INDEX r2_n_v ON r2_n (v);
+CREATE INDEX
+INSERT INTO r2_n VALUES (1, 2), (2, NULL), (3, 1);
+INSERT 0 3
+SELECT id, v FROM r2_n ORDER BY v;
+ id |   v    
+----+--------
+  3 |      1
+  1 |      2
+  2 | (null)
+(3 rows)
+
+SELECT id, v FROM r2_n ORDER BY v DESC;
+ id |   v    
+----+--------
+  2 | (null)
+  1 |      2
+  3 |      1
+(3 rows)
+
+SELECT id, v FROM r2_n ORDER BY v LIMIT 1;
+ id | v 
+----+---
+  3 | 1
+(1 row)
+
+SELECT min(v) AS min_v, max(v) AS max_v FROM r2_n;
+ min_v | max_v 
+-------+-------
+     1 |     2
+(1 row)
+
+DROP TABLE r2_n;
+DROP TABLE
+
+# psql exit code: 0
