@@ -1,0 +1,23 @@
+# probe_smallint2 (sql/probe_smallint2.sql)
+# target: pg18
+# run at: 2026-12-03 18:14:06 JST (2026-12-03T09:14:06Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+SELECT pg_typeof(32768::smallint), pg_typeof(32767::smallint + 1::smallint);
+ERROR:  22003: smallint out of range
+LOCATION:  i4toi2, int.c:382
+INSERT INTO t_smallint2 VALUES (7, 32768::smallint);
+ERROR:  22003: smallint out of range
+LOCATION:  i4toi2, int.c:382
+INSERT INTO t_smallint2 SELECT 8, 32767::smallint + 1::smallint;
+ERROR:  22003: smallint out of range
+LOCATION:  int2pl, int.c:942
+SELECT id, v, pg_typeof(v) FROM t_smallint2 ORDER BY id;
+ id |   v   | pg_typeof 
+----+-------+-----------
+  1 | 32767 | smallint
+(1 row)
+
+
+# psql exit code: 0

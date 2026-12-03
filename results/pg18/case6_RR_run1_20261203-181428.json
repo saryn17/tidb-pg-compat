@@ -1,0 +1,350 @@
+{
+ "target": "pg18",
+ "scenario": "case6",
+ "level": "REPEATABLE READ",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "A",
+  "B"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "DROP TABLE IF EXISTS doctors;\nDROP TABLE\nCREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);\nCREATE TABLE\nINSERT INTO doctors VALUES ('alice', true), ('bob', true);\nINSERT 0 2\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 0.574,
+   "first_output_at": 0.576,
+   "done_at": 0.576,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 0.576,
+   "first_output_at": 0.578,
+   "done_at": 0.578,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "SELECT name FROM doctors WHERE on_call FOR UPDATE;",
+   "output": [
+    "SELECT name FROM doctors WHERE on_call FOR UPDATE;",
+    " name  ",
+    "-------",
+    " alice",
+    " bob",
+    "(2 rows)",
+    ""
+   ],
+   "sent_at": 0.578,
+   "first_output_at": 0.58,
+   "done_at": 0.581,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "SELECT name FROM doctors WHERE on_call FOR UPDATE;",
+   "output": [
+    "SELECT name FROM doctors WHERE on_call FOR UPDATE;",
+    "ERROR:  40001: could not serialize access due to concurrent update",
+    "LOCATION:  ExecLockRows, nodeLockRows.c:226"
+   ],
+   "sent_at": 0.582,
+   "first_output_at": 0.583,
+   "waited": true,
+   "awaited_from": 5.6,
+   "done_at": 5.601,
+   "completed": true
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "UPDATE doctors SET on_call = false WHERE name = 'alice';",
+   "output": [
+    "UPDATE doctors SET on_call = false WHERE name = 'alice';",
+    "UPDATE 1"
+   ],
+   "sent_at": 5.593,
+   "first_output_at": 5.595,
+   "done_at": 5.597,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 5.597,
+   "first_output_at": 5.599,
+   "done_at": 5.6,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "result of step 4 is shown there",
+   "output": []
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "ROLLBACK;",
+   "output": [
+    "ROLLBACK;",
+    "ROLLBACK"
+   ],
+   "sent_at": 5.601,
+   "first_output_at": 5.602,
+   "done_at": 5.603,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    0.5429631000006339,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.543156400002772,
+    " ready "
+   ],
+   [
+    0.5432368000037968,
+    "-------"
+   ],
+   [
+    0.5433357000001706,
+    "     1"
+   ],
+   [
+    0.5433923000018694,
+    "(1 row)"
+   ],
+   [
+    0.5434067000023788,
+    ""
+   ],
+   [
+    0.5434597999992548,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.5434872000041651,
+    "@@DONE 0@@"
+   ],
+   [
+    0.5758137000011629,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    0.5759064000012586,
+    "BEGIN"
+   ],
+   [
+    0.5760310999976355,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    0.5761023000013665,
+    "@@DONE 1@@"
+   ],
+   [
+    0.5798293999978341,
+    "SELECT name FROM doctors WHERE on_call FOR UPDATE;"
+   ],
+   [
+    0.581073400004243,
+    " name  "
+   ],
+   [
+    0.5811580000008689,
+    "-------"
+   ],
+   [
+    0.5812439000001177,
+    " alice"
+   ],
+   [
+    0.5812622000012198,
+    " bob"
+   ],
+   [
+    0.5813285999975051,
+    "(2 rows)"
+   ],
+   [
+    0.58134599999903,
+    ""
+   ],
+   [
+    0.5814137999986997,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    0.5814806999987923,
+    "@@DONE 3@@"
+   ],
+   [
+    5.595142300000589,
+    "UPDATE doctors SET on_call = false WHERE name = 'alice';"
+   ],
+   [
+    5.597023599999375,
+    "UPDATE 1"
+   ],
+   [
+    5.59712959999888,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    5.597164899998461,
+    "@@DONE 5@@"
+   ],
+   [
+    5.5989320000007865,
+    "COMMIT;"
+   ],
+   [
+    5.600256899997476,
+    "COMMIT"
+   ],
+   [
+    5.6003381999980775,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    5.600392599997576,
+    "@@DONE 6@@"
+   ],
+   [
+    5.604600300001039,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    0.5736781000014162,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.5739418000011938,
+    " ready "
+   ],
+   [
+    0.574023599998327,
+    "-------"
+   ],
+   [
+    0.5740427999990061,
+    "     1"
+   ],
+   [
+    0.5741141000034986,
+    "(1 row)"
+   ],
+   [
+    0.5741266999975778,
+    ""
+   ],
+   [
+    0.5741909999997006,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.5742125000033411,
+    "@@DONE 0@@"
+   ],
+   [
+    0.5776439999972354,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    0.5779484000013326,
+    "BEGIN"
+   ],
+   [
+    0.5780272999982117,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    0.5781133999989834,
+    "@@DONE 2@@"
+   ],
+   [
+    0.5829558000041288,
+    "SELECT name FROM doctors WHERE on_call FOR UPDATE;"
+   ],
+   [
+    5.600656200003868,
+    "ERROR:  40001: could not serialize access due to concurrent update"
+   ],
+   [
+    5.60074049999821,
+    "LOCATION:  ExecLockRows, nodeLockRows.c:226"
+   ],
+   [
+    5.600825599998643,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    5.600874199997634,
+    "@@DONE 4@@"
+   ],
+   [
+    5.602431799998158,
+    "ROLLBACK;"
+   ],
+   [
+    5.602651300003345,
+    "ROLLBACK"
+   ],
+   [
+    5.602723299998615,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    5.602746399999887,
+    "@@DONE 8@@"
+   ],
+   [
+    5.855056699998386,
+    "\\q"
+   ]
+  ]
+ }
+}

@@ -1,0 +1,64 @@
+# case5 SERIALIZABLE run 1/1
+# target: pg18
+# run at: 2026-12-03 18:14:15 JST (2026-12-03T09:14:15Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## case5 / SERIALIZABLE  (wait threshold 5.0s)
+## step numbers follow the brief's table; times are seconds since all sessions started
+
+step  1 A  [sent   0.571s, done   0.573s]
+        | BEGIN ISOLATION LEVEL SERIALIZABLE;
+        | BEGIN
+step  2 B  [sent   0.573s, done   0.575s]
+        | BEGIN ISOLATION LEVEL SERIALIZABLE;
+        | BEGIN
+step  3 A  [sent   0.576s, done   0.579s]
+        | SELECT count(*) FROM doctors WHERE on_call;
+        |  count 
+        | -------
+        |      2
+        | (1 row)
+        | 
+step  4 B  [sent   0.579s, done   0.583s]
+        | SELECT count(*) FROM doctors WHERE on_call;
+        |  count 
+        | -------
+        |      2
+        | (1 row)
+        | 
+step  5 A  [sent   0.583s, done   0.585s]
+        | UPDATE doctors SET on_call = false WHERE name = 'alice';
+        | UPDATE 1
+step  6 B  [sent   0.585s, done   0.588s]
+        | UPDATE doctors SET on_call = false WHERE name = 'bob';
+        | UPDATE 1
+step  7 A  [sent   0.588s, done   0.591s]
+        | COMMIT;
+        | COMMIT
+step  8 B  [sent   0.591s, done   0.594s]
+        | COMMIT;
+        | ERROR:  40001: could not serialize access due to read/write dependencies among transactions
+        | DETAIL:  Reason code: Canceled on identification as a pivot, during commit attempt.
+        | HINT:  The transaction might succeed if retried.
+        | LOCATION:  PreCommit_CheckForSerializationFailure, predicate.c:4723
+step  9 A  [sent   0.595s, done   0.597s]
+        | SELECT * FROM doctors;
+        |  name  | on_call 
+        | -------+---------
+        |  bob   | t
+        |  alice | f
+        | (2 rows)
+        | 
+
+## prep
+DROP TABLE IF EXISTS doctors;
+NOTICE:  00000: table "doctors" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1519
+DROP TABLE
+CREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);
+CREATE TABLE
+INSERT INTO doctors VALUES ('alice', true), ('bob', true);
+INSERT 0 2
+
+# psql exit code: 0

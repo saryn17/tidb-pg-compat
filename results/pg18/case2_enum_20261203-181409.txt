@@ -1,0 +1,43 @@
+# case2_enum (sql/case2_enum.sql)
+# target: pg18
+# run at: 2026-12-03 18:14:07 JST (2026-12-03T09:14:07Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+DROP TABLE IF EXISTS tasks;
+NOTICE:  00000: table "tasks" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1519
+DROP TABLE
+DROP TYPE IF EXISTS priority;
+NOTICE:  00000: type "priority" does not exist, skipping
+LOCATION:  does_not_exist_skipping, dropcmds.c:521
+DROP TYPE
+CREATE TYPE priority AS ENUM ('low', 'medium', 'high');
+CREATE TYPE
+CREATE TABLE tasks (id INT PRIMARY KEY, p priority);
+CREATE TABLE
+INSERT INTO tasks VALUES (1, 'high'), (2, 'low'), (3, 'medium');
+INSERT 0 3
+SELECT * FROM tasks ORDER BY p;
+ id |   p    
+----+--------
+  2 | low
+  3 | medium
+  1 | high
+(3 rows)
+
+SELECT * FROM tasks WHERE p > 'low' ORDER BY id;
+ id |   p    
+----+--------
+  1 | high
+  3 | medium
+(2 rows)
+
+SELECT MIN(p), MAX(p) FROM tasks;
+ min | max  
+-----+------
+ low | high
+(1 row)
+
+
+# psql exit code: 0

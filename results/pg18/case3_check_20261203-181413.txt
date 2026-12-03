@@ -1,0 +1,89 @@
+# case3_check (sql/case3_check.sql)
+# target: pg18
+# run at: 2026-12-03 18:14:11 JST (2026-12-03T09:14:11Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+DROP TABLE IF EXISTS products;
+NOTICE:  00000: table "products" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1519
+DROP TABLE
+CREATE TABLE products (
+  id    INT PRIMARY KEY,
+  price NUMERIC(10,2) CONSTRAINT price_positive CHECK (price > 0),
+  stock INT CHECK (stock >= 0),
+  CONSTRAINT price_or_stock CHECK (price < 1000000 OR stock = 0)
+);
+CREATE TABLE
+-- 制約が効くか
+INSERT INTO products VALUES (1, -1, 0);
+ERROR:  23514: new row for relation "products" violates check constraint "price_positive"
+DETAIL:  Failing row contains (1, -1.00, 0).
+SCHEMA NAME:  public
+TABLE NAME:  products
+CONSTRAINT NAME:  price_positive
+LOCATION:  ExecConstraints, execMain.c:2092
+INSERT INTO products VALUES (2, 10, -1);
+ERROR:  23514: new row for relation "products" violates check constraint "products_stock_check"
+DETAIL:  Failing row contains (2, 10.00, -1).
+SCHEMA NAME:  public
+TABLE NAME:  products
+CONSTRAINT NAME:  products_stock_check
+LOCATION:  ExecConstraints, execMain.c:2092
+-- メタデータの見え方
+\d products
+                 Table "public.products"
+ Column |     Type      | Collation | Nullable | Default 
+--------+---------------+-----------+----------+---------
+ id     | integer       |           | not null | 
+ price  | numeric(10,2) |           |          | 
+ stock  | integer       |           |          | 
+Indexes:
+    "products_pkey" PRIMARY KEY, btree (id)
+Check constraints:
+    "price_or_stock" CHECK (price < 1000000::numeric OR stock = 0)
+    "price_positive" CHECK (price > 0::numeric)
+    "products_stock_check" CHECK (stock >= 0)
+
+SELECT conname, contype, pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid = 'products'::regclass
+ORDER BY conname;
+       conname        | contype |                 pg_get_constraintdef                  
+----------------------+---------+-------------------------------------------------------
+ price_or_stock       | c       | CHECK (((price < (1000000)::numeric) OR (stock = 0)))
+ price_positive       | c       | CHECK ((price > (0)::numeric))
+ products_id_not_null | n       | NOT NULL id
+ products_pkey        | p       | PRIMARY KEY (id)
+ products_stock_check | c       | CHECK ((stock >= 0))
+(5 rows)
+
+SELECT constraint_name, constraint_type
+FROM information_schema.table_constraints
+WHERE table_name = 'products'
+ORDER BY constraint_name;
+   constraint_name    | constraint_type 
+----------------------+-----------------
+ price_or_stock       | CHECK
+ price_positive       | CHECK
+ products_id_not_null | CHECK
+ products_pkey        | PRIMARY KEY
+ products_stock_check | CHECK
+(5 rows)
+
+SELECT constraint_name, check_clause
+FROM information_schema.check_constraints
+WHERE constraint_schema = current_schema()
+ORDER BY constraint_name;
+     constraint_name     |                 check_clause                  
+-------------------------+-----------------------------------------------
+ price_or_stock          | ((price < (1000000)::numeric) OR (stock = 0))
+ price_positive          | (price > (0)::numeric)
+ products_id_not_null    | id IS NOT NULL
+ products_stock_check    | (stock >= 0)
+ t_smallint2_id_not_null | id IS NOT NULL
+ tasks_id_not_null       | id IS NOT NULL
+(6 rows)
+
+
+# psql exit code: 0

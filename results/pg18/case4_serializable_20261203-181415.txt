@@ -1,0 +1,36 @@
+# case4_serializable (sql/case4_serializable.sql)
+# target: pg18
+# run at: 2026-12-03 18:14:13 JST (2026-12-03T09:14:13Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+BEGIN ISOLATION LEVEL SERIALIZABLE;
+BEGIN
+SHOW transaction_isolation;
+ transaction_isolation 
+-----------------------
+ serializable
+(1 row)
+
+COMMIT;
+COMMIT
+SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+SET
+SHOW default_transaction_isolation;
+ default_transaction_isolation 
+-------------------------------
+ serializable
+(1 row)
+
+BEGIN;
+BEGIN
+SHOW transaction_isolation;
+ transaction_isolation 
+-----------------------
+ serializable
+(1 row)
+
+COMMIT;
+COMMIT
+
+# psql exit code: 0
