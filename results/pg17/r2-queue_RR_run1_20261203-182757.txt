@@ -1,0 +1,62 @@
+# r2-queue REPEATABLE READ run 1/1
+# target: pg17
+# run at: 2026-12-03 18:27:54 JST (2026-12-03T09:27:54Z)
+# server: 170012 | PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-queue / REPEATABLE READ  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   0.636s, done   0.637s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   0.638s, done   0.639s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  3 A  [sent   0.639s, done   0.642s]
+        | SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;
+        |  id 
+        | ----
+        |   1
+        | (1 row)
+        | 
+step  4 B  [sent   0.642s, done   0.645s]
+        | SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;
+        |  id 
+        | ----
+        |   2
+        | (1 row)
+        | 
+step  5 A  [sent   0.645s, done   0.647s]
+        | UPDATE r2_jobs SET status = 'done' WHERE id = 1;
+        | UPDATE 1
+step  6 A  [sent   0.647s, done   0.651s]
+        | COMMIT;
+        | COMMIT
+step  7 B  [sent   0.651s, done   0.653s]
+        | UPDATE r2_jobs SET status = 'done' WHERE id = 2;
+        | UPDATE 1
+step  8 B  [sent   0.653s, done   0.656s]
+        | COMMIT;
+        | COMMIT
+step  9 A  [sent   0.656s, done   0.658s]
+        | SELECT id, status FROM r2_jobs ORDER BY id;
+        |  id | status 
+        | ----+--------
+        |   1 | done
+        |   2 | done
+        |   3 | new
+        | (3 rows)
+        | 
+
+## prep
+DROP TABLE IF EXISTS r2_jobs;
+NOTICE:  00000: table "r2_jobs" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1450
+DROP TABLE
+CREATE TABLE r2_jobs (id INT PRIMARY KEY, status TEXT NOT NULL);
+CREATE TABLE
+INSERT INTO r2_jobs VALUES (1, 'new'), (2, 'new'), (3, 'new');
+INSERT 0 3
+
+# psql exit code: 0

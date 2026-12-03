@@ -1,0 +1,61 @@
+# r2-stock READ COMMITTED run 1/1
+# target: pg18
+# run at: 2026-12-03 18:32:12 JST (2026-12-03T09:32:12Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-stock / READ COMMITTED  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   0.555s, done   0.557s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  2 B  [sent   0.557s, done   0.559s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  3 A  [sent   0.559s, done   0.562s]
+        | UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;
+        |  qty 
+        | -----
+        |    0
+        | (1 row)
+        | 
+        | UPDATE 1
+step  4 B  [sent   0.562s, done   5.572s]  WAITED (no reply within threshold)
+        | UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;
+        |  qty 
+        | -----
+        | (0 rows)
+        | 
+        | UPDATE 0
+step  5 A  [sent   5.567s, done   5.571s]
+        | COMMIT;
+        | COMMIT
+step  6 B  (record) result of step 4 is shown there
+step  7 B  [sent   5.572s, done   5.575s]
+        | SELECT qty FROM r2_items WHERE id = 1;
+        |  qty 
+        | -----
+        |    0
+        | (1 row)
+        | 
+step  8 B  [sent   5.575s, done   5.578s]
+        | COMMIT;
+        | COMMIT
+step  9 A  [sent   5.578s, done   5.581s]
+        | SELECT qty FROM r2_items WHERE id = 1;
+        |  qty 
+        | -----
+        |    0
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS r2_items;
+DROP TABLE
+CREATE TABLE r2_items (id INT PRIMARY KEY, qty INT NOT NULL, version INT NOT NULL);
+CREATE TABLE
+INSERT INTO r2_items VALUES (1, 1, 0);
+INSERT 0 1
+
+# psql exit code: 0

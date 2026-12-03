@@ -1,0 +1,61 @@
+# r2-queue REPEATABLE READ run 1/3
+# target: tidb
+# run at: 2026-12-03 19:04:03 JST (2026-12-03T10:04:03Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-queue / REPEATABLE READ  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   2.957s, done   3.187s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   3.187s, done   3.400s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  3 A  [sent   3.400s, done   3.768s]
+        | SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;
+        |  id 
+        | ----
+        |   1
+        | (1 row)
+        | 
+step  4 B  [sent   3.768s, done   4.085s]
+        | SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;
+        |  id 
+        | ----
+        |   2
+        | (1 row)
+        | 
+step  5 A  [sent   4.085s, done   4.405s]
+        | UPDATE r2_jobs SET status = 'done' WHERE id = 1;
+        | UPDATE 1
+step  6 A  [sent   4.405s, done   4.724s]
+        | COMMIT;
+        | COMMIT
+step  7 B  [sent   4.724s, done   5.044s]
+        | UPDATE r2_jobs SET status = 'done' WHERE id = 2;
+        | UPDATE 1
+step  8 B  [sent   5.045s, done   5.366s]
+        | COMMIT;
+        | COMMIT
+step  9 A  [sent   5.366s, done   5.677s]
+        | SELECT id, status FROM r2_jobs ORDER BY id;
+        |  id | status 
+        | ----+--------
+        |   1 | done
+        |   2 | done
+        |   3 | new
+        | (3 rows)
+        | 
+
+## prep
+DROP TABLE IF EXISTS r2_jobs;
+NOTICE:  00000: table "r2_jobs" does not exist, skipping
+DROP TABLE
+CREATE TABLE r2_jobs (id INT PRIMARY KEY, status TEXT NOT NULL);
+CREATE TABLE
+INSERT INTO r2_jobs VALUES (1, 'new'), (2, 'new'), (3, 'new');
+INSERT 0 3
+
+# psql exit code: 0

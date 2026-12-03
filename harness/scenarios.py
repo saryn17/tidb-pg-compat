@@ -125,6 +125,300 @@ def mr_forupdate_nowrite(level: str):
     ]
 
 
+# ---------------------------------------------------------------------------
+# Round 2. Names start with r2-. Each pins down one question; see PLAN.md (P0-3, 3.2).
+# ---------------------------------------------------------------------------
+
+def r2_c7_returning(level: str):
+    """Case 7-2 with RETURNING and a SELECT inside B's transaction: what B sees before COMMIT."""
+    return ACCOUNTS_PREP, [
+        (1, "A", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (3, "A", "SELECT balance FROM accounts WHERE id = 1;"),
+        (4, "B", "SELECT balance FROM accounts WHERE id = 1;"),
+        (5, "A", "UPDATE accounts SET balance = balance - 10 WHERE id = 1 RETURNING balance;"),
+        (6, "B", "UPDATE accounts SET balance = balance - 20 WHERE id = 1 RETURNING balance;"),
+        (7, "A", "COMMIT;"),
+        (8, "B", AWAIT),
+        (9, "B", "SELECT balance FROM accounts WHERE id = 1;"),
+        (10, "B", COMMIT_OR_ROLLBACK),
+        (11, "A", "SELECT balance FROM accounts WHERE id = 1;"),
+    ]
+
+
+def _t_lock_wait(level: str, a_step: str, b_lock: str, a_end: str = "COMMIT;", b_write: bool = True):
+    """mr-forupdate shape. A does a_step, B runs b_lock (may wait), A ends, B reads, maybe writes, ends."""
+    steps = [
+        (1, "A", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (3, "A", a_step),
+        (4, "B", b_lock),
+        (5, "A", a_end),
+        (6, "B", AWAIT),
+        (7, "B", "SELECT id, v FROM t_lock;"),
+    ]
+    if b_write:
+        steps.append((8, "B", "UPDATE t_lock SET v = v + 10 WHERE id = 1 RETURNING v;"))
+        steps.append((9, "B", "SELECT id, v FROM t_lock;"))
+    steps.append((10, "B", COMMIT_OR_ROLLBACK))
+    steps.append((11, "A", "SELECT id, v FROM t_lock;"))
+    return T_LOCK_PREP, steps
+
+
+A_UPDATE = "UPDATE t_lock SET v = 1 WHERE id = 1;"
+B_FOR_UPDATE_V0 = "SELECT id, v FROM t_lock WHERE v = 0 FOR UPDATE;"
+
+
+def r2_mr_returning(level: str):
+    """mr-forupdate with RETURNING on B's UPDATE and a SELECT after it."""
+    return _t_lock_wait(level, A_UPDATE, B_FOR_UPDATE_V0)
+
+
+def r2_cx_plain(level: str):
+    """Control: B reads without FOR UPDATE, then writes."""
+    return _t_lock_wait(level, A_UPDATE, "SELECT id, v FROM t_lock WHERE v = 0;")
+
+
+def r2_cx_plain_nowrite(level: str):
+    """Control: B reads without FOR UPDATE and commits without writing."""
+    return _t_lock_wait(level, A_UPDATE, "SELECT id, v FROM t_lock WHERE v = 0;", b_write=False)
+
+
+def r2_cx_rollback(level: str):
+    """Control: A rolls back instead of committing."""
+    return _t_lock_wait(level, A_UPDATE, B_FOR_UPDATE_V0, a_end="ROLLBACK;")
+
+
+def r2_cx_lockonly(level: str):
+    """Control: A only locks the row (FOR UPDATE) and commits without changing it."""
+    return _t_lock_wait(level, "SELECT id, v FROM t_lock WHERE id = 1 FOR UPDATE;", B_FOR_UPDATE_V0)
+
+
+def r2_cx_after_commit(level: str):
+    """Control: A changes and commits the row after B's BEGIN but before B's first statement."""
+    return T_LOCK_PREP, [
+        (1, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "A", A_UPDATE),
+        (3, "B", B_FOR_UPDATE_V0),
+        (4, "B", "SELECT id, v FROM t_lock;"),
+        (5, "B", COMMIT_OR_ROLLBACK),
+        (6, "A", "SELECT id, v FROM t_lock;"),
+    ]
+
+
+def r2_cx_after_commit_plain(level: str):
+    """Control: as r2-cx-after-commit, B's first statement is a plain SELECT."""
+    return T_LOCK_PREP, [
+        (1, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "A", A_UPDATE),
+        (3, "B", "SELECT id, v FROM t_lock;"),
+        (4, "B", COMMIT_OR_ROLLBACK),
+        (5, "A", "SELECT id, v FROM t_lock;"),
+    ]
+
+
+def _t_lock_changed(level: str, b_lock: str):
+    """No waiting: B takes its snapshot, A changes and commits the row, then B locks it and commits without writing."""
+    return T_LOCK_PREP, [
+        (1, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "B", "SELECT id, v FROM t_lock;"),
+        (3, "A", A_UPDATE),
+        (4, "B", b_lock),
+        (5, "B", "SELECT id, v FROM t_lock;"),
+        (6, "B", COMMIT_OR_ROLLBACK),
+        (7, "A", "SELECT id, v FROM t_lock;"),
+    ]
+
+
+def r2_cx_c_lock(level: str):
+    """Does B hold the row lock after its FOR UPDATE returns? Session C updates the row meanwhile."""
+    return T_LOCK_PREP, [
+        (1, "A", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (3, "A", A_UPDATE),
+        (4, "B", "SELECT id, v FROM t_lock WHERE id = 1 FOR UPDATE;"),
+        (5, "A", "COMMIT;"),
+        (6, "B", AWAIT),
+        (7, "C", "UPDATE t_lock SET v = v + 100 WHERE id = 1;"),
+        (8, "B", "SELECT id, v FROM t_lock;"),
+        (9, "B", COMMIT_OR_ROLLBACK),
+        (10, "C", AWAIT),
+        (11, "A", "SELECT id, v FROM t_lock;"),
+    ]
+
+
+def r2_cx_lock_other(level: str):
+    """Case 6 hypothesis, control: B locks only bob; A changes alice and commits; B updates bob and commits."""
+    return DOCTORS_PREP, [
+        (1, "A", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (3, "B", "SELECT name, on_call FROM doctors WHERE name = 'bob' FOR UPDATE;"),
+        (4, "A", "UPDATE doctors SET on_call = false WHERE name = 'alice';"),
+        (5, "A", "COMMIT;"),
+        (6, "B", "UPDATE doctors SET on_call = false WHERE name = 'bob';"),
+        (7, "B", COMMIT_OR_ROLLBACK),
+        (8, "A", "SELECT name, on_call FROM doctors ORDER BY name;"),
+    ]
+
+
+def r2_cx_lock_changed(level: str):
+    """Case 6 hypothesis: B locks alice after A changed and committed it (no waiting), writes nothing, commits."""
+    return DOCTORS_PREP, [
+        (1, "A", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (3, "B", "SELECT name, on_call FROM doctors ORDER BY name;"),
+        (4, "A", "UPDATE doctors SET on_call = false WHERE name = 'alice';"),
+        (5, "A", "COMMIT;"),
+        (6, "B", "SELECT name, on_call FROM doctors WHERE name = 'alice' FOR UPDATE;"),
+        (7, "B", COMMIT_OR_ROLLBACK),
+        (8, "A", "SELECT name, on_call FROM doctors ORDER BY name;"),
+    ]
+
+
+LOCK_KINDS = {"update": "FOR UPDATE", "nokey": "FOR NO KEY UPDATE", "share": "FOR SHARE",
+              "keyshare": "FOR KEY SHARE", "nowait": "FOR UPDATE NOWAIT", "skip": "FOR UPDATE SKIP LOCKED"}
+
+
+def _lock_wait_kind(kind: str):
+    return lambda level: _t_lock_wait(level, A_UPDATE, f"SELECT id, v FROM t_lock WHERE v = 0 {LOCK_KINDS[kind]};")
+
+
+def _lock_changed_kind(kind: str):
+    return lambda level: _t_lock_changed(level, f"SELECT id, v FROM t_lock WHERE v = 0 {LOCK_KINDS[kind]};")
+
+
+ITEMS_PREP = """DROP TABLE IF EXISTS r2_items;
+CREATE TABLE r2_items (id INT PRIMARY KEY, qty INT NOT NULL, version INT NOT NULL);
+INSERT INTO r2_items VALUES (1, 1, 0);
+"""
+
+TAKE_ONE = "UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;"
+
+
+def r2_stock(level: str):
+    """Conditional decrement. Both sessions take the last item; B's UPDATE waits for A."""
+    return ITEMS_PREP, [
+        (1, "A", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (3, "A", TAKE_ONE),
+        (4, "B", TAKE_ONE),
+        (5, "A", "COMMIT;"),
+        (6, "B", AWAIT),
+        (7, "B", "SELECT qty FROM r2_items WHERE id = 1;"),
+        (8, "B", COMMIT_OR_ROLLBACK),
+        (9, "A", "SELECT qty FROM r2_items WHERE id = 1;"),
+    ]
+
+
+def r2_stock_read(level: str):
+    """Conditional decrement after both read qty = 1; A commits before B's UPDATE (no waiting)."""
+    return ITEMS_PREP, [
+        (1, "A", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (3, "A", "SELECT qty FROM r2_items WHERE id = 1;"),
+        (4, "B", "SELECT qty FROM r2_items WHERE id = 1;"),
+        (5, "A", TAKE_ONE),
+        (6, "A", "COMMIT;"),
+        (7, "B", TAKE_ONE),
+        (8, "B", "SELECT qty FROM r2_items WHERE id = 1;"),
+        (9, "B", COMMIT_OR_ROLLBACK),
+        (10, "A", "SELECT qty FROM r2_items WHERE id = 1;"),
+    ]
+
+
+def r2_version(level: str):
+    """Optimistic locking with a version column, as JPA @Version does. Both read version 0."""
+    return ITEMS_PREP, [
+        (1, "A", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (3, "A", "SELECT qty, version FROM r2_items WHERE id = 1;"),
+        (4, "B", "SELECT qty, version FROM r2_items WHERE id = 1;"),
+        (5, "A", "UPDATE r2_items SET qty = 5, version = version + 1 WHERE id = 1 AND version = 0;"),
+        (6, "A", "COMMIT;"),
+        (7, "B", "UPDATE r2_items SET qty = 7, version = version + 1 WHERE id = 1 AND version = 0;"),
+        (8, "B", COMMIT_OR_ROLLBACK),
+        (9, "A", "SELECT qty, version FROM r2_items WHERE id = 1;"),
+    ]
+
+
+KV_PREP = """DROP TABLE IF EXISTS r2_kv;
+CREATE TABLE r2_kv (k INT PRIMARY KEY, v TEXT NOT NULL);
+"""
+
+
+def _upsert(action_a: str, action_b: str):
+    def scen(level: str):
+        return KV_PREP, [
+            (1, "A", f"BEGIN ISOLATION LEVEL {level};"),
+            (2, "B", f"BEGIN ISOLATION LEVEL {level};"),
+            (3, "A", f"INSERT INTO r2_kv VALUES (1, 'a') ON CONFLICT (k) {action_a} RETURNING v;"),
+            (4, "B", f"INSERT INTO r2_kv VALUES (1, 'b') ON CONFLICT (k) {action_b} RETURNING v;"),
+            (5, "A", "COMMIT;"),
+            (6, "B", AWAIT),
+            (7, "B", COMMIT_OR_ROLLBACK),
+            (8, "A", "SELECT k, v FROM r2_kv;"),
+        ]
+    return scen
+
+
+JOBS_PREP = """DROP TABLE IF EXISTS r2_jobs;
+CREATE TABLE r2_jobs (id INT PRIMARY KEY, status TEXT NOT NULL);
+INSERT INTO r2_jobs VALUES (1, 'new'), (2, 'new'), (3, 'new');
+"""
+NEXT_JOB = "SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;"
+
+
+def r2_queue(level: str):
+    """Two workers take the next job with SKIP LOCKED at the same time."""
+    return JOBS_PREP, [
+        (1, "A", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (3, "A", NEXT_JOB),
+        (4, "B", NEXT_JOB),
+        (5, "A", "UPDATE r2_jobs SET status = 'done' WHERE id = 1;"),
+        (6, "A", "COMMIT;"),
+        (7, "B", "UPDATE r2_jobs SET status = 'done' WHERE id = 2;"),
+        (8, "B", COMMIT_OR_ROLLBACK),
+        (9, "A", "SELECT id, status FROM r2_jobs ORDER BY id;"),
+    ]
+
+
+def r2_queue_stale(level: str):
+    """Worker B already has a snapshot; A finishes job 1 and commits; B then asks for the next job."""
+    return JOBS_PREP, [
+        (1, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "B", "SELECT count(*) FROM r2_jobs WHERE status = 'new';"),
+        (3, "A", "UPDATE r2_jobs SET status = 'done' WHERE id = 1;"),
+        (4, "B", NEXT_JOB),
+        (5, "B", COMMIT_OR_ROLLBACK),
+        (6, "A", "SELECT id, status FROM r2_jobs ORDER BY id;"),
+    ]
+
+
+R2_SCENARIOS = {
+    "r2-c7-returning": r2_c7_returning,
+    "r2-mr-returning": r2_mr_returning,
+    "r2-cx-plain": r2_cx_plain,
+    "r2-cx-plain-nowrite": r2_cx_plain_nowrite,
+    "r2-cx-rollback": r2_cx_rollback,
+    "r2-cx-lockonly": r2_cx_lockonly,
+    "r2-cx-after-commit": r2_cx_after_commit,
+    "r2-cx-after-commit-plain": r2_cx_after_commit_plain,
+    "r2-cx-c-lock": r2_cx_c_lock,
+    "r2-cx-lock-other": r2_cx_lock_other,
+    "r2-cx-lock-changed": r2_cx_lock_changed,
+    **{f"r2-lockwait-{k}": _lock_wait_kind(k) for k in ("update", "nokey", "share", "keyshare")},
+    **{f"r2-lockchanged-{k}": _lock_changed_kind(k) for k in LOCK_KINDS},
+    "r2-stock": r2_stock,
+    "r2-stock-read": r2_stock_read,
+    "r2-version": r2_version,
+    "r2-upsert-update": _upsert("DO UPDATE SET v = r2_kv.v || '+a'", "DO UPDATE SET v = r2_kv.v || '+b'"),
+    "r2-upsert-nothing": _upsert("DO NOTHING", "DO NOTHING"),
+    "r2-queue": r2_queue,
+    "r2-queue-stale": r2_queue_stale,
+}
+
+
 def selftest_prep_error(level: str):
     """The runner must stop when the prep SQL fails."""
     return "SELECT * FROM selftest_no_such_table;\n", [(1, "A", "SELECT 1;")]
@@ -167,5 +461,6 @@ SCENARIOS = {"case5": case5, "case6": case6, "case7-1": case7_1, "case7-2": case
              "case6-detail": case6_detail, "mr-forupdate": mr_forupdate,
              "mr-forupdate-nowrite": mr_forupdate_nowrite,
              "selftest-prep-error": selftest_prep_error, "selftest-exit": selftest_exit,
-             "selftest-timeout": selftest_timeout, "selftest-three": selftest_three}
+             "selftest-timeout": selftest_timeout, "selftest-three": selftest_three,
+             **R2_SCENARIOS}
 LEVELS = {"S": "SERIALIZABLE", "RR": "REPEATABLE READ", "RC": "READ COMMITTED"}

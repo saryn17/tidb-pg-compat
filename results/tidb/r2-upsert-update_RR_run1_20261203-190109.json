@@ -1,0 +1,390 @@
+{
+ "target": "tidb",
+ "scenario": "r2-upsert-update",
+ "level": "REPEATABLE READ",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "A",
+  "B"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "DROP TABLE IF EXISTS r2_kv;\nNOTICE:  00000: table \"r2_kv\" does not exist, skipping\nDROP TABLE\nCREATE TABLE r2_kv (k INT PRIMARY KEY, v TEXT NOT NULL);\nCREATE TABLE\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 2.683,
+   "first_output_at": 2.685,
+   "done_at": 3.003,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 3.003,
+   "first_output_at": 3.005,
+   "done_at": 3.322,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "INSERT INTO r2_kv VALUES (1, 'a') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+a' RETURNING v;",
+   "output": [
+    "INSERT INTO r2_kv VALUES (1, 'a') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+a' RETURNING v;",
+    " v ",
+    "---",
+    " a",
+    "(1 row)",
+    "",
+    "INSERT 0 1"
+   ],
+   "sent_at": 3.322,
+   "first_output_at": 3.324,
+   "done_at": 3.643,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "INSERT INTO r2_kv VALUES (1, 'b') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+b' RETURNING v;",
+   "output": [
+    "INSERT INTO r2_kv VALUES (1, 'b') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+b' RETURNING v;",
+    "  v  ",
+    "-----",
+    " a+b",
+    "(1 row)",
+    "",
+    "INSERT 0 1"
+   ],
+   "sent_at": 3.643,
+   "first_output_at": 3.646,
+   "waited": true,
+   "awaited_from": 9.229,
+   "done_at": 9.229,
+   "completed": true
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 8.647,
+   "first_output_at": 8.651,
+   "done_at": 9.229,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "result of step 4 is shown there",
+   "output": []
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "ERROR:  40001: could not serialize access due to concurrent update"
+   ],
+   "sent_at": 9.229,
+   "first_output_at": 9.23,
+   "done_at": 9.46,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "A",
+   "sql": "SELECT k, v FROM r2_kv;",
+   "output": [
+    "SELECT k, v FROM r2_kv;",
+    " k | v ",
+    "---+---",
+    " 1 | a",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 9.46,
+   "first_output_at": 9.462,
+   "done_at": 9.719,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    2.202452400000766,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.4202369000049657,
+    " ready "
+   ],
+   [
+    2.420381700001599,
+    "-------"
+   ],
+   [
+    2.420457100000931,
+    "     1"
+   ],
+   [
+    2.420489500000258,
+    "(1 row)"
+   ],
+   [
+    2.420497200000682,
+    ""
+   ],
+   [
+    2.4205732000045828,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.4206188000025577,
+    "@@DONE 0@@"
+   ],
+   [
+    2.684576300001936,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    3.0025104000014835,
+    "BEGIN"
+   ],
+   [
+    3.0026645000034478,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    3.0027039000051445,
+    "@@DONE 1@@"
+   ],
+   [
+    3.3239583000031416,
+    "INSERT INTO r2_kv VALUES (1, 'a') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+a' RETURNING v;"
+   ],
+   [
+    3.6430100000070524,
+    " v "
+   ],
+   [
+    3.643042300005618,
+    "---"
+   ],
+   [
+    3.6430494000014733,
+    " a"
+   ],
+   [
+    3.6430675000010524,
+    "(1 row)"
+   ],
+   [
+    3.643160000006901,
+    ""
+   ],
+   [
+    3.6432160000040312,
+    "INSERT 0 1"
+   ],
+   [
+    3.643314000000828,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    3.6433520000064163,
+    "@@DONE 3@@"
+   ],
+   [
+    8.651068800005305,
+    "COMMIT;"
+   ],
+   [
+    9.228524600002856,
+    "COMMIT"
+   ],
+   [
+    9.228719000006095,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    9.228731600000174,
+    "@@DONE 5@@"
+   ],
+   [
+    9.462378300006094,
+    "SELECT k, v FROM r2_kv;"
+   ],
+   [
+    9.718150500004413,
+    " k | v "
+   ],
+   [
+    9.71821770000679,
+    "---+---"
+   ],
+   [
+    9.718251500002225,
+    " 1 | a"
+   ],
+   [
+    9.718266000003496,
+    "(1 row)"
+   ],
+   [
+    9.718273300000874,
+    ""
+   ],
+   [
+    9.718395400006557,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    9.718507900004624,
+    "@@DONE 8@@"
+   ],
+   [
+    9.722414500000014,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    2.4225083000055747,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.682524800002284,
+    " ready "
+   ],
+   [
+    2.682561200002965,
+    "-------"
+   ],
+   [
+    2.6825719000044046,
+    "     1"
+   ],
+   [
+    2.68258340000466,
+    "(1 row)"
+   ],
+   [
+    2.6825889000028837,
+    ""
+   ],
+   [
+    2.682687900000019,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.682722700003069,
+    "@@DONE 0@@"
+   ],
+   [
+    3.0045901000048616,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    3.3220128000029945,
+    "BEGIN"
+   ],
+   [
+    3.3221490000069025,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    3.322237700005644,
+    "@@DONE 2@@"
+   ],
+   [
+    3.645882000004349,
+    "INSERT INTO r2_kv VALUES (1, 'b') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+b' RETURNING v;"
+   ],
+   [
+    9.227981300005922,
+    "  v  "
+   ],
+   [
+    9.228023100004066,
+    "-----"
+   ],
+   [
+    9.228042900002038,
+    " a+b"
+   ],
+   [
+    9.228062500005763,
+    "(1 row)"
+   ],
+   [
+    9.22808270000678,
+    ""
+   ],
+   [
+    9.228108200004499,
+    "INSERT 0 1"
+   ],
+   [
+    9.228669800002535,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    9.22870200000034,
+    "@@DONE 4@@"
+   ],
+   [
+    9.230494100003853,
+    "COMMIT;"
+   ],
+   [
+    9.46001420000539,
+    "ERROR:  40001: could not serialize access due to concurrent update"
+   ],
+   [
+    9.460150000006252,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    9.460245100002794,
+    "@@DONE 7@@"
+   ],
+   [
+    9.969951600003697,
+    "\\q"
+   ]
+  ]
+ }
+}

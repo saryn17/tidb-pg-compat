@@ -1,0 +1,58 @@
+# r2-mr-returning REPEATABLE READ run 1/1
+# target: pg18
+# run at: 2026-12-03 18:28:43 JST (2026-12-03T09:28:43Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-mr-returning / REPEATABLE READ  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   0.585s, done   0.587s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   0.587s, done   0.589s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  3 A  [sent   0.589s, done   0.592s]
+        | UPDATE t_lock SET v = 1 WHERE id = 1;
+        | UPDATE 1
+step  4 B  [sent   0.592s, done   5.611s]  WAITED (no reply within threshold)
+        | SELECT id, v FROM t_lock WHERE v = 0 FOR UPDATE;
+        | ERROR:  40001: could not serialize access due to concurrent update
+        | LOCATION:  ExecLockRows, nodeLockRows.c:226
+step  5 A  [sent   5.606s, done   5.611s]
+        | COMMIT;
+        | COMMIT
+step  6 B  (record) result of step 4 is shown there
+step  7 B  [sent   5.611s, done   5.614s]
+        | SELECT id, v FROM t_lock;
+        | ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+        | LOCATION:  exec_simple_query, postgres.c:1136
+step  8 B  [sent   5.614s, done   5.616s]
+        | UPDATE t_lock SET v = v + 10 WHERE id = 1 RETURNING v;
+        | ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+        | LOCATION:  exec_simple_query, postgres.c:1136
+step  9 B  [sent   5.617s, done   5.619s]
+        | SELECT id, v FROM t_lock;
+        | ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+        | LOCATION:  exec_simple_query, postgres.c:1136
+step 10 B  [sent   5.619s, done   5.622s]
+        | ROLLBACK;
+        | ROLLBACK
+step 11 A  [sent   5.622s, done   5.624s]
+        | SELECT id, v FROM t_lock;
+        |  id | v 
+        | ----+---
+        |   1 | 1
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS t_lock;
+DROP TABLE
+CREATE TABLE t_lock (id INT PRIMARY KEY, v INT NOT NULL);
+CREATE TABLE
+INSERT INTO t_lock VALUES (1, 0);
+INSERT 0 1
+
+# psql exit code: 0

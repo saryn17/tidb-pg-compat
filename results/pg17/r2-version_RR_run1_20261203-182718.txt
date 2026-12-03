@@ -1,0 +1,59 @@
+# r2-version REPEATABLE READ run 1/1
+# target: pg17
+# run at: 2026-12-03 18:27:15 JST (2026-12-03T09:27:15Z)
+# server: 170012 | PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-version / REPEATABLE READ  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   0.592s, done   0.594s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   0.594s, done   0.596s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  3 A  [sent   0.596s, done   0.599s]
+        | SELECT qty, version FROM r2_items WHERE id = 1;
+        |  qty | version 
+        | -----+---------
+        |    1 |       0
+        | (1 row)
+        | 
+step  4 B  [sent   0.599s, done   0.602s]
+        | SELECT qty, version FROM r2_items WHERE id = 1;
+        |  qty | version 
+        | -----+---------
+        |    1 |       0
+        | (1 row)
+        | 
+step  5 A  [sent   0.602s, done   0.604s]
+        | UPDATE r2_items SET qty = 5, version = version + 1 WHERE id = 1 AND version = 0;
+        | UPDATE 1
+step  6 A  [sent   0.604s, done   0.607s]
+        | COMMIT;
+        | COMMIT
+step  7 B  [sent   0.607s, done   0.610s]
+        | UPDATE r2_items SET qty = 7, version = version + 1 WHERE id = 1 AND version = 0;
+        | ERROR:  40001: could not serialize access due to concurrent update
+        | LOCATION:  ExecUpdate, nodeModifyTable.c:2423
+step  8 B  [sent   0.610s, done   0.612s]
+        | ROLLBACK;
+        | ROLLBACK
+step  9 A  [sent   0.612s, done   0.614s]
+        | SELECT qty, version FROM r2_items WHERE id = 1;
+        |  qty | version 
+        | -----+---------
+        |    5 |       1
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS r2_items;
+DROP TABLE
+CREATE TABLE r2_items (id INT PRIMARY KEY, qty INT NOT NULL, version INT NOT NULL);
+CREATE TABLE
+INSERT INTO r2_items VALUES (1, 1, 0);
+INSERT 0 1
+
+# psql exit code: 0

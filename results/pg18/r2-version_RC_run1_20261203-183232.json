@@ -1,0 +1,433 @@
+{
+ "target": "pg18",
+ "scenario": "r2-version",
+ "level": "READ COMMITTED",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "A",
+  "B"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "DROP TABLE IF EXISTS r2_items;\nDROP TABLE\nCREATE TABLE r2_items (id INT PRIMARY KEY, qty INT NOT NULL, version INT NOT NULL);\nCREATE TABLE\nINSERT INTO r2_items VALUES (1, 1, 0);\nINSERT 0 1\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 0.598,
+   "first_output_at": 0.6,
+   "done_at": 0.6,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 0.6,
+   "first_output_at": 0.602,
+   "done_at": 0.602,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "SELECT qty, version FROM r2_items WHERE id = 1;",
+   "output": [
+    "SELECT qty, version FROM r2_items WHERE id = 1;",
+    " qty | version ",
+    "-----+---------",
+    "   1 |       0",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 0.602,
+   "first_output_at": 0.603,
+   "done_at": 0.605,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "SELECT qty, version FROM r2_items WHERE id = 1;",
+   "output": [
+    "SELECT qty, version FROM r2_items WHERE id = 1;",
+    " qty | version ",
+    "-----+---------",
+    "   1 |       0",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 0.605,
+   "first_output_at": 0.606,
+   "done_at": 0.607,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "UPDATE r2_items SET qty = 5, version = version + 1 WHERE id = 1 AND version = 0;",
+   "output": [
+    "UPDATE r2_items SET qty = 5, version = version + 1 WHERE id = 1 AND version = 0;",
+    "UPDATE 1"
+   ],
+   "sent_at": 0.607,
+   "first_output_at": 0.608,
+   "done_at": 0.609,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 0.609,
+   "first_output_at": 0.611,
+   "done_at": 0.613,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "UPDATE r2_items SET qty = 7, version = version + 1 WHERE id = 1 AND version = 0;",
+   "output": [
+    "UPDATE r2_items SET qty = 7, version = version + 1 WHERE id = 1 AND version = 0;",
+    "UPDATE 0"
+   ],
+   "sent_at": 0.613,
+   "first_output_at": 0.614,
+   "done_at": 0.615,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 0.615,
+   "first_output_at": 0.617,
+   "done_at": 0.618,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 9,
+   "brief": 9,
+   "session": "A",
+   "sql": "SELECT qty, version FROM r2_items WHERE id = 1;",
+   "output": [
+    "SELECT qty, version FROM r2_items WHERE id = 1;",
+    " qty | version ",
+    "-----+---------",
+    "   5 |       1",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 0.618,
+   "first_output_at": 0.619,
+   "done_at": 0.62,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    0.5532614999974612,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.5536130999971647,
+    " ready "
+   ],
+   [
+    0.5537060999995447,
+    "-------"
+   ],
+   [
+    0.5537822999976925,
+    "     1"
+   ],
+   [
+    0.5538573000012548,
+    "(1 row)"
+   ],
+   [
+    0.553872999997111,
+    ""
+   ],
+   [
+    0.5539340000032098,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.5539712999961921,
+    "@@DONE 0@@"
+   ],
+   [
+    0.6000567000010051,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    0.6001152000026195,
+    "BEGIN"
+   ],
+   [
+    0.6001810000016121,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    0.6002549999975599,
+    "@@DONE 1@@"
+   ],
+   [
+    0.6034070000023348,
+    "SELECT qty, version FROM r2_items WHERE id = 1;"
+   ],
+   [
+    0.60426429999643,
+    " qty | version "
+   ],
+   [
+    0.6043311000030371,
+    "-----+---------"
+   ],
+   [
+    0.6043893000023672,
+    "   1 |       0"
+   ],
+   [
+    0.6044524000026286,
+    "(1 row)"
+   ],
+   [
+    0.6044782999961171,
+    ""
+   ],
+   [
+    0.6045011000023806,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    0.6045177999985754,
+    "@@DONE 3@@"
+   ],
+   [
+    0.6083018999997876,
+    "UPDATE r2_items SET qty = 5, version = version + 1 WHERE id = 1 AND version = 0;"
+   ],
+   [
+    0.6088814000031562,
+    "UPDATE 1"
+   ],
+   [
+    0.6089511000027414,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    0.6090295999965747,
+    "@@DONE 5@@"
+   ],
+   [
+    0.6109062999967136,
+    "COMMIT;"
+   ],
+   [
+    0.6124943000031635,
+    "COMMIT"
+   ],
+   [
+    0.6125844999987748,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    0.6126417999985279,
+    "@@DONE 6@@"
+   ],
+   [
+    0.6190591999984463,
+    "SELECT qty, version FROM r2_items WHERE id = 1;"
+   ],
+   [
+    0.6195496000000276,
+    " qty | version "
+   ],
+   [
+    0.6196445000023232,
+    "-----+---------"
+   ],
+   [
+    0.6196964999980992,
+    "   5 |       1"
+   ],
+   [
+    0.6197073000003002,
+    "(1 row)"
+   ],
+   [
+    0.6197132000015699,
+    ""
+   ],
+   [
+    0.6197831000026781,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    0.6198462000029394,
+    "@@DONE 9@@"
+   ],
+   [
+    0.6213600999981281,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    0.597990900001605,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.5981972000008682,
+    " ready "
+   ],
+   [
+    0.5982561999990139,
+    "-------"
+   ],
+   [
+    0.5982804000013857,
+    "     1"
+   ],
+   [
+    0.5982898000002024,
+    "(1 row)"
+   ],
+   [
+    0.5982925999996951,
+    ""
+   ],
+   [
+    0.5983562999972492,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.5983925999971689,
+    "@@DONE 0@@"
+   ],
+   [
+    0.6017104999991716,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    0.6018656000014744,
+    "BEGIN"
+   ],
+   [
+    0.6019457000002149,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    0.601996199999121,
+    "@@DONE 2@@"
+   ],
+   [
+    0.6058047999977134,
+    "SELECT qty, version FROM r2_items WHERE id = 1;"
+   ],
+   [
+    0.606600699997216,
+    " qty | version "
+   ],
+   [
+    0.6066559000028064,
+    "-----+---------"
+   ],
+   [
+    0.6066702000025543,
+    "   1 |       0"
+   ],
+   [
+    0.6067136999990907,
+    "(1 row)"
+   ],
+   [
+    0.6067202999984147,
+    ""
+   ],
+   [
+    0.6067827000006218,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    0.6068035999996937,
+    "@@DONE 4@@"
+   ],
+   [
+    0.6142261999993934,
+    "UPDATE r2_items SET qty = 7, version = version + 1 WHERE id = 1 AND version = 0;"
+   ],
+   [
+    0.6150099000005866,
+    "UPDATE 0"
+   ],
+   [
+    0.6150648999973782,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    0.6154074000005494,
+    "@@DONE 7@@"
+   ],
+   [
+    0.6168505000023288,
+    "COMMIT;"
+   ],
+   [
+    0.6173450999995111,
+    "COMMIT"
+   ],
+   [
+    0.6174387999999453,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    0.6175084999995306,
+    "@@DONE 8@@"
+   ],
+   [
+    0.8697511999998824,
+    "\\q"
+   ]
+  ]
+ }
+}

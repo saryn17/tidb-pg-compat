@@ -1,0 +1,518 @@
+{
+ "target": "tidb",
+ "scenario": "r2-cx-rollback",
+ "level": "READ COMMITTED",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "A",
+  "B"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "DROP TABLE IF EXISTS t_lock;\nDROP TABLE\nCREATE TABLE t_lock (id INT PRIMARY KEY, v INT NOT NULL);\nCREATE TABLE\nINSERT INTO t_lock VALUES (1, 0);\nINSERT 0 1\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 2.368,
+   "first_output_at": 2.37,
+   "done_at": 2.616,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 2.616,
+   "first_output_at": 2.621,
+   "done_at": 2.879,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "UPDATE t_lock SET v = 1 WHERE id = 1;",
+   "output": [
+    "UPDATE t_lock SET v = 1 WHERE id = 1;",
+    "UPDATE 1"
+   ],
+   "sent_at": 2.88,
+   "first_output_at": 2.881,
+   "done_at": 3.112,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "SELECT id, v FROM t_lock WHERE v = 0 FOR UPDATE;",
+   "output": [
+    "SELECT id, v FROM t_lock WHERE v = 0 FOR UPDATE;",
+    " id | v ",
+    "----+---",
+    "  1 | 0",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 3.112,
+   "first_output_at": 3.114,
+   "waited": true,
+   "awaited_from": 8.383,
+   "done_at": 8.383,
+   "completed": true
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "ROLLBACK;",
+   "output": [
+    "ROLLBACK;",
+    "ROLLBACK"
+   ],
+   "sent_at": 8.112,
+   "first_output_at": 8.115,
+   "done_at": 8.383,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "result of step 4 is shown there",
+   "output": []
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "SELECT id, v FROM t_lock;",
+   "output": [
+    "SELECT id, v FROM t_lock;",
+    " id | v ",
+    "----+---",
+    "  1 | 0",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 8.383,
+   "first_output_at": 8.385,
+   "done_at": 8.596,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "UPDATE t_lock SET v = v + 10 WHERE id = 1 RETURNING v;",
+   "output": [
+    "UPDATE t_lock SET v = v + 10 WHERE id = 1 RETURNING v;",
+    " v  ",
+    "----",
+    " 10",
+    "(1 row)",
+    "",
+    "UPDATE 1"
+   ],
+   "sent_at": 8.596,
+   "first_output_at": 8.598,
+   "done_at": 8.887,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 9,
+   "brief": 9,
+   "session": "B",
+   "sql": "SELECT id, v FROM t_lock;",
+   "output": [
+    "SELECT id, v FROM t_lock;",
+    " id | v  ",
+    "----+----",
+    "  1 | 10",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 8.887,
+   "first_output_at": 8.889,
+   "done_at": 9.128,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 10,
+   "brief": 10,
+   "session": "B",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 9.128,
+   "first_output_at": 9.13,
+   "done_at": 9.469,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 11,
+   "brief": 11,
+   "session": "A",
+   "sql": "SELECT id, v FROM t_lock;",
+   "output": [
+    "SELECT id, v FROM t_lock;",
+    " id | v  ",
+    "----+----",
+    "  1 | 10",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 9.469,
+   "first_output_at": 9.472,
+   "done_at": 9.744,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    1.8826669999980368,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.0912305999954697,
+    " ready "
+   ],
+   [
+    2.091360699996585,
+    "-------"
+   ],
+   [
+    2.091502799994487,
+    "     1"
+   ],
+   [
+    2.0915926000016043,
+    "(1 row)"
+   ],
+   [
+    2.0916391999999178,
+    ""
+   ],
+   [
+    2.091658199999074,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.0918123999945237,
+    "@@DONE 0@@"
+   ],
+   [
+    2.3703304000009666,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    2.6159182999981567,
+    "BEGIN"
+   ],
+   [
+    2.6160674999991897,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    2.6161820999986958,
+    "@@DONE 1@@"
+   ],
+   [
+    2.8813526000012644,
+    "UPDATE t_lock SET v = 1 WHERE id = 1;"
+   ],
+   [
+    3.1118965999994543,
+    "UPDATE 1"
+   ],
+   [
+    3.112050999996427,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    3.1120860000009998,
+    "@@DONE 3@@"
+   ],
+   [
+    8.115254999996978,
+    "ROLLBACK;"
+   ],
+   [
+    8.382434699997248,
+    "ROLLBACK"
+   ],
+   [
+    8.382638800001587,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    8.382751099998131,
+    "@@DONE 5@@"
+   ],
+   [
+    9.471998599998187,
+    "SELECT id, v FROM t_lock;"
+   ],
+   [
+    9.743734899995616,
+    " id | v  "
+   ],
+   [
+    9.743840600000112,
+    "----+----"
+   ],
+   [
+    9.743928099996992,
+    "  1 | 10"
+   ],
+   [
+    9.743991499999538,
+    "(1 row)"
+   ],
+   [
+    9.744061199999123,
+    ""
+   ],
+   [
+    9.744154100000742,
+    "\\echo @@DONE 11@@"
+   ],
+   [
+    9.744230899996182,
+    "@@DONE 11@@"
+   ],
+   [
+    9.746375599999737,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    2.1174747999975807,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.3675231999950483,
+    " ready "
+   ],
+   [
+    2.36770379999507,
+    "-------"
+   ],
+   [
+    2.367798200000834,
+    "     1"
+   ],
+   [
+    2.367894499999238,
+    "(1 row)"
+   ],
+   [
+    2.3680000999956974,
+    ""
+   ],
+   [
+    2.368112600001041,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.3682092999952147,
+    "@@DONE 0@@"
+   ],
+   [
+    2.6211315999971703,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    2.879297499996028,
+    "BEGIN"
+   ],
+   [
+    2.87944029999926,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    2.8794981999963056,
+    "@@DONE 2@@"
+   ],
+   [
+    3.1141443999949843,
+    "SELECT id, v FROM t_lock WHERE v = 0 FOR UPDATE;"
+   ],
+   [
+    8.382730999997875,
+    " id | v "
+   ],
+   [
+    8.382805299996107,
+    "----+---"
+   ],
+   [
+    8.382836699995096,
+    "  1 | 0"
+   ],
+   [
+    8.382866599997215,
+    "(1 row)"
+   ],
+   [
+    8.382875199997216,
+    ""
+   ],
+   [
+    8.38290849999612,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    8.382955000000948,
+    "@@DONE 4@@"
+   ],
+   [
+    8.384766299997864,
+    "SELECT id, v FROM t_lock;"
+   ],
+   [
+    8.595810899998469,
+    " id | v "
+   ],
+   [
+    8.595921200001612,
+    "----+---"
+   ],
+   [
+    8.595959799997217,
+    "  1 | 0"
+   ],
+   [
+    8.595972700000857,
+    "(1 row)"
+   ],
+   [
+    8.595978899997135,
+    ""
+   ],
+   [
+    8.596051699998497,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    8.596072499996808,
+    "@@DONE 7@@"
+   ],
+   [
+    8.598023999998986,
+    "UPDATE t_lock SET v = v + 10 WHERE id = 1 RETURNING v;"
+   ],
+   [
+    8.886952000000747,
+    " v  "
+   ],
+   [
+    8.88708570000017,
+    "----"
+   ],
+   [
+    8.887103599998227,
+    " 10"
+   ],
+   [
+    8.887172899994766,
+    "(1 row)"
+   ],
+   [
+    8.887185299994599,
+    ""
+   ],
+   [
+    8.887216700000863,
+    "UPDATE 1"
+   ],
+   [
+    8.887262099997315,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    8.887287099998503,
+    "@@DONE 8@@"
+   ],
+   [
+    8.889153999996779,
+    "SELECT id, v FROM t_lock;"
+   ],
+   [
+    9.127517699998862,
+    " id | v  "
+   ],
+   [
+    9.127630499999213,
+    "----+----"
+   ],
+   [
+    9.127704599995923,
+    "  1 | 10"
+   ],
+   [
+    9.12778249999974,
+    "(1 row)"
+   ],
+   [
+    9.12779999999475,
+    ""
+   ],
+   [
+    9.127887499998906,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    9.127948000001197,
+    "@@DONE 9@@"
+   ],
+   [
+    9.129770399995323,
+    "COMMIT;"
+   ],
+   [
+    9.469061799994961,
+    "COMMIT"
+   ],
+   [
+    9.469121800000721,
+    "\\echo @@DONE 10@@"
+   ],
+   [
+    9.469138399996154,
+    "@@DONE 10@@"
+   ],
+   [
+    10.004441099998076,
+    "\\q"
+   ]
+  ]
+ }
+}

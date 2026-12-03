@@ -1,0 +1,52 @@
+# r2-cx-lock-other READ COMMITTED run 1/1
+# target: pg17
+# run at: 2026-12-03 18:25:12 JST (2026-12-03T09:25:12Z)
+# server: 170012 | PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-cx-lock-other / READ COMMITTED  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   0.624s, done   0.626s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  2 B  [sent   0.626s, done   0.628s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  3 B  [sent   0.629s, done   0.631s]
+        | SELECT name, on_call FROM doctors WHERE name = 'bob' FOR UPDATE;
+        |  name | on_call 
+        | ------+---------
+        |  bob  | t
+        | (1 row)
+        | 
+step  4 A  [sent   0.632s, done   0.634s]
+        | UPDATE doctors SET on_call = false WHERE name = 'alice';
+        | UPDATE 1
+step  5 A  [sent   0.635s, done   0.637s]
+        | COMMIT;
+        | COMMIT
+step  6 B  [sent   0.637s, done   0.640s]
+        | UPDATE doctors SET on_call = false WHERE name = 'bob';
+        | UPDATE 1
+step  7 B  [sent   0.640s, done   0.643s]
+        | COMMIT;
+        | COMMIT
+step  8 A  [sent   0.643s, done   0.646s]
+        | SELECT name, on_call FROM doctors ORDER BY name;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | f
+        |  bob   | f
+        | (2 rows)
+        | 
+
+## prep
+DROP TABLE IF EXISTS doctors;
+DROP TABLE
+CREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);
+CREATE TABLE
+INSERT INTO doctors VALUES ('alice', true), ('bob', true);
+INSERT 0 2
+
+# psql exit code: 0

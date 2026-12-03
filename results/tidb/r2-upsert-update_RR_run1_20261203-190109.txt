@@ -1,0 +1,54 @@
+# r2-upsert-update REPEATABLE READ run 1/3
+# target: tidb
+# run at: 2026-12-03 19:00:53 JST (2026-12-03T10:00:53Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-upsert-update / REPEATABLE READ  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   2.683s, done   3.003s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   3.003s, done   3.322s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  3 A  [sent   3.322s, done   3.643s]
+        | INSERT INTO r2_kv VALUES (1, 'a') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+a' RETURNING v;
+        |  v 
+        | ---
+        |  a
+        | (1 row)
+        | 
+        | INSERT 0 1
+step  4 B  [sent   3.643s, done   9.229s]  WAITED (no reply within threshold)
+        | INSERT INTO r2_kv VALUES (1, 'b') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+b' RETURNING v;
+        |   v  
+        | -----
+        |  a+b
+        | (1 row)
+        | 
+        | INSERT 0 1
+step  5 A  [sent   8.647s, done   9.229s]
+        | COMMIT;
+        | COMMIT
+step  6 B  (record) result of step 4 is shown there
+step  7 B  [sent   9.229s, done   9.460s]
+        | COMMIT;
+        | ERROR:  40001: could not serialize access due to concurrent update
+step  8 A  [sent   9.460s, done   9.719s]
+        | SELECT k, v FROM r2_kv;
+        |  k | v 
+        | ---+---
+        |  1 | a
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS r2_kv;
+NOTICE:  00000: table "r2_kv" does not exist, skipping
+DROP TABLE
+CREATE TABLE r2_kv (k INT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE
+
+# psql exit code: 0

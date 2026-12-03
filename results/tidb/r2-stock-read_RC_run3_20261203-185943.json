@@ -1,0 +1,529 @@
+{
+ "target": "tidb",
+ "scenario": "r2-stock-read",
+ "level": "READ COMMITTED",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "A",
+  "B"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "DROP TABLE IF EXISTS r2_items;\nDROP TABLE\nCREATE TABLE r2_items (id INT PRIMARY KEY, qty INT NOT NULL, version INT NOT NULL);\nCREATE TABLE\nINSERT INTO r2_items VALUES (1, 1, 0);\nINSERT 0 1\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 2.346,
+   "first_output_at": 2.348,
+   "done_at": 2.661,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 2.662,
+   "first_output_at": 2.663,
+   "done_at": 2.983,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "SELECT qty FROM r2_items WHERE id = 1;",
+   "output": [
+    "SELECT qty FROM r2_items WHERE id = 1;",
+    " qty ",
+    "-----",
+    "   1",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 2.983,
+   "first_output_at": 2.986,
+   "done_at": 3.303,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "SELECT qty FROM r2_items WHERE id = 1;",
+   "output": [
+    "SELECT qty FROM r2_items WHERE id = 1;",
+    " qty ",
+    "-----",
+    "   1",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 3.303,
+   "first_output_at": 3.307,
+   "done_at": 3.622,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;",
+   "output": [
+    "UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;",
+    " qty ",
+    "-----",
+    "   0",
+    "(1 row)",
+    "",
+    "UPDATE 1"
+   ],
+   "sent_at": 3.622,
+   "first_output_at": 3.624,
+   "done_at": 3.945,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 3.945,
+   "first_output_at": 3.948,
+   "done_at": 4.261,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;",
+   "output": [
+    "UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;",
+    " qty ",
+    "-----",
+    "(0 rows)",
+    "",
+    "UPDATE 0"
+   ],
+   "sent_at": 4.261,
+   "first_output_at": 4.263,
+   "done_at": 4.582,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "SELECT qty FROM r2_items WHERE id = 1;",
+   "output": [
+    "SELECT qty FROM r2_items WHERE id = 1;",
+    " qty ",
+    "-----",
+    "   0",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 4.582,
+   "first_output_at": 4.584,
+   "done_at": 4.902,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 9,
+   "brief": 9,
+   "session": "B",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 4.902,
+   "first_output_at": 4.904,
+   "done_at": 5.119,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 10,
+   "brief": 10,
+   "session": "A",
+   "sql": "SELECT qty FROM r2_items WHERE id = 1;",
+   "output": [
+    "SELECT qty FROM r2_items WHERE id = 1;",
+    " qty ",
+    "-----",
+    "   0",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 5.119,
+   "first_output_at": 5.121,
+   "done_at": 5.342,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    1.7984166999958688,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.020265399994969,
+    " ready "
+   ],
+   [
+    2.02039700000023,
+    "-------"
+   ],
+   [
+    2.0204819999999017,
+    "     1"
+   ],
+   [
+    2.0205559999958496,
+    "(1 row)"
+   ],
+   [
+    2.0205945999987307,
+    ""
+   ],
+   [
+    2.0206779000000097,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.020742499997141,
+    "@@DONE 0@@"
+   ],
+   [
+    2.3481148999999277,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    2.661287800001446,
+    "BEGIN"
+   ],
+   [
+    2.66144820000045,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    2.6614757999996073,
+    "@@DONE 1@@"
+   ],
+   [
+    2.9855400000014924,
+    "SELECT qty FROM r2_items WHERE id = 1;"
+   ],
+   [
+    3.3021111999987625,
+    " qty "
+   ],
+   [
+    3.302252800000133,
+    "-----"
+   ],
+   [
+    3.3022975999992923,
+    "   1"
+   ],
+   [
+    3.3024005999977817,
+    "(1 row)"
+   ],
+   [
+    3.3024717000007513,
+    ""
+   ],
+   [
+    3.3025280000001658,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    3.302568999999494,
+    "@@DONE 3@@"
+   ],
+   [
+    3.6243505999955232,
+    "UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;"
+   ],
+   [
+    3.9447137999959523,
+    " qty "
+   ],
+   [
+    3.9447543999995105,
+    "-----"
+   ],
+   [
+    3.9448775999990175,
+    "   0"
+   ],
+   [
+    3.9449846999996225,
+    "(1 row)"
+   ],
+   [
+    3.9450417999978526,
+    ""
+   ],
+   [
+    3.9451241999995545,
+    "UPDATE 1"
+   ],
+   [
+    3.9452019999953336,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    3.945265599999402,
+    "@@DONE 5@@"
+   ],
+   [
+    3.947562299996207,
+    "COMMIT;"
+   ],
+   [
+    4.26049349999812,
+    "COMMIT"
+   ],
+   [
+    4.260594100000162,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    4.260627399999066,
+    "@@DONE 6@@"
+   ],
+   [
+    5.121022499995888,
+    "SELECT qty FROM r2_items WHERE id = 1;"
+   ],
+   [
+    5.341968499997165,
+    " qty "
+   ],
+   [
+    5.342077599998447,
+    "-----"
+   ],
+   [
+    5.342123599999468,
+    "   0"
+   ],
+   [
+    5.342142900000908,
+    "(1 row)"
+   ],
+   [
+    5.342149600000994,
+    ""
+   ],
+   [
+    5.342229699999734,
+    "\\echo @@DONE 10@@"
+   ],
+   [
+    5.3423059999986435,
+    "@@DONE 10@@"
+   ],
+   [
+    5.345967799999926,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    2.02267479999864,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.345808099998976,
+    " ready "
+   ],
+   [
+    2.3459417999984,
+    "-------"
+   ],
+   [
+    2.3461161000013817,
+    "     1"
+   ],
+   [
+    2.3461859000017284,
+    "(1 row)"
+   ],
+   [
+    2.3461970999996993,
+    ""
+   ],
+   [
+    2.346249900001567,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.3462923999977647,
+    "@@DONE 0@@"
+   ],
+   [
+    2.6633411000002525,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    2.98257979999471,
+    "BEGIN"
+   ],
+   [
+    2.9827282999976887,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    2.9828132999973604,
+    "@@DONE 2@@"
+   ],
+   [
+    3.3070102999990922,
+    "SELECT qty FROM r2_items WHERE id = 1;"
+   ],
+   [
+    3.621856400000979,
+    " qty "
+   ],
+   [
+    3.621891800001322,
+    "-----"
+   ],
+   [
+    3.6219009999986156,
+    "   1"
+   ],
+   [
+    3.6220391999959247,
+    "(1 row)"
+   ],
+   [
+    3.622063099996012,
+    ""
+   ],
+   [
+    3.6221444999973755,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    3.6222037999978056,
+    "@@DONE 4@@"
+   ],
+   [
+    4.262815800000681,
+    "UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;"
+   ],
+   [
+    4.581283599996823,
+    " qty "
+   ],
+   [
+    4.581386699996074,
+    "-----"
+   ],
+   [
+    4.581455899999128,
+    "(0 rows)"
+   ],
+   [
+    4.581485199996678,
+    ""
+   ],
+   [
+    4.581567100001848,
+    "UPDATE 0"
+   ],
+   [
+    4.581648100000166,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    4.581704600001103,
+    "@@DONE 7@@"
+   ],
+   [
+    4.583722299998044,
+    "SELECT qty FROM r2_items WHERE id = 1;"
+   ],
+   [
+    4.901858500001254,
+    " qty "
+   ],
+   [
+    4.901892800000496,
+    "-----"
+   ],
+   [
+    4.901986600001692,
+    "   0"
+   ],
+   [
+    4.90208509999502,
+    "(1 row)"
+   ],
+   [
+    4.902099599996291,
+    ""
+   ],
+   [
+    4.9021788999962155,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    4.9022383999981685,
+    "@@DONE 8@@"
+   ],
+   [
+    4.904201799996372,
+    "COMMIT;"
+   ],
+   [
+    5.118962799999281,
+    "COMMIT"
+   ],
+   [
+    5.119073399997433,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    5.119153100000403,
+    "@@DONE 9@@"
+   ],
+   [
+    5.5626794999989215,
+    "\\q"
+   ]
+  ]
+ }
+}

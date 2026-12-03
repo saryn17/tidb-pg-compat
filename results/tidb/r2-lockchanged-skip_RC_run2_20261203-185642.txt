@@ -1,0 +1,55 @@
+# r2-lockchanged-skip READ COMMITTED run 2/3
+# target: tidb
+# run at: 2026-12-03 18:56:31 JST (2026-12-03T09:56:31Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-lockchanged-skip / READ COMMITTED  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 B  [sent   2.766s, done   3.105s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  2 B  [sent   3.105s, done   3.309s]
+        | SELECT id, v FROM t_lock;
+        |  id | v 
+        | ----+---
+        |   1 | 0
+        | (1 row)
+        | 
+step  3 A  [sent   3.309s, done   3.569s]
+        | UPDATE t_lock SET v = 1 WHERE id = 1;
+        | UPDATE 1
+step  4 B  [sent   3.569s, done   3.889s]
+        | SELECT id, v FROM t_lock WHERE v = 0 FOR UPDATE SKIP LOCKED;
+        |  id | v 
+        | ----+---
+        | (0 rows)
+        | 
+step  5 B  [sent   3.889s, done   4.207s]
+        | SELECT id, v FROM t_lock;
+        |  id | v 
+        | ----+---
+        |   1 | 1
+        | (1 row)
+        | 
+step  6 B  [sent   4.207s, done   4.560s]
+        | COMMIT;
+        | COMMIT
+step  7 A  [sent   4.560s, done   4.845s]
+        | SELECT id, v FROM t_lock;
+        |  id | v 
+        | ----+---
+        |   1 | 1
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS t_lock;
+DROP TABLE
+CREATE TABLE t_lock (id INT PRIMARY KEY, v INT NOT NULL);
+CREATE TABLE
+INSERT INTO t_lock VALUES (1, 0);
+INSERT 0 1
+
+# psql exit code: 0

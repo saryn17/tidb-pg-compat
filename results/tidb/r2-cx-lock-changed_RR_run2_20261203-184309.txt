@@ -1,0 +1,57 @@
+# r2-cx-lock-changed REPEATABLE READ run 2/3
+# target: tidb
+# run at: 2026-12-03 18:42:58 JST (2026-12-03T09:42:58Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-cx-lock-changed / REPEATABLE READ  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   2.543s, done   2.773s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   2.773s, done   2.989s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  3 B  [sent   2.989s, done   3.299s]
+        | SELECT name, on_call FROM doctors ORDER BY name;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | t
+        |  bob   | t
+        | (2 rows)
+        | 
+step  4 A  [sent   3.299s, done   3.551s]
+        | UPDATE doctors SET on_call = false WHERE name = 'alice';
+        | UPDATE 1
+step  5 A  [sent   3.551s, done   3.797s]
+        | COMMIT;
+        | COMMIT
+step  6 B  [sent   3.797s, done   4.106s]
+        | SELECT name, on_call FROM doctors WHERE name = 'alice' FOR UPDATE;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | t
+        | (1 row)
+        | 
+step  7 B  [sent   4.106s, done   4.418s]
+        | COMMIT;
+        | ERROR:  40001: could not serialize access due to concurrent update
+step  8 A  [sent   4.418s, done   4.749s]
+        | SELECT name, on_call FROM doctors ORDER BY name;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | f
+        |  bob   | t
+        | (2 rows)
+        | 
+
+## prep
+DROP TABLE IF EXISTS doctors;
+DROP TABLE
+CREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);
+CREATE TABLE
+INSERT INTO doctors VALUES ('alice', true), ('bob', true);
+INSERT 0 2
+
+# psql exit code: 0

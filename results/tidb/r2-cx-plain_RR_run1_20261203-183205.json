@@ -1,0 +1,517 @@
+{
+ "target": "tidb",
+ "scenario": "r2-cx-plain",
+ "level": "REPEATABLE READ",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "A",
+  "B"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "DROP TABLE IF EXISTS t_lock;\nDROP TABLE\nCREATE TABLE t_lock (id INT PRIMARY KEY, v INT NOT NULL);\nCREATE TABLE\nINSERT INTO t_lock VALUES (1, 0);\nINSERT 0 1\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 2.612,
+   "first_output_at": 2.615,
+   "done_at": 2.976,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 2.976,
+   "first_output_at": 2.978,
+   "done_at": 3.177,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "UPDATE t_lock SET v = 1 WHERE id = 1;",
+   "output": [
+    "UPDATE t_lock SET v = 1 WHERE id = 1;",
+    "UPDATE 1"
+   ],
+   "sent_at": 3.177,
+   "first_output_at": 3.179,
+   "done_at": 3.467,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "SELECT id, v FROM t_lock WHERE v = 0;",
+   "output": [
+    "SELECT id, v FROM t_lock WHERE v = 0;",
+    " id | v ",
+    "----+---",
+    "  1 | 0",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 3.468,
+   "first_output_at": 3.47,
+   "done_at": 3.774,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 3.774,
+   "first_output_at": 3.777,
+   "done_at": 4.105,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "nothing was waiting (the earlier step had already finished)",
+   "output": []
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "SELECT id, v FROM t_lock;",
+   "output": [
+    "SELECT id, v FROM t_lock;",
+    " id | v ",
+    "----+---",
+    "  1 | 0",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 4.105,
+   "first_output_at": 4.107,
+   "done_at": 4.499,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "UPDATE t_lock SET v = v + 10 WHERE id = 1 RETURNING v;",
+   "output": [
+    "UPDATE t_lock SET v = v + 10 WHERE id = 1 RETURNING v;",
+    " v  ",
+    "----",
+    " 10",
+    "(1 row)",
+    "",
+    "UPDATE 1"
+   ],
+   "sent_at": 4.5,
+   "first_output_at": 4.502,
+   "done_at": 4.713,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 9,
+   "brief": 9,
+   "session": "B",
+   "sql": "SELECT id, v FROM t_lock;",
+   "output": [
+    "SELECT id, v FROM t_lock;",
+    " id | v  ",
+    "----+----",
+    "  1 | 10",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 4.713,
+   "first_output_at": 4.715,
+   "done_at": 4.926,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 10,
+   "brief": 10,
+   "session": "B",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "ERROR:  40001: could not serialize access due to concurrent update"
+   ],
+   "sent_at": 4.926,
+   "first_output_at": 4.928,
+   "done_at": 5.185,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 11,
+   "brief": 11,
+   "session": "A",
+   "sql": "SELECT id, v FROM t_lock;",
+   "output": [
+    "SELECT id, v FROM t_lock;",
+    " id | v ",
+    "----+---",
+    "  1 | 1",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 5.185,
+   "first_output_at": 5.187,
+   "done_at": 5.539,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    2.013373000001593,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.385334200000216,
+    " ready "
+   ],
+   [
+    2.3853791000001365,
+    "-------"
+   ],
+   [
+    2.385519100003876,
+    "     1"
+   ],
+   [
+    2.3856187999990652,
+    "(1 row)"
+   ],
+   [
+    2.3856394000031287,
+    ""
+   ],
+   [
+    2.385752700000012,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.3857806000014534,
+    "@@DONE 0@@"
+   ],
+   [
+    2.614644200002658,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    2.975733899998886,
+    "BEGIN"
+   ],
+   [
+    2.9758988000030513,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    2.975994600004924,
+    "@@DONE 1@@"
+   ],
+   [
+    3.1790077000041492,
+    "UPDATE t_lock SET v = 1 WHERE id = 1;"
+   ],
+   [
+    3.467161799999303,
+    "UPDATE 1"
+   ],
+   [
+    3.467343600001186,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    3.467495000004419,
+    "@@DONE 3@@"
+   ],
+   [
+    3.7765369999979157,
+    "COMMIT;"
+   ],
+   [
+    4.105054600004223,
+    "COMMIT"
+   ],
+   [
+    4.105212700000266,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    4.105234800001199,
+    "@@DONE 5@@"
+   ],
+   [
+    5.187036600000283,
+    "SELECT id, v FROM t_lock;"
+   ],
+   [
+    5.5383587000033,
+    " id | v "
+   ],
+   [
+    5.538490799997817,
+    "----+---"
+   ],
+   [
+    5.538531099999091,
+    "  1 | 1"
+   ],
+   [
+    5.538615400000708,
+    "(1 row)"
+   ],
+   [
+    5.538636000004772,
+    ""
+   ],
+   [
+    5.538742800003092,
+    "\\echo @@DONE 11@@"
+   ],
+   [
+    5.538831400001072,
+    "@@DONE 11@@"
+   ],
+   [
+    5.5408688000024995,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    2.387758099997882,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.611264500003017,
+    " ready "
+   ],
+   [
+    2.6113987999997335,
+    "-------"
+   ],
+   [
+    2.6114835000043968,
+    "     1"
+   ],
+   [
+    2.6115117000008468,
+    "(1 row)"
+   ],
+   [
+    2.61153270000068,
+    ""
+   ],
+   [
+    2.6116184999991674,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.6117067000013776,
+    "@@DONE 0@@"
+   ],
+   [
+    2.977969200001098,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    3.176750099999481,
+    "BEGIN"
+   ],
+   [
+    3.176899099998991,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    3.176984400000947,
+    "@@DONE 2@@"
+   ],
+   [
+    3.469792600000801,
+    "SELECT id, v FROM t_lock WHERE v = 0;"
+   ],
+   [
+    3.7738889000029303,
+    " id | v "
+   ],
+   [
+    3.77401269999973,
+    "----+---"
+   ],
+   [
+    3.774124000003212,
+    "  1 | 0"
+   ],
+   [
+    3.7741507000027923,
+    "(1 row)"
+   ],
+   [
+    3.774162300003809,
+    ""
+   ],
+   [
+    3.7742628999985754,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    3.77429100000154,
+    "@@DONE 4@@"
+   ],
+   [
+    4.1069263000026694,
+    "SELECT id, v FROM t_lock;"
+   ],
+   [
+    4.498571399999491,
+    " id | v "
+   ],
+   [
+    4.498723800003063,
+    "----+---"
+   ],
+   [
+    4.498750899998413,
+    "  1 | 0"
+   ],
+   [
+    4.49926620000042,
+    "(1 row)"
+   ],
+   [
+    4.499288999999408,
+    ""
+   ],
+   [
+    4.49939290000475,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    4.499458099999174,
+    "@@DONE 7@@"
+   ],
+   [
+    4.5015273000026355,
+    "UPDATE t_lock SET v = v + 10 WHERE id = 1 RETURNING v;"
+   ],
+   [
+    4.712787399999797,
+    " v  "
+   ],
+   [
+    4.712900999998965,
+    "----"
+   ],
+   [
+    4.712921600003028,
+    " 10"
+   ],
+   [
+    4.713034200001857,
+    "(1 row)"
+   ],
+   [
+    4.713051800004905,
+    ""
+   ],
+   [
+    4.713138899998739,
+    "UPDATE 1"
+   ],
+   [
+    4.713247400002729,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    4.7133344000030775,
+    "@@DONE 8@@"
+   ],
+   [
+    4.715342800001963,
+    "SELECT id, v FROM t_lock;"
+   ],
+   [
+    4.925196700001834,
+    " id | v  "
+   ],
+   [
+    4.9252592000048026,
+    "----+----"
+   ],
+   [
+    4.925389900003211,
+    "  1 | 10"
+   ],
+   [
+    4.925571300002048,
+    "(1 row)"
+   ],
+   [
+    4.925588999998581,
+    ""
+   ],
+   [
+    4.92561260000366,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    4.925631600002816,
+    "@@DONE 9@@"
+   ],
+   [
+    4.928370800000266,
+    "COMMIT;"
+   ],
+   [
+    5.184865499999432,
+    "ERROR:  40001: could not serialize access due to concurrent update"
+   ],
+   [
+    5.185010900000634,
+    "\\echo @@DONE 10@@"
+   ],
+   [
+    5.185085400000389,
+    "@@DONE 10@@"
+   ],
+   [
+    5.829536700002791,
+    "\\q"
+   ]
+  ]
+ }
+}

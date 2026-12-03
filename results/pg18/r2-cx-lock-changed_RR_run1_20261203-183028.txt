@@ -1,0 +1,54 @@
+# r2-cx-lock-changed REPEATABLE READ run 1/1
+# target: pg18
+# run at: 2026-12-03 18:30:25 JST (2026-12-03T09:30:25Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-cx-lock-changed / REPEATABLE READ  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   0.604s, done   0.606s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   0.606s, done   0.608s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  3 B  [sent   0.608s, done   0.611s]
+        | SELECT name, on_call FROM doctors ORDER BY name;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | t
+        |  bob   | t
+        | (2 rows)
+        | 
+step  4 A  [sent   0.611s, done   0.614s]
+        | UPDATE doctors SET on_call = false WHERE name = 'alice';
+        | UPDATE 1
+step  5 A  [sent   0.614s, done   0.617s]
+        | COMMIT;
+        | COMMIT
+step  6 B  [sent   0.617s, done   0.619s]
+        | SELECT name, on_call FROM doctors WHERE name = 'alice' FOR UPDATE;
+        | ERROR:  40001: could not serialize access due to concurrent update
+        | LOCATION:  ExecLockRows, nodeLockRows.c:226
+step  7 B  [sent   0.619s, done   0.621s]
+        | ROLLBACK;
+        | ROLLBACK
+step  8 A  [sent   0.621s, done   0.623s]
+        | SELECT name, on_call FROM doctors ORDER BY name;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | f
+        |  bob   | t
+        | (2 rows)
+        | 
+
+## prep
+DROP TABLE IF EXISTS doctors;
+DROP TABLE
+CREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);
+CREATE TABLE
+INSERT INTO doctors VALUES ('alice', true), ('bob', true);
+INSERT 0 2
+
+# psql exit code: 0

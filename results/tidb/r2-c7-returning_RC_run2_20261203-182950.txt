@@ -1,0 +1,76 @@
+# r2-c7-returning READ COMMITTED run 2/3
+# target: tidb
+# run at: 2026-12-03 18:29:34 JST (2026-12-03T09:29:34Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-c7-returning / READ COMMITTED  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   2.354s, done   2.648s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  2 B  [sent   2.648s, done   2.973s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  3 A  [sent   2.973s, done   3.202s]
+        | SELECT balance FROM accounts WHERE id = 1;
+        |  balance 
+        | ---------
+        |      100
+        | (1 row)
+        | 
+step  4 B  [sent   3.202s, done   3.429s]
+        | SELECT balance FROM accounts WHERE id = 1;
+        |  balance 
+        | ---------
+        |      100
+        | (1 row)
+        | 
+step  5 A  [sent   3.429s, done   3.736s]
+        | UPDATE accounts SET balance = balance - 10 WHERE id = 1 RETURNING balance;
+        |  balance 
+        | ---------
+        |       90
+        | (1 row)
+        | 
+        | UPDATE 1
+step  6 B  [sent   3.736s, done   8.982s]  WAITED (no reply within threshold)
+        | UPDATE accounts SET balance = balance - 20 WHERE id = 1 RETURNING balance;
+        |  balance 
+        | ---------
+        |       70
+        | (1 row)
+        | 
+        | UPDATE 1
+step  7 A  [sent   8.742s, done   8.975s]
+        | COMMIT;
+        | COMMIT
+step  8 B  (record) result of step 6 is shown there
+step  9 B  [sent   8.982s, done   9.194s]
+        | SELECT balance FROM accounts WHERE id = 1;
+        |  balance 
+        | ---------
+        |       70
+        | (1 row)
+        | 
+step 10 B  [sent   9.194s, done   9.408s]
+        | COMMIT;
+        | COMMIT
+step 11 A  [sent   9.408s, done   9.635s]
+        | SELECT balance FROM accounts WHERE id = 1;
+        |  balance 
+        | ---------
+        |       70
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS accounts;
+DROP TABLE
+CREATE TABLE accounts (id INT PRIMARY KEY, balance INT NOT NULL);
+CREATE TABLE
+INSERT INTO accounts VALUES (1, 100);
+INSERT 0 1
+
+# psql exit code: 0

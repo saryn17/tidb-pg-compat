@@ -1,0 +1,390 @@
+{
+ "target": "tidb",
+ "scenario": "r2-upsert-update",
+ "level": "READ COMMITTED",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "A",
+  "B"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "DROP TABLE IF EXISTS r2_kv;\nDROP TABLE\nCREATE TABLE r2_kv (k INT PRIMARY KEY, v TEXT NOT NULL);\nCREATE TABLE\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 2.61,
+   "first_output_at": 2.612,
+   "done_at": 2.842,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 2.842,
+   "first_output_at": 2.844,
+   "done_at": 3.058,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "INSERT INTO r2_kv VALUES (1, 'a') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+a' RETURNING v;",
+   "output": [
+    "INSERT INTO r2_kv VALUES (1, 'a') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+a' RETURNING v;",
+    " v ",
+    "---",
+    " a",
+    "(1 row)",
+    "",
+    "INSERT 0 1"
+   ],
+   "sent_at": 3.058,
+   "first_output_at": 3.061,
+   "done_at": 3.343,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "INSERT INTO r2_kv VALUES (1, 'b') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+b' RETURNING v;",
+   "output": [
+    "INSERT INTO r2_kv VALUES (1, 'b') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+b' RETURNING v;",
+    "  v  ",
+    "-----",
+    " a+b",
+    "(1 row)",
+    "",
+    "INSERT 0 1"
+   ],
+   "sent_at": 3.343,
+   "first_output_at": 3.345,
+   "waited": true,
+   "awaited_from": 8.721,
+   "done_at": 8.721,
+   "completed": true
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 8.356,
+   "first_output_at": 8.359,
+   "done_at": 8.721,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "result of step 4 is shown there",
+   "output": []
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 8.721,
+   "first_output_at": 8.723,
+   "done_at": 9.04,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "A",
+   "sql": "SELECT k, v FROM r2_kv;",
+   "output": [
+    "SELECT k, v FROM r2_kv;",
+    " k |  v  ",
+    "---+-----",
+    " 1 | a+b",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 9.04,
+   "first_output_at": 9.043,
+   "done_at": 9.361,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    2.1494796000042697,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.379314700003306,
+    " ready "
+   ],
+   [
+    2.3793545000007725,
+    "-------"
+   ],
+   [
+    2.379501200004597,
+    "     1"
+   ],
+   [
+    2.3795949000050314,
+    "(1 row)"
+   ],
+   [
+    2.3796093000055407,
+    ""
+   ],
+   [
+    2.3797053000016604,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.3797430000049644,
+    "@@DONE 0@@"
+   ],
+   [
+    2.6116181000033976,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    2.841930800001137,
+    "BEGIN"
+   ],
+   [
+    2.842089000005217,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    2.842133100006322,
+    "@@DONE 1@@"
+   ],
+   [
+    3.06070880000334,
+    "INSERT INTO r2_kv VALUES (1, 'a') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+a' RETURNING v;"
+   ],
+   [
+    3.3422535000063363,
+    " v "
+   ],
+   [
+    3.3423073000012664,
+    "---"
+   ],
+   [
+    3.3423280000060913,
+    " a"
+   ],
+   [
+    3.3423496000032173,
+    "(1 row)"
+   ],
+   [
+    3.34235720000288,
+    ""
+   ],
+   [
+    3.3423754000032204,
+    "INSERT 0 1"
+   ],
+   [
+    3.3425287999998545,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    3.342607400001725,
+    "@@DONE 3@@"
+   ],
+   [
+    8.35858040000312,
+    "COMMIT;"
+   ],
+   [
+    8.7206823000015,
+    "COMMIT"
+   ],
+   [
+    8.720919900006265,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    8.721039000003657,
+    "@@DONE 5@@"
+   ],
+   [
+    9.043127200005983,
+    "SELECT k, v FROM r2_kv;"
+   ],
+   [
+    9.359896100002516,
+    " k |  v  "
+   ],
+   [
+    9.360117200005334,
+    "---+-----"
+   ],
+   [
+    9.360230800004501,
+    " 1 | a+b"
+   ],
+   [
+    9.360325900001044,
+    "(1 row)"
+   ],
+   [
+    9.360352499999863,
+    ""
+   ],
+   [
+    9.360434500005795,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    9.3605447000009,
+    "@@DONE 8@@"
+   ],
+   [
+    9.367115200002445,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    2.3816559000042616,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.609635000000708,
+    " ready "
+   ],
+   [
+    2.609747000002244,
+    "-------"
+   ],
+   [
+    2.6097703000050387,
+    "     1"
+   ],
+   [
+    2.609784500004025,
+    "(1 row)"
+   ],
+   [
+    2.6098135000065668,
+    ""
+   ],
+   [
+    2.6099067000031937,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.609929900005227,
+    "@@DONE 0@@"
+   ],
+   [
+    2.844198000006145,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    3.057866800001648,
+    "BEGIN"
+   ],
+   [
+    3.0580045000024256,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    3.0580219000039506,
+    "@@DONE 2@@"
+   ],
+   [
+    3.344875700000557,
+    "INSERT INTO r2_kv VALUES (1, 'b') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+b' RETURNING v;"
+   ],
+   [
+    8.72114220000367,
+    "  v  "
+   ],
+   [
+    8.721194200006721,
+    "-----"
+   ],
+   [
+    8.721206500005792,
+    " a+b"
+   ],
+   [
+    8.721275800002331,
+    "(1 row)"
+   ],
+   [
+    8.721285100000387,
+    ""
+   ],
+   [
+    8.72129830000631,
+    "INSERT 0 1"
+   ],
+   [
+    8.72135800000251,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    8.72137500000099,
+    "@@DONE 4@@"
+   ],
+   [
+    8.723305100000289,
+    "COMMIT;"
+   ],
+   [
+    9.039811100003135,
+    "COMMIT"
+   ],
+   [
+    9.03994600000442,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    9.03996900000493,
+    "@@DONE 7@@"
+   ],
+   [
+    9.575575700000627,
+    "\\q"
+   ]
+  ]
+ }
+}

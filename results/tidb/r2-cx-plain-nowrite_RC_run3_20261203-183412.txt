@@ -1,0 +1,56 @@
+# r2-cx-plain-nowrite READ COMMITTED run 3/3
+# target: tidb
+# run at: 2026-12-03 18:34:02 JST (2026-12-03T09:34:02Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-cx-plain-nowrite / READ COMMITTED  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   2.215s, done   2.418s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  2 B  [sent   2.418s, done   2.624s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  3 A  [sent   2.624s, done   2.850s]
+        | UPDATE t_lock SET v = 1 WHERE id = 1;
+        | UPDATE 1
+step  4 B  [sent   2.850s, done   3.061s]
+        | SELECT id, v FROM t_lock WHERE v = 0;
+        |  id | v 
+        | ----+---
+        |   1 | 0
+        | (1 row)
+        | 
+step  5 A  [sent   3.061s, done   3.263s]
+        | COMMIT;
+        | COMMIT
+step  6 B  (record) nothing was waiting (the earlier step had already finished)
+step  7 B  [sent   3.263s, done   3.478s]
+        | SELECT id, v FROM t_lock;
+        |  id | v 
+        | ----+---
+        |   1 | 1
+        | (1 row)
+        | 
+step 10 B  [sent   3.478s, done   3.685s]
+        | COMMIT;
+        | COMMIT
+step 11 A  [sent   3.685s, done   3.904s]
+        | SELECT id, v FROM t_lock;
+        |  id | v 
+        | ----+---
+        |   1 | 1
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS t_lock;
+DROP TABLE
+CREATE TABLE t_lock (id INT PRIMARY KEY, v INT NOT NULL);
+CREATE TABLE
+INSERT INTO t_lock VALUES (1, 0);
+INSERT 0 1
+
+# psql exit code: 0

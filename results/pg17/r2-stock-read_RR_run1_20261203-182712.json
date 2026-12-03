@@ -1,0 +1,499 @@
+{
+ "target": "pg17",
+ "scenario": "r2-stock-read",
+ "level": "REPEATABLE READ",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "A",
+  "B"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "DROP TABLE IF EXISTS r2_items;\nDROP TABLE\nCREATE TABLE r2_items (id INT PRIMARY KEY, qty INT NOT NULL, version INT NOT NULL);\nCREATE TABLE\nINSERT INTO r2_items VALUES (1, 1, 0);\nINSERT 0 1\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 0.569,
+   "first_output_at": 0.571,
+   "done_at": 0.571,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 0.571,
+   "first_output_at": 0.572,
+   "done_at": 0.572,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "SELECT qty FROM r2_items WHERE id = 1;",
+   "output": [
+    "SELECT qty FROM r2_items WHERE id = 1;",
+    " qty ",
+    "-----",
+    "   1",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 0.572,
+   "first_output_at": 0.574,
+   "done_at": 0.575,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "SELECT qty FROM r2_items WHERE id = 1;",
+   "output": [
+    "SELECT qty FROM r2_items WHERE id = 1;",
+    " qty ",
+    "-----",
+    "   1",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 0.575,
+   "first_output_at": 0.576,
+   "done_at": 0.577,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;",
+   "output": [
+    "UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;",
+    " qty ",
+    "-----",
+    "   0",
+    "(1 row)",
+    "",
+    "UPDATE 1"
+   ],
+   "sent_at": 0.577,
+   "first_output_at": 0.579,
+   "done_at": 0.58,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 0.58,
+   "first_output_at": 0.581,
+   "done_at": 0.583,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;",
+   "output": [
+    "UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;",
+    "ERROR:  40001: could not serialize access due to concurrent update",
+    "LOCATION:  ExecUpdate, nodeModifyTable.c:2423"
+   ],
+   "sent_at": 0.583,
+   "first_output_at": 0.584,
+   "done_at": 0.585,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "SELECT qty FROM r2_items WHERE id = 1;",
+   "output": [
+    "SELECT qty FROM r2_items WHERE id = 1;",
+    "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block",
+    "LOCATION:  exec_simple_query, postgres.c:1141"
+   ],
+   "sent_at": 0.585,
+   "first_output_at": 0.587,
+   "done_at": 0.587,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 9,
+   "brief": 9,
+   "session": "B",
+   "sql": "ROLLBACK;",
+   "output": [
+    "ROLLBACK;",
+    "ROLLBACK"
+   ],
+   "sent_at": 0.587,
+   "first_output_at": 0.588,
+   "done_at": 0.588,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 10,
+   "brief": 10,
+   "session": "A",
+   "sql": "SELECT qty FROM r2_items WHERE id = 1;",
+   "output": [
+    "SELECT qty FROM r2_items WHERE id = 1;",
+    " qty ",
+    "-----",
+    "   0",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 0.589,
+   "first_output_at": 0.59,
+   "done_at": 0.591,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    0.5284710999985691,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.5286433000001125,
+    " ready "
+   ],
+   [
+    0.5287263999998686,
+    "-------"
+   ],
+   [
+    0.5287660000030883,
+    "     1"
+   ],
+   [
+    0.5287766000037664,
+    "(1 row)"
+   ],
+   [
+    0.528827200003434,
+    ""
+   ],
+   [
+    0.5288990999979433,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.528963400000066,
+    "@@DONE 0@@"
+   ],
+   [
+    0.570508199998585,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    0.5705756000024849,
+    "BEGIN"
+   ],
+   [
+    0.5706428999983473,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    0.5706580000041868,
+    "@@DONE 1@@"
+   ],
+   [
+    0.573661100002937,
+    "SELECT qty FROM r2_items WHERE id = 1;"
+   ],
+   [
+    0.5747842999990098,
+    " qty "
+   ],
+   [
+    0.5748007000001962,
+    "-----"
+   ],
+   [
+    0.5748800000001211,
+    "   1"
+   ],
+   [
+    0.5749455000041053,
+    "(1 row)"
+   ],
+   [
+    0.5749576000016532,
+    ""
+   ],
+   [
+    0.5750083000020823,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    0.5750267999974312,
+    "@@DONE 3@@"
+   ],
+   [
+    0.5788995999973849,
+    "UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;"
+   ],
+   [
+    0.5793197000020882,
+    " qty "
+   ],
+   [
+    0.5793788000009954,
+    "-----"
+   ],
+   [
+    0.5793911000000662,
+    "   0"
+   ],
+   [
+    0.5794418000004953,
+    "(1 row)"
+   ],
+   [
+    0.5794510999985505,
+    ""
+   ],
+   [
+    0.5794931999989785,
+    "UPDATE 1"
+   ],
+   [
+    0.5795404000018607,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    0.5795734999992419,
+    "@@DONE 5@@"
+   ],
+   [
+    0.5811981000006199,
+    "COMMIT;"
+   ],
+   [
+    0.5826969999980065,
+    "COMMIT"
+   ],
+   [
+    0.5827577000018209,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    0.5828091000003042,
+    "@@DONE 6@@"
+   ],
+   [
+    0.5899685000040336,
+    "SELECT qty FROM r2_items WHERE id = 1;"
+   ],
+   [
+    0.5905513000034261,
+    " qty "
+   ],
+   [
+    0.5906156999990344,
+    "-----"
+   ],
+   [
+    0.5906624999988708,
+    "   0"
+   ],
+   [
+    0.5906730999995489,
+    "(1 row)"
+   ],
+   [
+    0.590675999999803,
+    ""
+   ],
+   [
+    0.5907307000015862,
+    "\\echo @@DONE 10@@"
+   ],
+   [
+    0.5907721999974456,
+    "@@DONE 10@@"
+   ],
+   [
+    0.5923278999980539,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    0.5686856000029366,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.5687710999991396,
+    " ready "
+   ],
+   [
+    0.5688038000007509,
+    "-------"
+   ],
+   [
+    0.5688202000019373,
+    "     1"
+   ],
+   [
+    0.5688340999986394,
+    "(1 row)"
+   ],
+   [
+    0.568839300001855,
+    ""
+   ],
+   [
+    0.5688607999982196,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.5688714999996591,
+    "@@DONE 0@@"
+   ],
+   [
+    0.5720566000018152,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    0.5721518999998807,
+    "BEGIN"
+   ],
+   [
+    0.5722219000017503,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    0.5722784000026877,
+    "@@DONE 2@@"
+   ],
+   [
+    0.5764472000009846,
+    "SELECT qty FROM r2_items WHERE id = 1;"
+   ],
+   [
+    0.577199200000905,
+    " qty "
+   ],
+   [
+    0.5772147000025143,
+    "-----"
+   ],
+   [
+    0.5772539000026882,
+    "   1"
+   ],
+   [
+    0.5772630999999819,
+    "(1 row)"
+   ],
+   [
+    0.5772656999979517,
+    ""
+   ],
+   [
+    0.5773388000015984,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    0.5773730000000796,
+    "@@DONE 4@@"
+   ],
+   [
+    0.5844273999973666,
+    "UPDATE r2_items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;"
+   ],
+   [
+    0.5849821000010706,
+    "ERROR:  40001: could not serialize access due to concurrent update"
+   ],
+   [
+    0.5850559000027715,
+    "LOCATION:  ExecUpdate, nodeModifyTable.c:2423"
+   ],
+   [
+    0.5850952000037069,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    0.5851210999971954,
+    "@@DONE 7@@"
+   ],
+   [
+    0.5865044000020134,
+    "SELECT qty FROM r2_items WHERE id = 1;"
+   ],
+   [
+    0.5868719999998575,
+    "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block"
+   ],
+   [
+    0.5869403000033344,
+    "LOCATION:  exec_simple_query, postgres.c:1141"
+   ],
+   [
+    0.586961799999699,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    0.5869701999981771,
+    "@@DONE 8@@"
+   ],
+   [
+    0.588345099997241,
+    "ROLLBACK;"
+   ],
+   [
+    0.5883988999994472,
+    "ROLLBACK"
+   ],
+   [
+    0.5884519000028376,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    0.588474900003348,
+    "@@DONE 9@@"
+   ],
+   [
+    0.8198926999975811,
+    "\\q"
+   ]
+  ]
+ }
+}

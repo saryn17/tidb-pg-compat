@@ -1,0 +1,453 @@
+{
+ "target": "pg18",
+ "scenario": "r2-lockwait-nokey",
+ "level": "REPEATABLE READ",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "A",
+  "B"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "DROP TABLE IF EXISTS t_lock;\nDROP TABLE\nCREATE TABLE t_lock (id INT PRIMARY KEY, v INT NOT NULL);\nCREATE TABLE\nINSERT INTO t_lock VALUES (1, 0);\nINSERT 0 1\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 0.622,
+   "first_output_at": 0.624,
+   "done_at": 0.624,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 0.624,
+   "first_output_at": 0.625,
+   "done_at": 0.626,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "UPDATE t_lock SET v = 1 WHERE id = 1;",
+   "output": [
+    "UPDATE t_lock SET v = 1 WHERE id = 1;",
+    "UPDATE 1"
+   ],
+   "sent_at": 0.626,
+   "first_output_at": 0.627,
+   "done_at": 0.628,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "SELECT id, v FROM t_lock WHERE v = 0 FOR NO KEY UPDATE;",
+   "output": [
+    "SELECT id, v FROM t_lock WHERE v = 0 FOR NO KEY UPDATE;",
+    "ERROR:  40001: could not serialize access due to concurrent update",
+    "LOCATION:  ExecLockRows, nodeLockRows.c:226"
+   ],
+   "sent_at": 0.628,
+   "first_output_at": 0.63,
+   "waited": true,
+   "awaited_from": 5.646,
+   "done_at": 5.647,
+   "completed": true
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 5.64,
+   "first_output_at": 5.642,
+   "done_at": 5.646,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "result of step 4 is shown there",
+   "output": []
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "SELECT id, v FROM t_lock;",
+   "output": [
+    "SELECT id, v FROM t_lock;",
+    "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block",
+    "LOCATION:  exec_simple_query, postgres.c:1136"
+   ],
+   "sent_at": 5.647,
+   "first_output_at": 5.649,
+   "done_at": 5.649,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "UPDATE t_lock SET v = v + 10 WHERE id = 1 RETURNING v;",
+   "output": [
+    "UPDATE t_lock SET v = v + 10 WHERE id = 1 RETURNING v;",
+    "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block",
+    "LOCATION:  exec_simple_query, postgres.c:1136"
+   ],
+   "sent_at": 5.649,
+   "first_output_at": 5.651,
+   "done_at": 5.652,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 9,
+   "brief": 9,
+   "session": "B",
+   "sql": "SELECT id, v FROM t_lock;",
+   "output": [
+    "SELECT id, v FROM t_lock;",
+    "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block",
+    "LOCATION:  exec_simple_query, postgres.c:1136"
+   ],
+   "sent_at": 5.652,
+   "first_output_at": 5.653,
+   "done_at": 5.654,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 10,
+   "brief": 10,
+   "session": "B",
+   "sql": "ROLLBACK;",
+   "output": [
+    "ROLLBACK;",
+    "ROLLBACK"
+   ],
+   "sent_at": 5.654,
+   "first_output_at": 5.656,
+   "done_at": 5.656,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 11,
+   "brief": 11,
+   "session": "A",
+   "sql": "SELECT id, v FROM t_lock;",
+   "output": [
+    "SELECT id, v FROM t_lock;",
+    " id | v ",
+    "----+---",
+    "  1 | 1",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 5.656,
+   "first_output_at": 5.658,
+   "done_at": 5.658,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    0.5771791000006488,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.5773685000021942,
+    " ready "
+   ],
+   [
+    0.5774384999967879,
+    "-------"
+   ],
+   [
+    0.577450199998566,
+    "     1"
+   ],
+   [
+    0.5775209999992512,
+    "(1 row)"
+   ],
+   [
+    0.5775433000017074,
+    ""
+   ],
+   [
+    0.5776065000027302,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.5776632999986759,
+    "@@DONE 0@@"
+   ],
+   [
+    0.6235187999991467,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    0.6237996999989264,
+    "BEGIN"
+   ],
+   [
+    0.6238761999993585,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    0.6239418999975896,
+    "@@DONE 1@@"
+   ],
+   [
+    0.6270717000006698,
+    "UPDATE t_lock SET v = 1 WHERE id = 1;"
+   ],
+   [
+    0.6282223000016529,
+    "UPDATE 1"
+   ],
+   [
+    0.6283055000021704,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    0.6283567999998922,
+    "@@DONE 3@@"
+   ],
+   [
+    5.642093399997975,
+    "COMMIT;"
+   ],
+   [
+    5.646245600000839,
+    "COMMIT"
+   ],
+   [
+    5.646330299998226,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    5.646429499996884,
+    "@@DONE 5@@"
+   ],
+   [
+    5.657774799998151,
+    "SELECT id, v FROM t_lock;"
+   ],
+   [
+    5.658180300000822,
+    " id | v "
+   ],
+   [
+    5.658241700002691,
+    "----+---"
+   ],
+   [
+    5.658272200002102,
+    "  1 | 1"
+   ],
+   [
+    5.65829610000219,
+    "(1 row)"
+   ],
+   [
+    5.658332999999402,
+    ""
+   ],
+   [
+    5.658367600000929,
+    "\\echo @@DONE 11@@"
+   ],
+   [
+    5.658391400000255,
+    "@@DONE 11@@"
+   ],
+   [
+    5.660748000002059,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    0.6215622000017902,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.6216705999977421,
+    " ready "
+   ],
+   [
+    0.6217560000004596,
+    "-------"
+   ],
+   [
+    0.6218026999995345,
+    "     1"
+   ],
+   [
+    0.6218153000008897,
+    "(1 row)"
+   ],
+   [
+    0.6218185999969137,
+    ""
+   ],
+   [
+    0.6218776000023354,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.6218922999978531,
+    "@@DONE 0@@"
+   ],
+   [
+    0.625339600002917,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    0.625534200000402,
+    "BEGIN"
+   ],
+   [
+    0.6255899000025238,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    0.6256234000029508,
+    "@@DONE 2@@"
+   ],
+   [
+    0.6298429000016768,
+    "SELECT id, v FROM t_lock WHERE v = 0 FOR NO KEY UPDATE;"
+   ],
+   [
+    5.64600039999641,
+    "ERROR:  40001: could not serialize access due to concurrent update"
+   ],
+   [
+    5.646153100002266,
+    "LOCATION:  ExecLockRows, nodeLockRows.c:226"
+   ],
+   [
+    5.646507099998416,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    5.646537799999351,
+    "@@DONE 4@@"
+   ],
+   [
+    5.6486883999968995,
+    "SELECT id, v FROM t_lock;"
+   ],
+   [
+    5.648958700003277,
+    "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block"
+   ],
+   [
+    5.649068999999145,
+    "LOCATION:  exec_simple_query, postgres.c:1136"
+   ],
+   [
+    5.649159599997802,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    5.649221599996963,
+    "@@DONE 7@@"
+   ],
+   [
+    5.650990200003434,
+    "UPDATE t_lock SET v = v + 10 WHERE id = 1 RETURNING v;"
+   ],
+   [
+    5.651384299999336,
+    "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block"
+   ],
+   [
+    5.6514681999979075,
+    "LOCATION:  exec_simple_query, postgres.c:1136"
+   ],
+   [
+    5.6515050000016345,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    5.651533099997323,
+    "@@DONE 8@@"
+   ],
+   [
+    5.653409899998223,
+    "SELECT id, v FROM t_lock;"
+   ],
+   [
+    5.653906400002597,
+    "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block"
+   ],
+   [
+    5.654012600003625,
+    "LOCATION:  exec_simple_query, postgres.c:1136"
+   ],
+   [
+    5.654079799998726,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    5.654095199999574,
+    "@@DONE 9@@"
+   ],
+   [
+    5.6556767000001855,
+    "ROLLBACK;"
+   ],
+   [
+    5.6559969000009005,
+    "ROLLBACK"
+   ],
+   [
+    5.656077899999218,
+    "\\echo @@DONE 10@@"
+   ],
+   [
+    5.656128100003116,
+    "@@DONE 10@@"
+   ],
+   [
+    5.947290999996767,
+    "\\q"
+   ]
+  ]
+ }
+}

@@ -1,0 +1,56 @@
+# r2-cx-plain-nowrite READ COMMITTED run 1/1
+# target: pg17
+# run at: 2026-12-03 18:24:00 JST (2026-12-03T09:24:00Z)
+# server: 170012 | PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-cx-plain-nowrite / READ COMMITTED  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   0.566s, done   0.568s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  2 B  [sent   0.568s, done   0.571s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  3 A  [sent   0.571s, done   0.574s]
+        | UPDATE t_lock SET v = 1 WHERE id = 1;
+        | UPDATE 1
+step  4 B  [sent   0.574s, done   0.576s]
+        | SELECT id, v FROM t_lock WHERE v = 0;
+        |  id | v 
+        | ----+---
+        |   1 | 0
+        | (1 row)
+        | 
+step  5 A  [sent   0.576s, done   0.579s]
+        | COMMIT;
+        | COMMIT
+step  6 B  (record) nothing was waiting (the earlier step had already finished)
+step  7 B  [sent   0.579s, done   0.582s]
+        | SELECT id, v FROM t_lock;
+        |  id | v 
+        | ----+---
+        |   1 | 1
+        | (1 row)
+        | 
+step 10 B  [sent   0.582s, done   0.585s]
+        | COMMIT;
+        | COMMIT
+step 11 A  [sent   0.585s, done   0.587s]
+        | SELECT id, v FROM t_lock;
+        |  id | v 
+        | ----+---
+        |   1 | 1
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS t_lock;
+DROP TABLE
+CREATE TABLE t_lock (id INT PRIMARY KEY, v INT NOT NULL);
+CREATE TABLE
+INSERT INTO t_lock VALUES (1, 0);
+INSERT 0 1
+
+# psql exit code: 0

@@ -1,0 +1,70 @@
+# r2-lockwait-keyshare READ COMMITTED run 2/3
+# target: tidb
+# run at: 2026-12-03 18:49:49 JST (2026-12-03T09:49:49Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-lockwait-keyshare / READ COMMITTED  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   2.351s, done   2.640s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  2 B  [sent   2.640s, done   2.857s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  3 A  [sent   2.857s, done   3.068s]
+        | UPDATE t_lock SET v = 1 WHERE id = 1;
+        | UPDATE 1
+step  4 B  [sent   3.068s, done   8.349s]  WAITED (no reply within threshold)
+        | SELECT id, v FROM t_lock WHERE v = 0 FOR KEY SHARE;
+        |  id | v 
+        | ----+---
+        | (0 rows)
+        | 
+step  5 A  [sent   8.077s, done   8.349s]
+        | COMMIT;
+        | COMMIT
+step  6 B  (record) result of step 4 is shown there
+step  7 B  [sent   8.350s, done   8.567s]
+        | SELECT id, v FROM t_lock;
+        |  id | v 
+        | ----+---
+        |   1 | 1
+        | (1 row)
+        | 
+step  8 B  [sent   8.567s, done   8.892s]
+        | UPDATE t_lock SET v = v + 10 WHERE id = 1 RETURNING v;
+        |  v  
+        | ----
+        |  11
+        | (1 row)
+        | 
+        | UPDATE 1
+step  9 B  [sent   8.892s, done   9.200s]
+        | SELECT id, v FROM t_lock;
+        |  id | v  
+        | ----+----
+        |   1 | 11
+        | (1 row)
+        | 
+step 10 B  [sent   9.200s, done   9.408s]
+        | COMMIT;
+        | COMMIT
+step 11 A  [sent   9.408s, done   9.608s]
+        | SELECT id, v FROM t_lock;
+        |  id | v  
+        | ----+----
+        |   1 | 11
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS t_lock;
+DROP TABLE
+CREATE TABLE t_lock (id INT PRIMARY KEY, v INT NOT NULL);
+CREATE TABLE
+INSERT INTO t_lock VALUES (1, 0);
+INSERT 0 1
+
+# psql exit code: 0

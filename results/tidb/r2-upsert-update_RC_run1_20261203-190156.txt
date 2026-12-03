@@ -1,0 +1,53 @@
+# r2-upsert-update READ COMMITTED run 1/3
+# target: tidb
+# run at: 2026-12-03 19:01:40 JST (2026-12-03T10:01:40Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-upsert-update / READ COMMITTED  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   2.467s, done   2.693s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  2 B  [sent   2.693s, done   2.918s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  3 A  [sent   2.918s, done   3.144s]
+        | INSERT INTO r2_kv VALUES (1, 'a') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+a' RETURNING v;
+        |  v 
+        | ---
+        |  a
+        | (1 row)
+        | 
+        | INSERT 0 1
+step  4 B  [sent   3.144s, done   8.546s]  WAITED (no reply within threshold)
+        | INSERT INTO r2_kv VALUES (1, 'b') ON CONFLICT (k) DO UPDATE SET v = r2_kv.v || '+b' RETURNING v;
+        |   v  
+        | -----
+        |  a+b
+        | (1 row)
+        | 
+        | INSERT 0 1
+step  5 A  [sent   8.153s, done   8.545s]
+        | COMMIT;
+        | COMMIT
+step  6 B  (record) result of step 4 is shown there
+step  7 B  [sent   8.546s, done   8.858s]
+        | COMMIT;
+        | COMMIT
+step  8 A  [sent   8.858s, done   9.188s]
+        | SELECT k, v FROM r2_kv;
+        |  k |  v  
+        | ---+-----
+        |  1 | a+b
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS r2_kv;
+DROP TABLE
+CREATE TABLE r2_kv (k INT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE
+
+# psql exit code: 0

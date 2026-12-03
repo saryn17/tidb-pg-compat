@@ -1,0 +1,370 @@
+{
+ "target": "pg17",
+ "scenario": "r2-upsert-nothing",
+ "level": "REPEATABLE READ",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "A",
+  "B"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "DROP TABLE IF EXISTS r2_kv;\nDROP TABLE\nCREATE TABLE r2_kv (k INT PRIMARY KEY, v TEXT NOT NULL);\nCREATE TABLE\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 0.535,
+   "first_output_at": 0.537,
+   "done_at": 0.537,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 0.537,
+   "first_output_at": 0.539,
+   "done_at": 0.539,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "INSERT INTO r2_kv VALUES (1, 'a') ON CONFLICT (k) DO NOTHING RETURNING v;",
+   "output": [
+    "INSERT INTO r2_kv VALUES (1, 'a') ON CONFLICT (k) DO NOTHING RETURNING v;",
+    " v ",
+    "---",
+    " a",
+    "(1 row)",
+    "",
+    "INSERT 0 1"
+   ],
+   "sent_at": 0.539,
+   "first_output_at": 0.54,
+   "done_at": 0.541,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "INSERT INTO r2_kv VALUES (1, 'b') ON CONFLICT (k) DO NOTHING RETURNING v;",
+   "output": [
+    "INSERT INTO r2_kv VALUES (1, 'b') ON CONFLICT (k) DO NOTHING RETURNING v;",
+    "ERROR:  40001: could not serialize access due to concurrent update",
+    "LOCATION:  ExecCheckTupleVisible, nodeModifyTable.c:334"
+   ],
+   "sent_at": 0.541,
+   "first_output_at": 0.543,
+   "waited": true,
+   "awaited_from": 5.551,
+   "done_at": 5.551,
+   "completed": true
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 5.543,
+   "first_output_at": 5.547,
+   "done_at": 5.55,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "result of step 4 is shown there",
+   "output": []
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "ROLLBACK;",
+   "output": [
+    "ROLLBACK;",
+    "ROLLBACK"
+   ],
+   "sent_at": 5.551,
+   "first_output_at": 5.554,
+   "done_at": 5.554,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "A",
+   "sql": "SELECT k, v FROM r2_kv;",
+   "output": [
+    "SELECT k, v FROM r2_kv;",
+    " k | v ",
+    "---+---",
+    " 1 | a",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 5.554,
+   "first_output_at": 5.556,
+   "done_at": 5.558,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    0.5318595999997342,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.5319699000028777,
+    " ready "
+   ],
+   [
+    0.5319845000049099,
+    "-------"
+   ],
+   [
+    0.5319915000000037,
+    "     1"
+   ],
+   [
+    0.5320607000030577,
+    "(1 row)"
+   ],
+   [
+    0.5320749000020442,
+    ""
+   ],
+   [
+    0.5321344000039971,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.5321721000000252,
+    "@@DONE 0@@"
+   ],
+   [
+    0.5365745000017341,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    0.5366738000011537,
+    "BEGIN"
+   ],
+   [
+    0.5366983000058099,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    0.5367656000016723,
+    "@@DONE 1@@"
+   ],
+   [
+    0.5401631999993697,
+    "INSERT INTO r2_kv VALUES (1, 'a') ON CONFLICT (k) DO NOTHING RETURNING v;"
+   ],
+   [
+    0.541298200005258,
+    " v "
+   ],
+   [
+    0.541347800004587,
+    "---"
+   ],
+   [
+    0.5413660000049276,
+    " a"
+   ],
+   [
+    0.5413757999995141,
+    "(1 row)"
+   ],
+   [
+    0.5413789000012912,
+    ""
+   ],
+   [
+    0.5414240000027348,
+    "INSERT 0 1"
+   ],
+   [
+    0.5414547000036691,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    0.5414682000046014,
+    "@@DONE 3@@"
+   ],
+   [
+    5.547008200002892,
+    "COMMIT;"
+   ],
+   [
+    5.550292500003707,
+    "COMMIT"
+   ],
+   [
+    5.550411399999575,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    5.550482800004829,
+    "@@DONE 5@@"
+   ],
+   [
+    5.55599169999914,
+    "SELECT k, v FROM r2_kv;"
+   ],
+   [
+    5.5568733000036445,
+    " k | v "
+   ],
+   [
+    5.557344500004547,
+    "---+---"
+   ],
+   [
+    5.557382700004382,
+    " 1 | a"
+   ],
+   [
+    5.557421700003033,
+    "(1 row)"
+   ],
+   [
+    5.5574716000046465,
+    ""
+   ],
+   [
+    5.557512800005497,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    5.557553999999072,
+    "@@DONE 8@@"
+   ],
+   [
+    5.559534700005315,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    0.533737600002496,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.5343415000024834,
+    " ready "
+   ],
+   [
+    0.5344144000046072,
+    "-------"
+   ],
+   [
+    0.5344742000015685,
+    "     1"
+   ],
+   [
+    0.5345501000047079,
+    "(1 row)"
+   ],
+   [
+    0.5345981999998912,
+    ""
+   ],
+   [
+    0.5346659000060754,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.5347246000019368,
+    "@@DONE 0@@"
+   ],
+   [
+    0.5385133000017959,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    0.5385797000053572,
+    "BEGIN"
+   ],
+   [
+    0.5386346000013873,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    0.538703300000634,
+    "@@DONE 2@@"
+   ],
+   [
+    0.5429103000060422,
+    "INSERT INTO r2_kv VALUES (1, 'b') ON CONFLICT (k) DO NOTHING RETURNING v;"
+   ],
+   [
+    5.5509657000002335,
+    "ERROR:  40001: could not serialize access due to concurrent update"
+   ],
+   [
+    5.551073100003123,
+    "LOCATION:  ExecCheckTupleVisible, nodeModifyTable.c:334"
+   ],
+   [
+    5.55111360000592,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    5.5511420000038925,
+    "@@DONE 4@@"
+   ],
+   [
+    5.553543800000625,
+    "ROLLBACK;"
+   ],
+   [
+    5.554006900005334,
+    "ROLLBACK"
+   ],
+   [
+    5.554031500003475,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    5.554102599999169,
+    "@@DONE 7@@"
+   ],
+   [
+    5.812460799999826,
+    "\\q"
+   ]
+  ]
+ }
+}

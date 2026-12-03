@@ -1,0 +1,57 @@
+# r2-cx-lock-changed READ COMMITTED run 2/3
+# target: tidb
+# run at: 2026-12-03 18:43:31 JST (2026-12-03T09:43:31Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-cx-lock-changed / READ COMMITTED  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   2.658s, done   2.868s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  2 B  [sent   2.868s, done   3.136s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  3 B  [sent   3.136s, done   3.401s]
+        | SELECT name, on_call FROM doctors ORDER BY name;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | t
+        |  bob   | t
+        | (2 rows)
+        | 
+step  4 A  [sent   3.401s, done   3.612s]
+        | UPDATE doctors SET on_call = false WHERE name = 'alice';
+        | UPDATE 1
+step  5 A  [sent   3.612s, done   3.823s]
+        | COMMIT;
+        | COMMIT
+step  6 B  [sent   3.823s, done   4.062s]
+        | SELECT name, on_call FROM doctors WHERE name = 'alice' FOR UPDATE;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | f
+        | (1 row)
+        | 
+step  7 B  [sent   4.062s, done   4.363s]
+        | COMMIT;
+        | COMMIT
+step  8 A  [sent   4.364s, done   4.578s]
+        | SELECT name, on_call FROM doctors ORDER BY name;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | f
+        |  bob   | t
+        | (2 rows)
+        | 
+
+## prep
+DROP TABLE IF EXISTS doctors;
+DROP TABLE
+CREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);
+CREATE TABLE
+INSERT INTO doctors VALUES ('alice', true), ('bob', true);
+INSERT 0 2
+
+# psql exit code: 0
