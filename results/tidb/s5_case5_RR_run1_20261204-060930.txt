@@ -1,0 +1,59 @@
+# case5 REPEATABLE READ run 1/1
+# target: tidb
+# run at: 2026-12-04 06:09:20 JST (2026-12-03T21:09:20Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## case5 / REPEATABLE READ  (wait threshold 5.0s)
+## step numbers follow the brief's table; times are seconds since all sessions started
+
+step  1 A  [sent   2.025s, done   2.216s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   2.216s, done   2.419s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  3 A  [sent   2.419s, done   2.623s]
+        | SELECT count(*) FROM doctors WHERE on_call;
+        |  count 
+        | -------
+        |      2
+        | (1 row)
+        | 
+step  4 B  [sent   2.623s, done   2.829s]
+        | SELECT count(*) FROM doctors WHERE on_call;
+        |  count 
+        | -------
+        |      2
+        | (1 row)
+        | 
+step  5 A  [sent   2.829s, done   3.026s]
+        | UPDATE doctors SET on_call = false WHERE name = 'alice';
+        | UPDATE 1
+step  6 B  [sent   3.026s, done   3.230s]
+        | UPDATE doctors SET on_call = false WHERE name = 'bob';
+        | UPDATE 1
+step  7 A  [sent   3.230s, done   3.428s]
+        | COMMIT;
+        | COMMIT
+step  8 B  [sent   3.428s, done   3.633s]
+        | COMMIT;
+        | COMMIT
+step  9 A  [sent   3.633s, done   3.832s]
+        | SELECT * FROM doctors;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | f
+        |  bob   | f
+        | (2 rows)
+        | 
+
+## prep
+DROP TABLE IF EXISTS doctors;
+DROP TABLE
+CREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);
+CREATE TABLE
+INSERT INTO doctors VALUES ('alice', true), ('bob', true);
+INSERT 0 2
+
+# psql exit code: 0

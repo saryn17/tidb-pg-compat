@@ -1,0 +1,59 @@
+# case7-1 REPEATABLE READ run 1/1
+# target: tidb
+# run at: 2026-12-04 06:09:58 JST (2026-12-03T21:09:58Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## case7-1 / REPEATABLE READ  (wait threshold 5.0s)
+## step numbers follow the brief's table; times are seconds since all sessions started
+
+step  1 A  [sent   2.250s, done   2.446s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   2.446s, done   2.644s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  3 A  [sent   2.644s, done   2.850s]
+        | SELECT balance FROM accounts WHERE id = 1;
+        |  balance 
+        | ---------
+        |      100
+        | (1 row)
+        | 
+step  4 B  [sent   2.850s, done   3.052s]
+        | SELECT balance FROM accounts WHERE id = 1;
+        |  balance 
+        | ---------
+        |      100
+        | (1 row)
+        | 
+step  5 A  [sent   3.052s, done   3.255s]
+        | UPDATE accounts SET balance = 90 WHERE id = 1;
+        | UPDATE 1
+step  6 B  [sent   3.255s, done   8.469s]  WAITED (no reply within threshold)
+        | UPDATE accounts SET balance = 80 WHERE id = 1;
+        | UPDATE 1
+step  7 A  [sent   8.256s, done   8.463s]
+        | COMMIT;
+        | COMMIT
+step  8 B  (record) result of step 6 is shown there
+step  8 B  [sent   8.469s, done   8.675s]
+        | COMMIT;
+        | ERROR:  40001: could not serialize access due to concurrent update
+step  9 A  [sent   8.675s, done   8.878s]
+        | SELECT balance FROM accounts WHERE id = 1;
+        |  balance 
+        | ---------
+        |       90
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS accounts;
+DROP TABLE
+CREATE TABLE accounts (id INT PRIMARY KEY, balance INT NOT NULL);
+CREATE TABLE
+INSERT INTO accounts VALUES (1, 100);
+INSERT 0 1
+
+# psql exit code: 0

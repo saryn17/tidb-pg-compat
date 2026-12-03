@@ -1,0 +1,38 @@
+# s5_case2_enum (sql/case2_enum.sql)
+# target: tidb
+# run at: 2026-12-04 06:08:49 JST (2026-12-03T21:08:49Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+DROP TABLE IF EXISTS tasks;
+DROP TABLE
+DROP TYPE IF EXISTS priority;
+DROP TYPE
+CREATE TYPE priority AS ENUM ('low', 'medium', 'high');
+CREATE TYPE
+CREATE TABLE tasks (id INT PRIMARY KEY, p priority);
+CREATE TABLE
+INSERT INTO tasks VALUES (1, 'high'), (2, 'low'), (3, 'medium');
+INSERT 0 3
+SELECT * FROM tasks ORDER BY p;
+ id |   p    
+----+--------
+  1 | high
+  2 | low
+  3 | medium
+(3 rows)
+
+SELECT * FROM tasks WHERE p > 'low' ORDER BY id;
+ id |   p    
+----+--------
+  3 | medium
+(1 row)
+
+SELECT MIN(p), MAX(p) FROM tasks;
+ min  |  max   
+------+--------
+ high | medium
+(1 row)
+
+
+# psql exit code: 0

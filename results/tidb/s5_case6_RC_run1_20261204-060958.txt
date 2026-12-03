@@ -1,0 +1,50 @@
+# case6 READ COMMITTED run 1/1
+# target: tidb
+# run at: 2026-12-04 06:09:44 JST (2026-12-03T21:09:44Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## case6 / READ COMMITTED  (wait threshold 5.0s)
+## step numbers follow the brief's table; times are seconds since all sessions started
+
+step  1 A  [sent   2.056s, done   2.264s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  2 B  [sent   2.264s, done   2.459s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  3 A  [sent   2.459s, done   2.665s]
+        | SELECT name FROM doctors WHERE on_call FOR UPDATE;
+        |  name  
+        | -------
+        |  alice
+        |  bob
+        | (2 rows)
+        | 
+step  4 B  [sent   2.665s, done   8.086s]  WAITED (no reply within threshold)
+        | SELECT name FROM doctors WHERE on_call FOR UPDATE;
+        |  name 
+        | ------
+        |  bob
+        | (1 row)
+        | 
+step  5 A  [sent   7.675s, done   7.875s]
+        | UPDATE doctors SET on_call = false WHERE name = 'alice';
+        | UPDATE 1
+step  6 A  [sent   7.875s, done   8.076s]
+        | COMMIT;
+        | COMMIT
+step  7 B  (record) result of step 4 is shown there
+step  8 B  [sent   8.086s, done   8.290s]
+        | ROLLBACK;
+        | ROLLBACK
+
+## prep
+DROP TABLE IF EXISTS doctors;
+DROP TABLE
+CREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);
+CREATE TABLE
+INSERT INTO doctors VALUES ('alice', true), ('bob', true);
+INSERT 0 2
+
+# psql exit code: 0
