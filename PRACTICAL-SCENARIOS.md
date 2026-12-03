@@ -5,7 +5,7 @@
 ## 読み方
 
 - 比べたのは PostgreSQL 17.12、PostgreSQL 18.7（どちらもローカルの Docker）と、TiDB Cloud Starter（PostgreSQL 互換、us-east-1、ビルド `20261201-0dbe462`）。PostgreSQL 17.12 と 18.7 は、ここに載せたシナリオではすべて同じ結果だった。並列実験は回数が毎回揺れるが、エラーの出る文と最終値の検算は同じだった
-- TiDB は3回流し、3回とも同じ結果だった。ただし並列実験（8セッション × 100回）は TiDB では1回だけ。2回目の前に TiDB への接続が途切れる事象が起き、そこで止めた。並列実験は回数ではなく、最終値が成功件数と合うかを確かめた
+- TiDB は3回流し、3回とも同じ結果だった。並列実験（8セッション × 100回）は回数ではなく、エラーの出る文の種類と、最終値が成功件数と合うかを3回で確かめた。自動コミットで在庫を減らす並列実験の1回目は、途中で TiDB への接続が途切れたので（[そのログ](results/tidb/r2_par_stock_20261203-223512.txt)）、取り直した
 - アプリの実験は `apps/spring-jpa`（Spring Boot 4.2.0、Hibernate 7.4.15、Flyway 12.11.0、pgJDBC 42.7.15）で行った
 - 「PostgreSQL では」「TiDB では」の欄は実測。「業務への影響」は、その実測からアプリの動きを考えたもの
 - 危険度は指示書の物差し（S: データが黙って壊れる、A: エラーにならず誤った結果、B: エラーは出るが場所や種類が違う、C: 運用やツール、D: 表示）
@@ -34,7 +34,7 @@ No. は指示書 §4.3 の「シナリオの種」の番号。「追加」は種
 | 4 | 優先度「中以上」のタスクを抽出する | あり（エラーなしで high が漏れる） | A | 実測 |
 | 1 | 在庫を確保してから決済 API を呼ぶ | RR であり（失敗が COMMIT まで遅れる）。RC はなし | B | 実測（決済は呼んでいない） |
 | 3 | ジョブキューから1件ずつ取る | RR であり（終わったジョブを取る）。RC はなし | B | 実測（ジョブの処理は実行していない） |
-| 13 | 閲覧数などのカウンタを UPDATE で増やす | RR であり（失敗が COMMIT まで遅れる）。自動コミットと RC はなし | B | 実測（TiDB は1回） |
+| 13 | 閲覧数などのカウンタを UPDATE で増やす | RR であり（失敗が COMMIT まで遅れる）。自動コミットと RC はなし | B | 実測 |
 | 追加1 | COMMIT 時の `40001` を Spring の再試行で拾う | あり（DataSourceTransactionManager では再試行されない） | B | 実測 |
 | 5 | 会員登録で「このメールアドレスは登録済みです」と返す | あり（サーバーの制約名の欄が空） | B | 実測 |
 | 追加2 | 表示順を UNIQUE 制約のまま入れ替える | あり（DEFERRABLE でも1行ごとに検査） | B | 実測 |
@@ -106,14 +106,14 @@ No. は指示書 §4.3 の「シナリオの種」の番号。「追加」は種
 
 並列で流した場合（8セッションがそれぞれ100回、在庫400個を取り合う。REPEATABLE READ）:
 
-| | PostgreSQL 17 | PostgreSQL 18 | TiDB |
-|---|---|---|---|
-| UPDATE で `40001` | 685 | 671 | 0 |
-| UPDATE が `UPDATE 1` を返した後、COMMIT で `40001` | 0 | 0 | 623 |
-| 確保できた（UPDATE 1 と COMMIT がどちらも成功） | 115 | 129 | 177 |
-| 最終の在庫（400 − 確保できた数と一致するか） | 285（一致） | 271（一致） | 223（一致） |
+| | PostgreSQL 17 | PostgreSQL 18 | TiDB 1回目 | TiDB 2回目 | TiDB 3回目 |
+|---|---|---|---|---|---|
+| UPDATE で `40001` | 685 | 671 | 0 | 0 | 0 |
+| UPDATE が `UPDATE 1` を返した後、COMMIT で `40001` | 0 | 0 | 623 | 600 | 648 |
+| 確保できた（UPDATE 1 と COMMIT がどちらも成功） | 115 | 129 | 177 | 200 | 152 |
+| 最終の在庫（400 − 確保できた数と一致するか） | 285（一致） | 271（一致） | 223（一致） | 200（一致） | 248（一致） |
 
-TiDB の 623 回は、UPDATE の後に決済 API を呼ぶ書き方なら、在庫を確保できていないのに決済に進む回数に当たる（アプリの動き。決済は呼んでいない）。PostgreSQL では、確保できなかった試行はすべて UPDATE の時点で止まった。READ COMMITTED では3つとも、400回が確保、400回が在庫切れ（`UPDATE 0`）で、エラーは無かった。TiDB の並列実験は1回だけ。ログは [PostgreSQL 17](results/pg17/r2_par_stock-rr_20261203-215850.txt)、[PostgreSQL 18](results/pg18/r2_par_stock-rr_20261203-215933.txt)、[TiDB](results/tidb/r2_par_stock-rr_20261203-224016.txt)、[TiDB・RC](results/tidb/r2_par_stock-rc_20261203-223722.txt)。
+TiDB の 600〜648 回は、UPDATE の後に決済 API を呼ぶ書き方なら、在庫を確保できていないのに決済に進む回数に当たる（アプリの動き。決済は呼んでいない）。PostgreSQL では、確保できなかった試行はすべて UPDATE の時点で止まった。READ COMMITTED では、PostgreSQL 17、18、TiDB の3回のどれも、400回が確保、400回が在庫切れ（`UPDATE 0`）で、エラーは無かった。ログは [PostgreSQL 17](results/pg17/r2_par_stock-rr_20261203-215850.txt)、[PostgreSQL 18](results/pg18/r2_par_stock-rr_20261203-215933.txt)、TiDB の [1回目](results/tidb/r2_par_stock-rr_20261203-224016.txt)・[2回目](results/tidb/r2_par_stock-rr_20261203-230404.txt)・[3回目](results/tidb/r2_par_stock-rr_20261203-231937.txt)、TiDB・RC の [1回目](results/tidb/r2_par_stock-rc_20261203-223722.txt)・[2回目](results/tidb/r2_par_stock-rc_20261203-230108.txt)・[3回目](results/tidb/r2_par_stock-rc_20261203-231642.txt)。
 
 ---
 
@@ -156,14 +156,14 @@ TiDB の 623 回は、UPDATE の後に決済 API を呼ぶ書き方なら、在�
 | どんなシステムで、何をしたいとき | 記事の閲覧数、いいねの数、ポイントの付与回数など。取りこぼしなく数えたい |
 | よくあるコード | `UPDATE counters SET n = n + 1 WHERE id = 1;` を自動コミットで送る。または `@Transactional` の中で、現在の値を読んでから同じ UPDATE を送る |
 | PostgreSQL では | 8セッション × 100回で、自動コミットと READ COMMITTED は 800 回すべて成功し、最終値は 800。REPEATABLE READ（BEGIN、SELECT、UPDATE、COMMIT）は、PostgreSQL 17 で 690 回、18 で 692 回が UPDATE で `40001` になった。最終値は成功した回数（110、108）と一致 |
-| TiDB では | 自動コミットと READ COMMITTED は同じく 800 回成功し、最終値は 800。REPEATABLE READ は 548 回が、UPDATE で `UPDATE 1` を受け取った後、COMMIT で `40001` になった。最終値は成功した 252 回と一致 |
+| TiDB では | 自動コミットと READ COMMITTED は3回とも 800 回成功し、最終値は 800。REPEATABLE READ は、3回でそれぞれ 548 回、684 回、678 回が、UPDATE で `UPDATE 1` を受け取った後、COMMIT で `40001` になった。最終値は成功した回数（252、116、122）と一致 |
 | 業務への影響 | 自動コミットや READ COMMITTED で書いたカウンタは、そのまま動く。REPEATABLE READ では両方とも衝突した回が失敗し、やり直しが要る。TiDB では UPDATE が成功を返すので、UPDATE の後に書いた処理（ログ、通知など）は、失敗する回の分も実行される（アプリの動き）。再試行の仕組みが COMMIT の失敗を拾うかは、追加1のとおりトランザクションマネージャで変わる |
 | 危険度 | B（REPEATABLE READ のみ。`40001` の出る場所が COMMIT） |
 | 回避策 | カウンタは自動コミットか READ COMMITTED で、`n = n + 1` の1文で更新する（この2つは TiDB でも 800 回すべて成功した。実測） |
-| 確度 | 実測。TiDB の並列実験は1回だけ |
-| 根拠 | 並列実験。自動コミット（[PostgreSQL 17](results/pg17/r2_par_counter_20261203-215819.txt)、[TiDB](results/tidb/r2_par_counter_20261203-220037.txt)）、READ COMMITTED（[PostgreSQL 17](results/pg17/r2_par_counter-rc_20261203-215824.txt)、[TiDB](results/tidb/r2_par_counter-rc_20261203-220528.txt)）、REPEATABLE READ（[PostgreSQL 17](results/pg17/r2_par_counter-rr_20261203-215829.txt)、[PostgreSQL 18](results/pg18/r2_par_counter-rr_20261203-215912.txt)、[TiDB](results/tidb/r2_par_counter-rr_20261203-221008.txt)）、読んだ値で書き戻す形（[PostgreSQL 17](results/pg17/r2_par_lost-update_20261203-215835.txt)、[TiDB](results/tidb/r2_par_lost-update_20261203-223429.txt)） |
+| 確度 | 実測 |
+| 根拠 | 並列実験。自動コミット（[PostgreSQL 17](results/pg17/r2_par_counter_20261203-215819.txt)、TiDB の [1回目](results/tidb/r2_par_counter_20261203-220037.txt)・[2回目](results/tidb/r2_par_counter_20261203-224933.txt)・[3回目](results/tidb/r2_par_counter_20261203-230510.txt)）、READ COMMITTED（[PostgreSQL 17](results/pg17/r2_par_counter-rc_20261203-215824.txt)、TiDB の [1回目](results/tidb/r2_par_counter-rc_20261203-220528.txt)・[2回目](results/tidb/r2_par_counter-rc_20261203-225231.txt)・[3回目](results/tidb/r2_par_counter-rc_20261203-230807.txt)）、REPEATABLE READ（[PostgreSQL 17](results/pg17/r2_par_counter-rr_20261203-215829.txt)、[PostgreSQL 18](results/pg18/r2_par_counter-rr_20261203-215912.txt)、TiDB の [1回目](results/tidb/r2_par_counter-rr_20261203-221008.txt)・[2回目](results/tidb/r2_par_counter-rr_20261203-225526.txt)・[3回目](results/tidb/r2_par_counter-rr_20261203-231102.txt)）、読んだ値で書き戻す形（[PostgreSQL 17](results/pg17/r2_par_lost-update_20261203-215835.txt)、TiDB の [1回目](results/tidb/r2_par_lost-update_20261203-223429.txt)・[2回目](results/tidb/r2_par_lost-update_20261203-225828.txt)・[3回目](results/tidb/r2_par_lost-update_20261203-231403.txt)） |
 
-閲覧数のカウンタを、8つのセッションが100回ずつ同時に `n = n + 1` で増やしました。自動コミットと READ COMMITTED では、両方とも 800 回すべて成功し、最終値は 800 でした。REPEATABLE READ では、両方とも衝突した回が `40001` で失敗し、最終値は成功した回数と一致しました。違うのは失敗の場所で、PostgreSQL は UPDATE、TiDB は `UPDATE 1` を返した後の COMMIT です。UPDATE の後に書いた処理は、TiDB では失敗する回の分も実行されます。読んだ値に1を足して書き戻す形は、READ COMMITTED で両方とも更新が消えました（PostgreSQL 17 で 700 回、TiDB で 680 回）。PostgreSQL でも起きることで、差分ではありません。
+閲覧数のカウンタを、8つのセッションが100回ずつ同時に `n = n + 1` で増やしました。自動コミットと READ COMMITTED では、両方とも 800 回すべて成功し、最終値は 800 でした。REPEATABLE READ では、両方とも衝突した回が `40001` で失敗し、最終値は成功した回数と一致しました。違うのは失敗の場所で、PostgreSQL は UPDATE、TiDB は `UPDATE 1` を返した後の COMMIT です。UPDATE の後に書いた処理は、TiDB では失敗する回の分も実行されます。読んだ値に1を足して書き戻す形は、READ COMMITTED で両方とも更新が消えました（PostgreSQL 17 で 700 回、TiDB の3回で 680、686、685 回）。PostgreSQL でも起きることで、差分ではありません。
 
 タイムライン（REPEATABLE READ。カウンタは 0 から始める）:
 
