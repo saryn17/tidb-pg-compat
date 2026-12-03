@@ -1,0 +1,62 @@
+# p1-adv-session REPEATABLE READ run 1/1
+# target: pg18
+# run at: 2026-12-03 22:56:00 JST (2026-12-03T13:56:00Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## p1-adv-session / REPEATABLE READ  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   0.611s, done   0.613s]
+        | SELECT pg_advisory_lock(7001);
+        |  pg_advisory_lock 
+        | ------------------
+        |  
+        | (1 row)
+        | 
+step  2 B  [sent   0.613s, done   0.615s]
+        | SELECT pg_try_advisory_lock(7001) AS b_try;
+        |  b_try 
+        | -------
+        |  f
+        | (1 row)
+        | 
+step  3 B  [sent   0.615s, done   5.634s]  WAITED (no reply within threshold)
+        | SELECT pg_advisory_lock(7001);
+        |  pg_advisory_lock 
+        | ------------------
+        |  
+        | (1 row)
+        | 
+step  4 A  [sent   5.629s, done   5.634s]
+        | SELECT pg_advisory_unlock(7001) AS a_unlock;
+        |  a_unlock 
+        | ----------
+        |  t
+        | (1 row)
+        | 
+step  5 B  (record) result of step 3 is shown there
+step  6 A  [sent   5.634s, done   5.637s]
+        | SELECT pg_try_advisory_lock(7001) AS a_try_while_b_holds;
+        |  a_try_while_b_holds 
+        | ---------------------
+        |  f
+        | (1 row)
+        | 
+step  7 B  [sent   5.637s, done   5.639s]
+        | SELECT pg_advisory_unlock(7001) AS b_unlock;
+        |  b_unlock 
+        | ----------
+        |  t
+        | (1 row)
+        | 
+
+## prep
+SELECT 1 AS no_prep;
+ no_prep 
+---------
+       1
+(1 row)
+
+
+# psql exit code: 0

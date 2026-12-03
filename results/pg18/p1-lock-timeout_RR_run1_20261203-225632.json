@@ -1,0 +1,380 @@
+{
+ "target": "pg18",
+ "scenario": "p1-lock-timeout",
+ "level": "REPEATABLE READ",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "A",
+  "B"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "DROP TABLE IF EXISTS r2_items;\nDROP TABLE\nCREATE TABLE r2_items (id INT PRIMARY KEY, qty INT NOT NULL, version INT NOT NULL);\nCREATE TABLE\nINSERT INTO r2_items VALUES (1, 1, 0);\nINSERT 0 1\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 0.745,
+   "first_output_at": 0.747,
+   "done_at": 0.747,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "A",
+   "sql": "UPDATE r2_items SET qty = 5 WHERE id = 1;",
+   "output": [
+    "UPDATE r2_items SET qty = 5 WHERE id = 1;",
+    "UPDATE 1"
+   ],
+   "sent_at": 0.747,
+   "first_output_at": 0.749,
+   "done_at": 0.75,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "B",
+   "sql": "SET lock_timeout = '1s';",
+   "output": [
+    "SET lock_timeout = '1s';",
+    "SET"
+   ],
+   "sent_at": 0.75,
+   "first_output_at": 0.752,
+   "done_at": 0.752,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 0.752,
+   "first_output_at": 0.754,
+   "done_at": 0.754,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "B",
+   "sql": "UPDATE r2_items SET qty = 7 WHERE id = 1;",
+   "output": [
+    "UPDATE r2_items SET qty = 7 WHERE id = 1;",
+    "ERROR:  55P03: canceling statement due to lock timeout",
+    "CONTEXT:  while updating tuple (0,1) in relation \"r2_items\"",
+    "LOCATION:  ProcessInterrupts, postgres.c:3441"
+   ],
+   "sent_at": 0.754,
+   "first_output_at": 0.755,
+   "done_at": 1.758,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 1.758,
+   "first_output_at": 1.76,
+   "done_at": 1.762,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "nothing was waiting (the earlier step had already finished)",
+   "output": []
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "ROLLBACK;",
+   "output": [
+    "ROLLBACK;",
+    "ROLLBACK"
+   ],
+   "sent_at": 1.762,
+   "first_output_at": 1.764,
+   "done_at": 1.764,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 9,
+   "brief": 9,
+   "session": "A",
+   "sql": "SELECT qty FROM r2_items WHERE id = 1;",
+   "output": [
+    "SELECT qty FROM r2_items WHERE id = 1;",
+    " qty ",
+    "-----",
+    "   5",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 1.764,
+   "first_output_at": 1.766,
+   "done_at": 1.766,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    0.7008725999985472,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.7010219000003417,
+    " ready "
+   ],
+   [
+    0.7010789000050863,
+    "-------"
+   ],
+   [
+    0.7011596000011195,
+    "     1"
+   ],
+   [
+    0.7012265000012121,
+    "(1 row)"
+   ],
+   [
+    0.7012381000022287,
+    ""
+   ],
+   [
+    0.7012671000047703,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.7013071000037598,
+    "@@DONE 0@@"
+   ],
+   [
+    0.7467298000046867,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    0.7469469999996363,
+    "BEGIN"
+   ],
+   [
+    0.7470214999993914,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    0.7470917000027839,
+    "@@DONE 1@@"
+   ],
+   [
+    0.7486360000038985,
+    "UPDATE r2_items SET qty = 5 WHERE id = 1;"
+   ],
+   [
+    0.7497819999989588,
+    "UPDATE 1"
+   ],
+   [
+    0.7498051000002306,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    0.7498775999993086,
+    "@@DONE 2@@"
+   ],
+   [
+    1.7598582999999053,
+    "COMMIT;"
+   ],
+   [
+    1.7620286000019405,
+    "COMMIT"
+   ],
+   [
+    1.762108700000681,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    1.7621595000018715,
+    "@@DONE 6@@"
+   ],
+   [
+    1.7657013999996707,
+    "SELECT qty FROM r2_items WHERE id = 1;"
+   ],
+   [
+    1.7661932999981218,
+    " qty "
+   ],
+   [
+    1.7662793999988935,
+    "-----"
+   ],
+   [
+    1.7663372000024538,
+    "   5"
+   ],
+   [
+    1.7663802000024589,
+    "(1 row)"
+   ],
+   [
+    1.7663889000032214,
+    ""
+   ],
+   [
+    1.7664358000038192,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    1.7664737000013702,
+    "@@DONE 9@@"
+   ],
+   [
+    1.7681649000005564,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    0.7445077000011224,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.7446558000010555,
+    " ready "
+   ],
+   [
+    0.7447323000014876,
+    "-------"
+   ],
+   [
+    0.7448025999983656,
+    "     1"
+   ],
+   [
+    0.7448711000033654,
+    "(1 row)"
+   ],
+   [
+    0.7448847999985446,
+    ""
+   ],
+   [
+    0.7449520000009215,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.7450226000000839,
+    "@@DONE 0@@"
+   ],
+   [
+    0.7516385999988415,
+    "SET lock_timeout = '1s';"
+   ],
+   [
+    0.7521835000006831,
+    "SET"
+   ],
+   [
+    0.7522533000010299,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    0.7523061000028974,
+    "@@DONE 3@@"
+   ],
+   [
+    0.7539040999981808,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    0.7541079000002355,
+    "BEGIN"
+   ],
+   [
+    0.7541705000039656,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    0.7541822999992291,
+    "@@DONE 4@@"
+   ],
+   [
+    0.7554898000016692,
+    "UPDATE r2_items SET qty = 7 WHERE id = 1;"
+   ],
+   [
+    1.7578149000037229,
+    "ERROR:  55P03: canceling statement due to lock timeout"
+   ],
+   [
+    1.7579180000029737,
+    "CONTEXT:  while updating tuple (0,1) in relation \"r2_items\""
+   ],
+   [
+    1.7579589000015403,
+    "LOCATION:  ProcessInterrupts, postgres.c:3441"
+   ],
+   [
+    1.757987500001036,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    1.75808379999944,
+    "@@DONE 5@@"
+   ],
+   [
+    1.7638191000005463,
+    "ROLLBACK;"
+   ],
+   [
+    1.7639869999984512,
+    "ROLLBACK"
+   ],
+   [
+    1.7640497000029427,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    1.7641006000048947,
+    "@@DONE 8@@"
+   ],
+   [
+    1.9828312000026926,
+    "\\q"
+   ]
+  ]
+ }
+}

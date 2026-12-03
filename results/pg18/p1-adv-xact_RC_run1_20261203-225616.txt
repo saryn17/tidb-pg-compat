@@ -1,0 +1,60 @@
+# p1-adv-xact READ COMMITTED run 1/1
+# target: pg18
+# run at: 2026-12-03 22:56:08 JST (2026-12-03T13:56:08Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## p1-adv-xact / READ COMMITTED  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   0.557s, done   0.559s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  2 A  [sent   0.559s, done   0.561s]
+        | SELECT pg_advisory_xact_lock(7002);
+        |  pg_advisory_xact_lock 
+        | -----------------------
+        |  
+        | (1 row)
+        | 
+step  3 B  [sent   0.561s, done   0.563s]
+        | SELECT pg_try_advisory_xact_lock(7002) AS b_try;
+        |  b_try 
+        | -------
+        |  f
+        | (1 row)
+        | 
+step  4 B  [sent   0.563s, done   0.564s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  5 B  [sent   0.564s, done   5.572s]  WAITED (no reply within threshold)
+        | SELECT pg_advisory_xact_lock(7002);
+        |  pg_advisory_xact_lock 
+        | -----------------------
+        |  
+        | (1 row)
+        | 
+step  6 A  [sent   5.569s, done   5.572s]
+        | COMMIT;
+        | COMMIT
+step  7 B  (record) result of step 5 is shown there
+step  8 B  [sent   5.572s, done   5.577s]
+        | COMMIT;
+        | COMMIT
+step  9 A  [sent   5.577s, done   5.579s]
+        | SELECT pg_try_advisory_xact_lock(7002) AS a_try_after_b_commit;
+        |  a_try_after_b_commit 
+        | ----------------------
+        |  t
+        | (1 row)
+        | 
+
+## prep
+SELECT 1 AS no_prep;
+ no_prep 
+---------
+       1
+(1 row)
+
+
+# psql exit code: 0
