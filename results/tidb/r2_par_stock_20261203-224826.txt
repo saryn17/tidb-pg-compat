@@ -1,0 +1,14 @@
+# r2_par_stock java/Parallel.java stock 8 100
+# target: tidb
+# run at: 2026-12-03 22:47:54 JST (2026-12-03T13:47:54Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# jdk image: eclipse-temurin:21-jdk (eclipse-temurin@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0) openjdk version "21.0.13.1" 2026-11-17 LTS / OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS) / OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+# driver: postgresql-42.7.15.jar
+
+mode stock, threads 8, iterations 100, initial qty 400
+  sold out (UPDATE 0): 400
+  took one (UPDATE 1): 400
+  final n 0
+  check: final n = initial - successes ? true; final n >= 0 ? true
+
+# exit code: 0
