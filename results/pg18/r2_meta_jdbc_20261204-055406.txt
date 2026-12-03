@@ -1,0 +1,65 @@
+# r2_meta_jdbc java/MetaJdbc.java
+# target: pg18
+# run at: 2026-12-04 05:54:02 JST (2026-12-03T20:54:02Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# jdk image: eclipse-temurin:21-jdk (eclipse-temurin@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0) openjdk version "21.0.13.1" 2026-11-17 LTS / OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS) / OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+# driver: postgresql-42.7.15.jar
+
+== schemas and tables
+  getSchemas: 3 rows, 2 columns
+  getTables: TABLE_NAME=r2_m TABLE_TYPE=TABLE
+  getTables: TABLE_NAME=r2_m_child TABLE_TYPE=TABLE
+  getTables: 2 rows for our tables, 10 columns
+  getColumns: TABLE_NAME=r2_m COLUMN_NAME=id TYPE_NAME=int4 NULLABLE=0
+  getColumns: TABLE_NAME=r2_m COLUMN_NAME=code TYPE_NAME=text NULLABLE=0
+  getColumns: TABLE_NAME=r2_m COLUMN_NAME=ver TYPE_NAME=int4 NULLABLE=1
+  getColumns: TABLE_NAME=r2_m COLUMN_NAME=note TYPE_NAME=text NULLABLE=1
+  getColumns: 4 rows for our tables, 24 columns
+== keys and indexes
+  getPrimaryKeys(r2_m): TABLE_NAME=r2_m COLUMN_NAME=id KEY_SEQ=1 PK_NAME=r2_m_pkey
+  getPrimaryKeys(r2_m): 1 rows for our tables, 6 columns
+  getPrimaryKeys(r2_m_child): TABLE_NAME=r2_m_child COLUMN_NAME=id KEY_SEQ=1 PK_NAME=r2_m_child_pkey
+  getPrimaryKeys(r2_m_child): TABLE_NAME=r2_m_child COLUMN_NAME=seq KEY_SEQ=2 PK_NAME=r2_m_child_pkey
+  getPrimaryKeys(r2_m_child): 2 rows for our tables, 6 columns
+  getImportedKeys(r2_m_child): FKTABLE_NAME=r2_m_child FKCOLUMN_NAME=m_id PKTABLE_NAME=r2_m PKCOLUMN_NAME=id FK_NAME=r2_m_child_m_id_fkey PK_NAME=r2_m_pkey UPDATE_RULE=3 DELETE_RULE=0 DEFERRABILITY=7
+  getImportedKeys(r2_m_child): 1 rows for our tables, 14 columns
+  getExportedKeys(r2_m): FKTABLE_NAME=r2_m_child FKCOLUMN_NAME=m_id PKTABLE_NAME=r2_m PKCOLUMN_NAME=id FK_NAME=r2_m_child_m_id_fkey PK_NAME=r2_m_pkey UPDATE_RULE=3 DELETE_RULE=0 DEFERRABILITY=7
+  getExportedKeys(r2_m): 1 rows for our tables, 14 columns
+  getCrossReference(r2_m, r2_m_child): FKTABLE_NAME=r2_m_child FKCOLUMN_NAME=m_id PKTABLE_NAME=r2_m PKCOLUMN_NAME=id FK_NAME=r2_m_child_m_id_fkey PK_NAME=r2_m_pkey UPDATE_RULE=3 DELETE_RULE=0 DEFERRABILITY=7
+  getCrossReference(r2_m, r2_m_child): 1 rows for our tables, 14 columns
+  getIndexInfo(r2_m, unique=false): TABLE_NAME=r2_m INDEX_NAME=r2_m_code NON_UNIQUE=f COLUMN_NAME=code ORDINAL_POSITION=1 TYPE=3
+  getIndexInfo(r2_m, unique=false): TABLE_NAME=r2_m INDEX_NAME=r2_m_pkey NON_UNIQUE=f COLUMN_NAME=id ORDINAL_POSITION=1 TYPE=3
+  getIndexInfo(r2_m, unique=false): TABLE_NAME=r2_m INDEX_NAME=r2_m_note NON_UNIQUE=t COLUMN_NAME=note ORDINAL_POSITION=1 TYPE=3
+  getIndexInfo(r2_m, unique=false): 3 rows for our tables, 14 columns
+  getIndexInfo(r2_m, unique=true): TABLE_NAME=r2_m INDEX_NAME=r2_m_code NON_UNIQUE=f COLUMN_NAME=code ORDINAL_POSITION=1 TYPE=3
+  getIndexInfo(r2_m, unique=true): TABLE_NAME=r2_m INDEX_NAME=r2_m_pkey NON_UNIQUE=f COLUMN_NAME=id ORDINAL_POSITION=1 TYPE=3
+  getIndexInfo(r2_m, unique=true): 2 rows for our tables, 14 columns
+  getBestRowIdentifier(r2_m): COLUMN_NAME=id TYPE_NAME=int4
+  getBestRowIdentifier(r2_m): 1 rows, 8 columns
+  getVersionColumns(r2_m): COLUMN_NAME=ctid
+  getVersionColumns(r2_m): 1 rows, 8 columns
+== privileges, functions, types
+  getTablePrivileges(r2_m): TABLE_NAME=r2_m PRIVILEGE=DELETE
+  getTablePrivileges(r2_m): TABLE_NAME=r2_m PRIVILEGE=INSERT
+  getTablePrivileges(r2_m): TABLE_NAME=r2_m PRIVILEGE=REFERENCES
+  getTablePrivileges(r2_m): TABLE_NAME=r2_m PRIVILEGE=SELECT
+  getTablePrivileges(r2_m): TABLE_NAME=r2_m PRIVILEGE=TRIGGER
+  getTablePrivileges(r2_m): TABLE_NAME=r2_m PRIVILEGE=TRUNCATE
+  getTablePrivileges(r2_m): TABLE_NAME=r2_m PRIVILEGE=UPDATE
+  getTablePrivileges(r2_m): 7 rows for our tables, 7 columns
+  getColumnPrivileges(r2_m.code): TABLE_NAME=r2_m COLUMN_NAME=code PRIVILEGE=DELETE
+  getColumnPrivileges(r2_m.code): TABLE_NAME=r2_m COLUMN_NAME=code PRIVILEGE=INSERT
+  getColumnPrivileges(r2_m.code): TABLE_NAME=r2_m COLUMN_NAME=code PRIVILEGE=REFERENCES
+  getColumnPrivileges(r2_m.code): TABLE_NAME=r2_m COLUMN_NAME=code PRIVILEGE=SELECT
+  getColumnPrivileges(r2_m.code): TABLE_NAME=r2_m COLUMN_NAME=code PRIVILEGE=TRIGGER
+  getColumnPrivileges(r2_m.code): TABLE_NAME=r2_m COLUMN_NAME=code PRIVILEGE=TRUNCATE
+  getColumnPrivileges(r2_m.code): TABLE_NAME=r2_m COLUMN_NAME=code PRIVILEGE=UPDATE
+  getColumnPrivileges(r2_m.code): 7 rows for our tables, 8 columns
+  getFunctions(lower): FUNCTION_NAME=lower
+  getFunctions(lower): FUNCTION_NAME=lower
+  getFunctions(lower): FUNCTION_NAME=lower
+  getFunctions(lower): 3 rows, 6 columns
+  getProcedures(lower): 0 rows, 9 columns
+  getTypeInfo: some rows; of the 7 checked names, found {bool=BIT, int2=SMALLINT, int4=INTEGER, int8=BIGINT, numeric=NUMERIC, text=VARCHAR, timestamptz=TIMESTAMP}
+
+# exit code: 0

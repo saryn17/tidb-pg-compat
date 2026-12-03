@@ -1,0 +1,54 @@
+# r2_meta_jdbc java/MetaJdbc.java
+# target: tidb
+# run at: 2026-12-04 05:54:39 JST (2026-12-03T20:54:39Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# jdk image: eclipse-temurin:21-jdk (eclipse-temurin@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0) openjdk version "21.0.13.1" 2026-11-17 LTS / OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS) / OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+# driver: postgresql-42.7.15.jar
+
+== schemas and tables
+  getSchemas: 3 rows, 2 columns
+  getTables: TABLE_NAME=r2_m TABLE_TYPE=TABLE
+  getTables: TABLE_NAME=r2_m_child TABLE_TYPE=TABLE
+  getTables: 2 rows for our tables, 10 columns
+  getColumns: TABLE_NAME=r2_m COLUMN_NAME=id TYPE_NAME=int4 NULLABLE=0
+  getColumns: TABLE_NAME=r2_m COLUMN_NAME=code TYPE_NAME=text NULLABLE=0
+  getColumns: TABLE_NAME=r2_m COLUMN_NAME=ver TYPE_NAME=int4 NULLABLE=1
+  getColumns: TABLE_NAME=r2_m COLUMN_NAME=note TYPE_NAME=text NULLABLE=1
+  getColumns: 4 rows for our tables, 24 columns
+== keys and indexes
+  getPrimaryKeys(r2_m): error 42883 ERROR: function information_schema._pg_expandarray(pg_catalog.int2[]) does not exist
+  getPrimaryKeys(r2_m_child): error 42883 ERROR: function information_schema._pg_expandarray(pg_catalog.int2[]) does not exist
+  getImportedKeys(r2_m_child): FKTABLE_NAME=r2_m_child FKCOLUMN_NAME=m_id PKTABLE_NAME=r2_m PKCOLUMN_NAME=id FK_NAME=r2_m_child_m_id_fkey PK_NAME=r2_m_pkey UPDATE_RULE=3 DELETE_RULE=0 DEFERRABILITY=7
+  getImportedKeys(r2_m_child): 1 rows for our tables, 14 columns
+  getExportedKeys(r2_m): FKTABLE_NAME=r2_m_child FKCOLUMN_NAME=m_id PKTABLE_NAME=r2_m PKCOLUMN_NAME=id FK_NAME=r2_m_child_m_id_fkey PK_NAME=r2_m_pkey UPDATE_RULE=3 DELETE_RULE=0 DEFERRABILITY=7
+  getExportedKeys(r2_m): 1 rows for our tables, 14 columns
+  getCrossReference(r2_m, r2_m_child): FKTABLE_NAME=r2_m_child FKCOLUMN_NAME=m_id PKTABLE_NAME=r2_m PKCOLUMN_NAME=id FK_NAME=r2_m_child_m_id_fkey PK_NAME=r2_m_pkey UPDATE_RULE=3 DELETE_RULE=0 DEFERRABILITY=7
+  getCrossReference(r2_m, r2_m_child): 1 rows for our tables, 14 columns
+  getIndexInfo(r2_m, unique=false): error 42883 ERROR: function information_schema._pg_expandarray(int2vector) does not exist
+  getIndexInfo(r2_m, unique=true): error 42883 ERROR: function information_schema._pg_expandarray(int2vector) does not exist
+  getBestRowIdentifier(r2_m): error 42883 ERROR: function information_schema._pg_expandarray(int2vector) does not exist
+  getVersionColumns(r2_m): COLUMN_NAME=ctid
+  getVersionColumns(r2_m): 1 rows, 8 columns
+== privileges, functions, types
+  getTablePrivileges(r2_m): TABLE_NAME=r2_m PRIVILEGE=DELETE
+  getTablePrivileges(r2_m): TABLE_NAME=r2_m PRIVILEGE=INSERT
+  getTablePrivileges(r2_m): TABLE_NAME=r2_m PRIVILEGE=REFERENCES
+  getTablePrivileges(r2_m): TABLE_NAME=r2_m PRIVILEGE=SELECT
+  getTablePrivileges(r2_m): TABLE_NAME=r2_m PRIVILEGE=TRIGGER
+  getTablePrivileges(r2_m): TABLE_NAME=r2_m PRIVILEGE=TRUNCATE
+  getTablePrivileges(r2_m): TABLE_NAME=r2_m PRIVILEGE=UPDATE
+  getTablePrivileges(r2_m): 7 rows for our tables, 7 columns
+  getColumnPrivileges(r2_m.code): TABLE_NAME=r2_m COLUMN_NAME=code PRIVILEGE=DELETE
+  getColumnPrivileges(r2_m.code): TABLE_NAME=r2_m COLUMN_NAME=code PRIVILEGE=INSERT
+  getColumnPrivileges(r2_m.code): TABLE_NAME=r2_m COLUMN_NAME=code PRIVILEGE=REFERENCES
+  getColumnPrivileges(r2_m.code): TABLE_NAME=r2_m COLUMN_NAME=code PRIVILEGE=SELECT
+  getColumnPrivileges(r2_m.code): TABLE_NAME=r2_m COLUMN_NAME=code PRIVILEGE=TRIGGER
+  getColumnPrivileges(r2_m.code): TABLE_NAME=r2_m COLUMN_NAME=code PRIVILEGE=TRUNCATE
+  getColumnPrivileges(r2_m.code): TABLE_NAME=r2_m COLUMN_NAME=code PRIVILEGE=UPDATE
+  getColumnPrivileges(r2_m.code): 7 rows for our tables, 8 columns
+  getFunctions(lower): FUNCTION_NAME=lower
+  getFunctions(lower): 1 rows, 6 columns
+  getProcedures(lower): 0 rows, 9 columns
+  getTypeInfo: some rows; of the 7 checked names, found {bool=BIT, int2=SMALLINT, int4=INTEGER, int8=BIGINT, numeric=NUMERIC, text=VARCHAR, timestamptz=TIMESTAMP}
+
+# exit code: 0
