@@ -1,0 +1,92 @@
+# r2_probe_tztext (sql/r2_probe_tztext.sql)
+# target: tidb
+# run at: 2026-12-04 06:03:01 JST (2026-12-03T21:03:01Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- timestamptz を文字列にしたときのタイムゾーン
+-- （P1Jdbc で、Asia/Tokyo のセッションの t::text が TiDB では「2026-12-03 12:00:00」になった。PostgreSQL は「2026-12-03 21:00:00+09」）
+-- 値は 2026-12-03 12:00 UTC（東京の 21:00）。文字列にする経路ごとに比べる
+DROP TABLE IF EXISTS r2_tzt;
+NOTICE:  00000: table "r2_tzt" does not exist, skipping
+DROP TABLE
+CREATE TABLE r2_tzt (id INT PRIMARY KEY, t TIMESTAMPTZ);
+CREATE TABLE
+INSERT INTO r2_tzt VALUES (1, '2026-12-03 12:00:00+00');
+INSERT 0 1
+SET TIME ZONE 'Asia/Tokyo';
+SET
+-- 1. 列そのもの（psql が受け取る文字列）
+SELECT t FROM r2_tzt;
+           t            
+------------------------
+ 2026-12-03 21:00:00+09
+(1 row)
+
+-- 2. 文字列へのキャストと連結
+SELECT t::text AS cast_text, CAST(t AS varchar) AS cast_varchar FROM r2_tzt;
+      cast_text      |    cast_varchar     
+---------------------+---------------------
+ 2026-12-03 12:00:00 | 2026-12-03 12:00:00
+(1 row)
+
+SELECT 'at ' || t AS concat_op, concat('at ', t) AS concat_fn, format('%s', t) AS format_fn FROM r2_tzt;
+       concat_op        |       concat_fn        |      format_fn      
+------------------------+------------------------+---------------------
+ at 2026-12-03 12:00:00 | at 2026-12-03 12:00:00 | 2026-12-03 12:00:00
+(1 row)
+
+-- 3. to_char
+SELECT to_char(t, 'YYYY-MM-DD HH24:MI:SS') AS to_char_t FROM r2_tzt;
+      to_char_t      
+---------------------
+ 2026-12-03 21:00:00
+(1 row)
+
+-- 4. JSON にする
+SELECT to_json(t) AS to_json_t, json_build_object('t', t) AS json_obj FROM r2_tzt;
+          to_json_t          |              json_obj               
+-----------------------------+-------------------------------------
+ "2026-12-03T21:00:00+09:00" | {"t" : "2026-12-03T21:00:00+09:00"}
+(1 row)
+
+SELECT row_to_json(r) AS row_json FROM r2_tzt AS r;
+                 row_json                 
+------------------------------------------
+ {"id":1,"t":"2026-12-03T21:00:00+09:00"}
+(1 row)
+
+SELECT json_agg(t) AS json_agg_t FROM r2_tzt;
+          json_agg_t           
+-------------------------------
+ ["2026-12-03T21:00:00+09:00"]
+(1 row)
+
+SELECT jsonb_build_object('t', t) AS jsonb_obj FROM r2_tzt;
+             jsonb_obj              
+------------------------------------
+ {"t": "2026-12-03T21:00:00+09:00"}
+(1 row)
+
+-- 5. 文字列を timestamptz に戻す（往復）
+SELECT t::text::timestamptz = t AS roundtrip_eq, t::text::timestamptz AS roundtrip FROM r2_tzt;
+ roundtrip_eq |       roundtrip        
+--------------+------------------------
+ t            | 2026-12-03 21:00:00+09
+(1 row)
+
+-- 6. 別のタイムゾーン
+SET TIME ZONE 'America/New_York';
+SET
+SELECT t, t::text AS cast_text, to_char(t, 'YYYY-MM-DD HH24:MI:SS') AS to_char_t, to_json(t) AS to_json_t FROM r2_tzt;
+           t            |      cast_text      |      to_char_t      |          to_json_t          
+------------------------+---------------------+---------------------+-----------------------------
+ 2026-12-03 07:00:00-05 | 2026-12-03 12:00:00 | 2026-12-03 07:00:00 | "2026-12-03T07:00:00-05:00"
+(1 row)
+
+RESET TIME ZONE;
+RESET
+DROP TABLE r2_tzt;
+DROP TABLE
+
+# psql exit code: 0
