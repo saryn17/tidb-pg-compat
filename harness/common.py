@@ -2,12 +2,13 @@
 
 Targets
   pg17  local postgres:17.12 container "pgcompat-pg17" on the docker network "pgcompat" (trust auth)
+  pg18  local postgres:18.7 container "pgcompat-pg18" on the same network (trust auth)
   tidb  TiDB Cloud Starter (PostgreSQL compatible). Connection values TIDBPG_HOST / PORT / USER /
         PASSWORD / DATABASE come from .env at the repository root (git-ignored). When .env does
         not exist, they come from the user environment variables, read from the registry
         (HKCU\\Environment) so a running editor does not need a restart.
 
-psql runs inside the postgres:17.12 image for both targets, so the client is the same.
+psql runs inside the postgres:17.12 image for every target, so the client is the same.
 Connection values reach docker as `-e NAME` (no value on the command line).
 """
 from __future__ import annotations
@@ -19,12 +20,14 @@ import subprocess
 
 IMAGE = "postgres:17.12"
 NETWORK = "pgcompat"
-PG_CONTAINER = "pgcompat-pg17"
+LOCAL_CONTAINERS = {"pg17": "pgcompat-pg17", "pg18": "pgcompat-pg18"}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = os.path.join(ROOT, "results")
 CA_BUNDLE = r"C:\Program Files\Git\mingw64\etc\ssl\certs\ca-bundle.crt"
 
 PSQL = "exec stdbuf -oL -eL psql -X -v VERBOSITY=verbose -v ON_ERROR_STOP=0 -P pager=off -a 2>&1"
+PSQL_INFO = "exec psql -X -At -v ON_ERROR_STOP=1 2>&1"
+SERVER_SQL = "SELECT current_setting('server_version_num') || ' | ' || version();\n"
 JST = dt.timezone(dt.timedelta(hours=9), "JST")
 
 
@@ -65,9 +68,10 @@ class Target:
         self.name = name
         self.env: dict[str, str] = {}
         self.secrets: list[str] = []
-        if name == "pg17":
+        if name in LOCAL_CONTAINERS:
             self.docker_args = ["--network", NETWORK]
-            self.env = {"PGHOST": PG_CONTAINER, "PGPORT": "5432", "PGUSER": "postgres", "PGDATABASE": "postgres"}
+            self.env = {"PGHOST": LOCAL_CONTAINERS[name], "PGPORT": "5432", "PGUSER": "postgres",
+                        "PGDATABASE": "postgres"}
         elif name == "tidb":
             # postgres:17.12 has no CA bundle, so sslrootcert=system cannot work inside it.
             # Mount the Mozilla bundle that ships with Git for Windows, read-only.
@@ -92,14 +96,16 @@ class Target:
                 if len(part) >= 4:
                     self.secrets.append(part)
         else:
-            raise SystemExit(f"unknown target {name!r} (pg17 or tidb)")
+            raise SystemExit(f"unknown target {name!r} (pg17, pg18 or tidb)")
 
-    def psql_cmd(self, appname: str) -> list[str]:
+    def psql_cmd(self, appname: str, psql: str = PSQL, container: str | None = None) -> list[str]:
         names = list(self.env) + ["PGAPPNAME"]
         cmd = ["docker", "run", "-i", "--rm", *self.docker_args]
+        if container:
+            cmd += ["--name", container]
         for n in names:
             cmd += ["-e", n]
-        return cmd + [IMAGE, "sh", "-c", PSQL]
+        return cmd + [IMAGE, "sh", "-c", psql]
 
     def proc_env(self, appname: str) -> dict[str, str]:
         e = dict(os.environ)
@@ -132,11 +138,23 @@ def image_digest() -> str:
     return out.stdout.strip()
 
 
+def server_line(target: Target) -> str:
+    """server_version_num and version(), read on a fresh connection, one line."""
+    p = subprocess.run(
+        target.psql_cmd("pgcompat-info", psql=PSQL_INFO), input=SERVER_SQL.encode("utf-8"),
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=target.proc_env("pgcompat-info"), timeout=180,
+    )
+    text = target.redact(p.stdout.decode("utf-8", errors="replace")).strip()
+    text = " / ".join(l for l in text.splitlines() if l.strip())
+    return text if p.returncode == 0 else f"<failed, psql exit code {p.returncode}> {text}"
+
+
 def header(target: Target, title: str) -> str:
     return (
         f"# {title}\n"
         f"# target: {target.name}\n"
         f"# run at: {now_stamp()}\n"
+        f"# server: {server_line(target)}\n"
         f"# psql client: {IMAGE} ({image_digest()})\n"
     )
 
