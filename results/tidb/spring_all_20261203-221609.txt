@@ -1,0 +1,92 @@
+# spring-jpa all
+# target: tidb
+# run at: 2026-12-03 22:15:42 JST (2026-12-03T13:15:42Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# jdk image: eclipse-temurin:21-jdk (eclipse-temurin@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0) openjdk version "21.0.13.1" 2026-11-17 LTS / OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS) / OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+# app: apps/spring-jpa (Spring Boot 4.2.0, pgJDBC 42.7.15)
+
+reset: dropped r2app_* tables and type
+2026-12-03T13:15:57.687Z  INFO 1 --- [           main] pgcompat.app.App                         : Starting App v0.1.0 using Java <ip> with PID 1 (/app/spring-jpa.jar started by root in /)
+2026-12-03T13:15:57.697Z  INFO 1 --- [           main] pgcompat.app.App                         : No active profile set, falling back to 1 default profile: "default"
+2026-12-03T13:16:04.477Z  INFO 1 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://<redacted>:5432/postgres?sslmode=verify-full&sslrootcert=/certs/ca-bundle.crt (PostgreSQL 17.0)
+2026-12-03T13:16:06.627Z  WARN 1 --- [           main] s.c.a.AnnotationConfigApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'entityManagerFactory' defined in class path resource [org/springframework/boot/hibernate/autoconfigure/HibernateJpaConfiguration.class]: Failed to initialize dependency 'flywayInitializer' of LoadTimeWeaverAware bean 'entityManagerFactory': Error creating bean with name 'flywayInitializer' defined in class path resource [org/springframework/boot/flyway/autoconfigure/FlywayAutoConfiguration$FlywayConfiguration.class]: Unable to determine the current schema for the connection
+---------------------------------------------------------
+SQL State  : 42601
+Error Code : 0
+Message    : ERROR: syntax error at end of input
+  Position: 22
+
+2026-12-03T13:16:08.724Z ERROR 1 --- [           main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'entityManagerFactory' defined in class path resource [org/springframework/boot/hibernate/autoconfigure/HibernateJpaConfiguration.class]: Failed to initialize dependency 'flywayInitializer' of LoadTimeWeaverAware bean 'entityManagerFactory': Error creating bean with name 'flywayInitializer' defined in class path resource [org/springframework/boot/flyway/autoconfigure/FlywayAutoConfiguration$FlywayConfiguration.class]: Unable to determine the current schema for the connection
+---------------------------------------------------------
+SQL State  : 42601
+Error Code : 0
+Message    : ERROR: syntax error at end of input
+  Position: 22
+
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:335) ~[spring-beans-7.1.0.jar!/:7.1.0]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:203) ~[spring-beans-7.1.0.jar!/:7.1.0]
+	at org.springframework.context.support.AbstractApplicationContext.finishBeanFactoryInitialization(AbstractApplicationContext.java:978) ~[spring-context-7.1.0.jar!/:7.1.0]
+	at org.springframework.context.support.AbstractApplicationContext.refresh(AbstractApplicationContext.java:622) ~[spring-context-7.1.0.jar!/:7.1.0]
+	at org.springframework.boot.SpringApplication.refresh(SpringApplication.java:742) ~[spring-boot-4.2.0.jar!/:4.2.0]
+	at org.springframework.boot.SpringApplication.refreshContext(SpringApplication.java:431) ~[spring-boot-4.2.0.jar!/:4.2.0]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:309) ~[spring-boot-4.2.0.jar!/:4.2.0]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:1354) ~[spring-boot-4.2.0.jar!/:4.2.0]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:1343) ~[spring-boot-4.2.0.jar!/:4.2.0]
+	at pgcompat.app.App.main(App.java:46) ~[!/:0.1.0]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[na:na]
+	at org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:94) ~[spring-jpa.jar:0.1.0]
+	at org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:52) ~[spring-jpa.jar:0.1.0]
+	at org.springframework.boot.loader.launch.JarLauncher.main(JarLauncher.java:28) ~[spring-jpa.jar:0.1.0]
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'flywayInitializer' defined in class path resource [org/springframework/boot/flyway/autoconfigure/FlywayAutoConfiguration$FlywayConfiguration.class]: Unable to determine the current schema for the connection
+---------------------------------------------------------
+SQL State  : 42601
+Error Code : 0
+Message    : ERROR: syntax error at end of input
+  Position: 22
+
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.initializeBean(AbstractAutowireCapableBeanFactory.java:1828) ~[spring-beans-7.1.0.jar!/:7.1.0]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:601) ~[spring-beans-7.1.0.jar!/:7.1.0]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:523) ~[spring-beans-7.1.0.jar!/:7.1.0]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:346) ~[spring-beans-7.1.0.jar!/:7.1.0]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:371) ~[spring-beans-7.1.0.jar!/:7.1.0]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:344) ~[spring-beans-7.1.0.jar!/:7.1.0]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:198) ~[spring-beans-7.1.0.jar!/:7.1.0]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:322) ~[spring-beans-7.1.0.jar!/:7.1.0]
+	... 14 common frames omitted
+Caused by: org.flywaydb.core.internal.exception.FlywaySqlException: Unable to determine the current schema for the connection
+---------------------------------------------------------
+SQL State  : 42601
+Error Code : 0
+Message    : ERROR: syntax error at end of input
+  Position: 22
+
+	at org.flywaydb.core.internal.database.base.Connection.getCurrentSchema(Connection.java:68) ~[flyway-core-12.11.0.jar!/:na]
+	at org.flywaydb.core.internal.schemahistory.SchemaHistoryFactory.prepareSchemas(SchemaHistoryFactory.java:76) ~[flyway-core-12.11.0.jar!/:na]
+	at org.flywaydb.core.FlywayExecutor.execute(FlywayExecutor.java:201) ~[flyway-core-12.11.0.jar!/:na]
+	at org.flywaydb.core.FlywayExecutor.execute(FlywayExecutor.java:124) ~[flyway-core-12.11.0.jar!/:na]
+	at org.flywaydb.core.Flyway.migrate(Flyway.java:178) ~[flyway-core-12.11.0.jar!/:na]
+	at org.springframework.boot.flyway.autoconfigure.FlywayMigrationInitializer.afterPropertiesSet(FlywayMigrationInitializer.java:55) ~[spring-boot-flyway-4.2.0.jar!/:4.2.0]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.invokeInitMethods(AbstractAutowireCapableBeanFactory.java:1875) ~[spring-beans-7.1.0.jar!/:7.1.0]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.initializeBean(AbstractAutowireCapableBeanFactory.java:1824) ~[spring-beans-7.1.0.jar!/:7.1.0]
+	... 21 common frames omitted
+Caused by: org.postgresql.util.PSQLException: ERROR: syntax error at end of input
+  Position: 22
+	at org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:3050) ~[postgresql-42.7.15.jar!/:42.7.15]
+	at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2709) ~[postgresql-42.7.15.jar!/:42.7.15]
+	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:467) ~[postgresql-42.7.15.jar!/:42.7.15]
+	at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:533) ~[postgresql-42.7.15.jar!/:42.7.15]
+	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:449) ~[postgresql-42.7.15.jar!/:42.7.15]
+	at org.postgresql.jdbc.PgPreparedStatement.executeWithFlags(PgPreparedStatement.java:197) ~[postgresql-42.7.15.jar!/:42.7.15]
+	at org.postgresql.jdbc.PgPreparedStatement.executeQuery(PgPreparedStatement.java:140) ~[postgresql-42.7.15.jar!/:42.7.15]
+	at com.zaxxer.hikari.pool.ProxyPreparedStatement.executeQuery(ProxyPreparedStatement.java:52) ~[HikariCP-7.1.0.jar!/:na]
+	at com.zaxxer.hikari.pool.HikariProxyPreparedStatement.executeQuery(HikariProxyPreparedStatement.java) ~[HikariCP-7.1.0.jar!/:na]
+	at org.flywaydb.core.internal.jdbc.JdbcTemplate.queryForString(JdbcTemplate.java:174) ~[flyway-core-12.11.0.jar!/:na]
+	at org.flywaydb.database.postgresql.PostgreSQLConnection.doGetCurrentSchema(PostgreSQLConnection.java:58) ~[flyway-database-postgresql-12.11.0.jar!/:na]
+	at org.flywaydb.core.internal.database.base.Connection.getCurrentSchema(Connection.java:66) ~[flyway-core-12.11.0.jar!/:na]
+	... 28 common frames omitted
+
+
+# exit code: 1
