@@ -1,6 +1,7 @@
-"""Two-session scenarios, copied from the brief's step tables (Case 5, 6, 7-1, 7-2).
+"""Multi-session scenarios. Case 5, 6, 7-1 and 7-2 are copied from the brief's step tables;
+the others are this repository's own. selftest-* exist only to check harness/run_two.py.
 
-A step is (brief step number, session, sql). Two special values:
+A step is (step number, session, sql). Two special values:
   AWAIT               record the result of the session's step that is still waiting
   COMMIT_OR_ROLLBACK  COMMIT if the session's previous step had no ERROR, else ROLLBACK
 """
@@ -124,7 +125,47 @@ def mr_forupdate_nowrite(level: str):
     ]
 
 
+def selftest_prep_error(level: str):
+    """The runner must stop when the prep SQL fails."""
+    return "SELECT * FROM selftest_no_such_table;\n", [(1, "A", "SELECT 1;")]
+
+
+def selftest_exit(level: str):
+    """The runner must stop when a session's psql exits in the middle of a scenario."""
+    return T_LOCK_PREP, [(1, "A", "SELECT 1;"), (2, "A", "\\q"), (3, "B", "SELECT 2;")]
+
+
+def selftest_timeout(level: str):
+    """The runner must stop when a waiting step is not collected in time (run with --long-wait 3)."""
+    return T_LOCK_PREP, [
+        (1, "A", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "A", "UPDATE t_lock SET v = 1 WHERE id = 1;"),
+        (3, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (4, "B", "UPDATE t_lock SET v = 2 WHERE id = 1;"),
+        (5, "B", AWAIT),
+        (6, "A", "COMMIT;"),
+    ]
+
+
+def selftest_three(level: str):
+    """Three sessions; C waits on B's lock and is collected after B commits."""
+    return T_LOCK_PREP, [
+        (1, "A", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (3, "C", f"BEGIN ISOLATION LEVEL {level};"),
+        (4, "B", "UPDATE t_lock SET v = v + 1 WHERE id = 1;"),
+        (5, "C", "UPDATE t_lock SET v = v + 10 WHERE id = 1;"),
+        (6, "B", "COMMIT;"),
+        (7, "C", AWAIT),
+        (8, "C", COMMIT_OR_ROLLBACK),
+        (9, "A", "SELECT id, v FROM t_lock;"),
+        (10, "A", "COMMIT;"),
+    ]
+
+
 SCENARIOS = {"case5": case5, "case6": case6, "case7-1": case7_1, "case7-2": case7_2,
              "case6-detail": case6_detail, "mr-forupdate": mr_forupdate,
-             "mr-forupdate-nowrite": mr_forupdate_nowrite}
+             "mr-forupdate-nowrite": mr_forupdate_nowrite,
+             "selftest-prep-error": selftest_prep_error, "selftest-exit": selftest_exit,
+             "selftest-timeout": selftest_timeout, "selftest-three": selftest_three}
 LEVELS = {"S": "SERIALIZABLE", "RR": "REPEATABLE READ", "RC": "READ COMMITTED"}
