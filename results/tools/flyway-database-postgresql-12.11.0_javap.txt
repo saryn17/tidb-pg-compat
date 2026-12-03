@@ -1,0 +1,101 @@
+# javap of org.flywaydb.database.postgresql.PostgreSQLConnection (string constants and the methods that use them)
+# jar: flyway-database-postgresql-12.11.0.jar, taken from apps/spring-jpa/target/spring-jpa.jar (BOOT-INF/lib)
+# tool: javap in eclipse-temurin:21-jdk
+# run at: 2026-12-03 22:16:52 JST
+# reading: the constructor sends SELECT CURRENT_USER; doGetCurrentSchema sends SELECT current_schema, then SHOW search_path
+
+Compiled from "PostgreSQLConnection.java"
+public class org.flywaydb.database.postgresql.PostgreSQLConnection extends org.flywaydb.core.internal.database.base.Connection<org.flywaydb.database.postgresql.PostgreSQLDatabase> {
+  private final java.lang.String originalRole;
+
+  private final boolean awsRds;
+
+  protected org.flywaydb.database.postgresql.PostgreSQLConnection(org.flywaydb.database.postgresql.PostgreSQLDatabase, java.sql.Connection);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: aload_2
+       3: invokespecial #1                  // Method org/flywaydb/core/internal/database/base/Connection."<init>":(Lorg/flywaydb/core/internal/database/base/Database;Ljava/sql/Connection;)V
+       6: aload_0
+       7: aload_0
+       8: getfield      #7                  // Field jdbcTemplate:Lorg/flywaydb/core/internal/jdbc/JdbcTemplate;
+      11: ldc           #13                 // String SELECT CURRENT_USER
+      13: iconst_0
+      14: anewarray     #15                 // class java/lang/String
+      17: invokevirtual #17                 // Method org/flywaydb/core/internal/jdbc/JdbcTemplate.queryForString:(Ljava/lang/String;[Ljava/lang/String;)Ljava/lang/String;
+      20: putfield      #23                 // Field originalRole:Ljava/lang/String;
+      23: goto          38
+      26: astore_3
+      27: new           #29                 // class org/flywaydb/core/internal/exception/FlywaySqlException
+      30: dup
+      31: ldc           #31                 // String Unable to determine current user
+      33: aload_3
+      34: invokespecial #33                 // Method org/flywaydb/core/internal/exception/FlywaySqlException."<init>":(Ljava/lang/String;Ljava/sql/SQLException;)V
+      37: athrow
+      38: aload_0
+      39: aload_0
+      40: invokevirtual #36                 // Method rdsAdminExists:()Z
+      43: putfield      #40                 // Field awsRds:Z
+      46: return
+    Exception table:
+       from    to  target type
+           6    23    26   Class java/sql/SQLException
+
+  protected void doRestoreOriginalState() throws java.sql.SQLException;
+    Code:
+       0: aload_0
+       1: getfield      #7                  // Field jdbcTemplate:Lorg/flywaydb/core/internal/jdbc/JdbcTemplate;
+       4: aload_0
+       5: getfield      #23                 // Field originalRole:Ljava/lang/String;
+       8: invokedynamic #44,  0             // InvokeDynamic #0:makeConcatWithConstants:(Ljava/lang/String;)Ljava/lang/String;
+      13: iconst_0
+      14: anewarray     #48                 // class java/lang/Object
+      17: invokevirtual #50                 // Method org/flywaydb/core/internal/jdbc/JdbcTemplate.execute:(Ljava/lang/String;[Ljava/lang/Object;)V
+      20: return
+
+  public org.flywaydb.core.internal.database.base.Schema doGetCurrentSchema() throws java.sql.SQLException;
+    Code:
+       0: aload_0
+       1: getfield      #7                  // Field jdbcTemplate:Lorg/flywaydb/core/internal/jdbc/JdbcTemplate;
+       4: ldc           #54                 // String SELECT current_schema
+       6: iconst_0
+       7: anewarray     #15                 // class java/lang/String
+      10: invokevirtual #17                 // Method org/flywaydb/core/internal/jdbc/JdbcTemplate.queryForString:(Ljava/lang/String;[Ljava/lang/String;)Ljava/lang/String;
+      13: astore_1
+      14: aload_0
+      15: invokevirtual #56                 // Method getCurrentSchemaNameOrSearchPath:()Ljava/lang/String;
+      18: astore_2
+      19: aload_1
+      20: invokestatic  #60                 // Method org/flywaydb/core/internal/util/StringUtils.hasText:(Ljava/lang/String;)Z
+      23: ifne          43
+      26: aload_2
+      27: invokestatic  #60                 // Method org/flywaydb/core/internal/util/StringUtils.hasText:(Ljava/lang/String;)Z
+      30: ifne          43
+      33: new           #66                 // class org/flywaydb/core/api/FlywayException
+      36: dup
+      37: ldc           #68                 // String Unable to determine current schema as search_path is empty. Set the current schema in currentSchema parameter of the JDBC URL or in Flyway\'s schemas property.
+      39: invokespecial #70                 // Method org/flywaydb/core/api/FlywayException."<init>":(Ljava/lang/String;)V
+      42: athrow
+      43: aload_1
+      44: invokestatic  #60                 // Method org/flywaydb/core/internal/util/StringUtils.hasText:(Ljava/lang/String;)Z
+      47: ifeq          54
+      50: aload_1
+      51: goto          55
+      54: aload_2
+      55: astore_3
+      56: aload_0
+      57: aload_3
+      58: invokevirtual #73                 // Method getSchema:(Ljava/lang/String;)Lorg/flywaydb/core/internal/database/base/Schema;
+      61: areturn
+
+  protected java.lang.String getCurrentSchemaNameOrSearchPath() throws java.sql.SQLException;
+    Code:
+       0: aload_0
+       1: getfield      #7                  // Field jdbcTemplate:Lorg/flywaydb/core/internal/jdbc/JdbcTemplate;
+       4: ldc           #77                 // String SHOW search_path
+       6: iconst_0
+       7: anewarray     #15                 // class java/lang/String
+      10: invokevirtual #17                 // Method org/flywaydb/core/internal/jdbc/JdbcTemplate.queryForString:(Ljava/lang/String;[Ljava/lang/String;)Ljava/lang/String;
+      13: areturn
+
+  public void changeCurrentSchemaTo(org.flywaydb.core.internal.database.base.Schema);

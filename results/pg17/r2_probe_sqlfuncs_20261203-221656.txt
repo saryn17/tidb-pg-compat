@@ -1,0 +1,112 @@
+# r2_probe_sqlfuncs (sql/r2_probe_sqlfuncs.sql)
+# target: pg17
+# run at: 2026-12-03 22:16:54 JST (2026-12-03T13:16:54Z)
+# server: 170012 | PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 括弧なしで呼べる SQL 標準の関数。Flyway 12.11.0 は起動時に SELECT CURRENT_USER と SELECT current_schema を送る
+-- （results/tools/flyway-database-postgresql-12.11.0_javap.txt）。TiDB では Flyway が current_schema で止まった
+SELECT current_schema;
+ current_schema 
+----------------
+ public
+(1 row)
+
+SELECT current_schema();
+ current_schema 
+----------------
+ public
+(1 row)
+
+SELECT current_schemas(false);
+ current_schemas 
+-----------------
+ {public}
+(1 row)
+
+SELECT CURRENT_USER;
+ current_user 
+--------------
+ postgres
+(1 row)
+
+SELECT current_user;
+ current_user 
+--------------
+ postgres
+(1 row)
+
+SELECT session_user;
+ session_user 
+--------------
+ postgres
+(1 row)
+
+SELECT current_role;
+ current_role 
+--------------
+ postgres
+(1 row)
+
+SELECT user;
+   user   
+----------
+ postgres
+(1 row)
+
+SELECT current_catalog;
+ current_catalog 
+-----------------
+ postgres
+(1 row)
+
+SELECT current_database();
+ current_database 
+------------------
+ postgres
+(1 row)
+
+SELECT current_date IS NOT NULL AS has_date;
+ has_date 
+----------
+ t
+(1 row)
+
+SELECT current_time IS NOT NULL AS has_time;
+ has_time 
+----------
+ t
+(1 row)
+
+SELECT current_timestamp IS NOT NULL AS has_ts;
+ has_ts 
+--------
+ t
+(1 row)
+
+SELECT localtime IS NOT NULL AS has_localtime;
+ has_localtime 
+---------------
+ t
+(1 row)
+
+SELECT localtimestamp IS NOT NULL AS has_localts;
+ has_localts 
+-------------
+ t
+(1 row)
+
+SHOW search_path;
+   search_path   
+-----------------
+ "$user", public
+(1 row)
+
+SELECT current_setting('search_path');
+ current_setting 
+-----------------
+ "$user", public
+(1 row)
+
+
+# psql exit code: 0
