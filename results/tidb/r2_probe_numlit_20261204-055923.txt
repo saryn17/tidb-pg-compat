@@ -1,0 +1,187 @@
+# r2_probe_numlit (sql/r2_probe_numlit.sql)
+# target: tidb
+# run at: 2026-12-04 05:59:09 JST (2026-12-03T20:59:09Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 指数表記の数値リテラルと numeric の桁数
+-- （r2_p1_types で TiDB の 1e39::real が「invalid input syntax for type NUMERIC: "1e39"」になり、
+--   r2_p1_numeric で 1e20::numeric * 1e20 が「exceeds numeric capacity」になった。どこからそうなるかを見る）
+-- 1. 指数表記のリテラル（PostgreSQL では numeric の定数）
+SELECT 1e3 AS e3, 1.5e3 AS e3_frac, 1e-5 AS e_minus5, 1E10 AS e10_upper;
+  e3  | e3_frac | e_minus5 |  e10_upper  
+------+---------+----------+-------------
+ 1000 |    1500 |  0.00001 | 10000000000
+(1 row)
+
+SELECT 1e38 AS e38;
+ERROR:  22P02: invalid input syntax for type NUMERIC: "1e38"
+SELECT 1e39 AS e39;
+ERROR:  22P02: invalid input syntax for type NUMERIC: "1e39"
+SELECT 1e100 AS e100;
+ERROR:  22P02: invalid input syntax for type NUMERIC: "1e100"
+SELECT pg_typeof(1e3) AS e3_type;
+ e3_type 
+---------
+ numeric
+(1 row)
+
+-- 2. 文字列から浮動小数点へ
+SELECT '1e39'::float8 AS str_e39_float8, '1e39'::real AS str_e39_real;
+ str_e39_float8 | str_e39_real 
+----------------+--------------
+          1e+39 |        1e+39
+(1 row)
+
+SELECT 1e39::float8 AS lit_e39_float8;
+ERROR:  22P02: invalid input syntax for type NUMERIC: "1e39"
+-- 3. numeric の桁数（積の桁数: 1e18*1e18 は 37 桁、1e19*1e19 は 39 桁、1e32*1e32 は 65 桁）
+SELECT 1e18::numeric * 1e18 AS digits37;
+ERROR:  22003: numeric field overflow: result of multiplication exceeds numeric capacity
+SELECT 1e19::numeric * 1e19 AS digits39;
+ERROR:  22003: numeric field overflow: result of multiplication exceeds numeric capacity
+SELECT 1e32::numeric * 1e32 AS digits65;
+ERROR:  22P02: invalid input syntax for type NUMERIC: "1e32"
+SELECT 12345678901234567890123456789012345678901234567890::numeric AS literal50;
+ERROR:  22P02: invalid input syntax for type NUMERIC: "12345678901234567890123456789012345678901234567890"
+SELECT length((10::numeric ^ 40)::text) AS pow40_len;
+ERROR:  22003: value overflows numeric format
+-- 4. 特殊な値
+SELECT 'Infinity'::float8 AS inf, '-Infinity'::float8 AS neg_inf, 'NaN'::float8 AS nan_float8;
+   inf    |  neg_inf  | nan_float8 
+----------+-----------+------------
+ Infinity | -Infinity |        NaN
+(1 row)
+
+SELECT 'Infinity'::numeric AS inf_numeric;
+ERROR:  22P02: invalid input syntax for type numeric: "Infinity"
+-- 5. 桁数の境目（整数部の桁数を 1 桁ずつ増やす）
+SELECT 1e29 AS e29;
+ERROR:  22P02: invalid input syntax for type NUMERIC: "1e29"
+SELECT 1e30 AS e30;
+ERROR:  22P02: invalid input syntax for type NUMERIC: "1e30"
+SELECT 1e31 AS e31;
+ERROR:  22P02: invalid input syntax for type NUMERIC: "1e31"
+SELECT 1e35 AS e35;
+ERROR:  22P02: invalid input syntax for type NUMERIC: "1e35"
+SELECT 1e36 AS e36;
+ERROR:  22P02: invalid input syntax for type NUMERIC: "1e36"
+SELECT 1e37 AS e37;
+ERROR:  22P02: invalid input syntax for type NUMERIC: "1e37"
+SELECT '1e38'::numeric AS str_e38;
+ERROR:  22P02: invalid input syntax for type numeric: "1e38"
+SELECT 1e17::numeric * 1e17 AS digits35;
+ERROR:  22003: numeric field overflow: result of multiplication exceeds numeric capacity
+SELECT 1e17::numeric * 1e18 AS digits36;
+ERROR:  22003: numeric field overflow: result of multiplication exceeds numeric capacity
+-- 6. 小数部の桁数（PostgreSQL は numeric の割り算の結果を少なくとも 16 桁の有効数字で返し、入力の桁は丸めない）
+SELECT 1::numeric / 3 AS one_third, 2::numeric / 3 AS two_thirds;
+       one_third        |       two_thirds       
+------------------------+------------------------
+ 0.33333333333333333333 | 0.66666666666666666667
+(1 row)
+
+SELECT 0.1234567890123456789012345678901234567890::numeric AS frac40;
+             frac40             
+--------------------------------
+ 0.1234567890123456789012345679
+(1 row)
+
+SELECT 0.12345678901234567890123456789012::numeric AS frac32;
+             frac32             
+--------------------------------
+ 0.1234567890123456789012345679
+(1 row)
+
+SELECT 1::numeric / 3 * 3 AS third_times_3;
+     third_times_3      
+------------------------
+ 0.99999999999999999999
+(1 row)
+
+-- 7. 列に入れる（精度を指定しない NUMERIC 列と NUMERIC(40,0) 列）
+DROP TABLE IF EXISTS r2_nl;
+NOTICE:  00000: table "r2_nl" does not exist, skipping
+DROP TABLE
+CREATE TABLE r2_nl (id INT PRIMARY KEY, n NUMERIC, n40 NUMERIC(40,0));
+CREATE TABLE
+INSERT INTO r2_nl (id, n) VALUES (1, '1234567890123456789012345678901234567890');
+ERROR:  22P02: invalid input syntax for type numeric: "1234567890123456789012345678901234567890"
+INSERT INTO r2_nl (id, n40) VALUES (2, '1234567890123456789012345678901234567890');
+ERROR:  22P02: invalid input syntax for type numeric: "1234567890123456789012345678901234567890"
+INSERT INTO r2_nl (id, n) VALUES (3, '0.1234567890123456789012345678901234567890');
+INSERT 0 1
+INSERT INTO r2_nl (id, n) VALUES (4, '123456789012345678901234567890');
+ERROR:  22P02: invalid input syntax for type numeric: "123456789012345678901234567890"
+SELECT id, n, n40 FROM r2_nl ORDER BY id;
+ id |               n                | n40 
+----+--------------------------------+-----
+  3 | 0.1234567890123456789012345679 |    
+(1 row)
+
+DROP TABLE r2_nl;
+DROP TABLE
+-- 8. 整数部の境目と、有効桁数での丸め
+SELECT '9999999999999999999999999999'::numeric AS nines28;
+           nines28            
+------------------------------
+ 9999999999999999999999999999
+(1 row)
+
+SELECT '99999999999999999999999999999'::numeric AS nines29;
+ERROR:  22P02: invalid input syntax for type numeric: "99999999999999999999999999999"
+SELECT '79228162514264337593543950335'::numeric AS max96;
+             max96             
+-------------------------------
+ 79228162514264337593543950335
+(1 row)
+
+SELECT '79228162514264337593543950336'::numeric AS max96_plus_1;
+ERROR:  22P02: invalid input syntax for type numeric: "79228162514264337593543950336"
+SELECT '1234567890.1234567890123456789012'::numeric AS sig32;
+             sig32              
+--------------------------------
+ 1234567890.1234567890123456789
+(1 row)
+
+SELECT '123456789012345678.12345678901234'::numeric AS sig32b;
+             sig32b             
+--------------------------------
+ 123456789012345678.12345678901
+(1 row)
+
+SELECT '1234567890.1234567890123456789012'::numeric = '1234567890.123456789012345678901'::numeric AS sig32_eq_sig31;
+ sig32_eq_sig31 
+----------------
+ t
+(1 row)
+
+DROP TABLE IF EXISTS r2_nl2;
+NOTICE:  00000: table "r2_nl2" does not exist, skipping
+DROP TABLE
+CREATE TABLE r2_nl2 (id INT PRIMARY KEY, n NUMERIC(38,20), m NUMERIC);
+CREATE TABLE
+INSERT INTO r2_nl2 VALUES (1, '1234567890.12345678901234567890', '1234567890.12345678901234567890');
+INSERT 0 1
+INSERT INTO r2_nl2 VALUES (2, '123456789012345678.12345678901234567890', '123456789012345678.12345678901234567890');
+INSERT 0 1
+-- 送った文字列と、列の値を文字列にしたものを比べる（numeric 同士で比べると、右辺の定数も同じように丸められる）
+SELECT id, n, m, n::text = sent AS n_text_is_sent, m::text = sent AS m_text_is_sent
+  FROM r2_nl2 JOIN (VALUES (1, '1234567890.12345678901234567890'), (2, '123456789012345678.12345678901234567890')) AS s(sid, sent)
+    ON id = sid ORDER BY id;
+ id |               n                |               m                | n_text_is_sent | m_text_is_sent 
+----+--------------------------------+--------------------------------+----------------+----------------
+  1 | 1234567890.1234567890123456789 | 1234567890.1234567890123456789 | f              | f
+  2 | 123456789012345678.12345678901 | 123456789012345678.12345678901 | f              | f
+(2 rows)
+
+SELECT '123456789012345678.12345678901234567890'::numeric = '123456789012345678.12345678901'::numeric AS sent_eq_rounded;
+ sent_eq_rounded 
+-----------------
+ t
+(1 row)
+
+DROP TABLE r2_nl2;
+DROP TABLE
+
+# psql exit code: 0
