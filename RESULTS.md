@@ -2,6 +2,8 @@
 
 同じ SQL を psql で両方に流し、出力を並べた記録。ログの抜粋はすべて `results/` のファイルから機械的に埋め込んでいる。手順番号はブリーフの表の番号（ブリーフに無い追加シナリオは `harness/scenarios.py` の番号）。
 
+第2ラウンドの開始時（2026-12-03）に、外部レビューの指摘をログと公式ドキュメントで確かめ、本文を直した。直した箇所は末尾の「訂正の記録」にある。ログは変えていない。
+
 ## 環境
 
 | 項目 | PostgreSQL | TiDB |
@@ -37,26 +39,33 @@ ERROR:  42704: unrecognized configuration parameter "tidb_txn_mode"
 
 | ケース | レイヤー | PostgreSQL | TiDB | 差分 | 公式記載 |
 |---|---|---|---|---|---|
-| 1 SMALLINT の範囲外を列に入れる | 3 | 32768、-32769 とも `22003 smallint out of range`。型表示は smallint | 同じ | なし | あり。ただし記載は「範囲は強制されない」で、実測と合わない |
-| 1 追加 SMALLINT の範囲外を式で作る | 3 | `32768::smallint` などは `22003` | 32768 を返す。`pg_typeof` は integer | あり | 「範囲は強制されない」の記載のみ。列と式で違うことは記載なし |
-| 2 ENUM の ORDER BY | 3 | low → medium → high | high → low → medium | あり | あり |
-| 2 ENUM の比較演算子、MIN/MAX | 3 | `p > 'low'` は id 1, 3。MIN low、MAX high | id 3 だけ。MIN high、MAX medium | あり | なし |
-| 2 追加 無い型への `DROP TYPE IF EXISTS` | 2 | NOTICE が出る | NOTICE が出ない | あり | なし |
-| 3 CHECK 制約の効き方と自動命名 | 4 | 2件とも `23514`。無名制約は `products_stock_check` | 同じ | なし | なし |
-| 3 エラーの詳細欄 | 4 | `SCHEMA NAME`、`TABLE NAME`、`CONSTRAINT NAME` が付く | 付かない | あり | なし |
-| 3 制約定義の文字列 | 4 | `CHECK ((price > (0)::numeric))` | `CHECK (price > 0)` | あり | なし |
-| 3 `pg_constraint` の NOT NULL | 4 | 行が無い | contype `n` の行がある | あり | なし |
-| 3 `information_schema` の NOT NULL | 4 | `table_constraints` と `check_constraints` に `2200_..._not_null` が出る | 出ない | あり | なし |
-| 4 SERIALIZABLE の指定 | 5 | `serializable` | BEGIN 時と SET 時に `WARNING:  01000`、`repeatable read` | あり | 格下げと警告はあり。文言と、SET 時にも出ることは記載なし |
-| 5 Write Skew（SERIALIZABLE） | 5 | B の COMMIT で `40001`。当直1人 | 両方コミット。当直0人 | あり | 一部（SSI 非提供の記載はある） |
-| 5 Write Skew（REPEATABLE READ） | 5 | 両方コミット。当直0人 | 同じ | なし | 一部（同上） |
-| 6 FOR UPDATE（REPEATABLE READ） | 5 | 手順4で `40001` | 手順4は待った後エラーなしで alice、bob を返す | あり | なし |
-| 6 FOR UPDATE（READ COMMITTED） | 5 | 手順4は待った後 bob だけ返す | 同じ | なし | なし |
-| 7 同一行の同時更新（REPEATABLE READ） | 5 | 手順6で `40001`。最終値 90 | 手順6は `UPDATE 1`、手順8の COMMIT で `40001`。最終値 90 | あり（エラーの出る文） | なし |
-| 7 同一行の同時更新（READ COMMITTED） | 5 | 7-1 は 80、7-2 は 70 | 同じ | なし | なし |
-| 8 JDBC で SERIALIZABLE を指定 | 5 | 警告なし。`serializable`、`getTransactionIsolation()` は 8 | `setTransactionIsolation` の後に Connection の警告 `[01000]`。`repeatable read`、4 | あり | 警告が返る記載はある。JDBC のどこに載るかは記載なし |
+| 1 SMALLINT の範囲外を列に入れる | 3 | 32768、-32769 とも `22003 smallint out of range`。型表示は smallint | 同じ | なし | 個別記載あり。ただし記載は「範囲は強制されない」で、実測と合わない |
+| 1 追加 SMALLINT の範囲外を式で作る | 3 | `32768::smallint` などは `22003` | 32768 を返す。`pg_typeof` は integer | あり | 個別記載あり（範囲は強制されない。明示的キャストは代入より緩い）。`pg_typeof` が integer を返すことは記載なし |
+| 2 ENUM の ORDER BY | 3 | low → medium → high | high → low → medium | あり | 個別記載あり |
+| 2 ENUM の比較演算子、MIN/MAX | 3 | `p > 'low'` は id 1, 3。MIN low、MAX high | id 3 だけ。MIN high、MAX medium | あり | 一般的な記載のみ（並び順の1文。比較と MIN/MAX は書かれていない） |
+| 2 追加 無い型への `DROP TYPE IF EXISTS` | 2 | NOTICE が出る | NOTICE が出ない | あり | 記載なし |
+| 3 CHECK 制約の効き方と自動命名 | 4 | 2件とも `23514`。無名制約は `products_stock_check` | 同じ | なし | 対象外 |
+| 3 エラーの詳細欄 | 4 | `SCHEMA NAME`、`TABLE NAME`、`CONSTRAINT NAME` が付く | 付かない | あり | 記載なし |
+| 3 制約定義の文字列 | 4 | `CHECK ((price > (0)::numeric))` | `CHECK (price > 0)` | あり | 一般的な記載のみ（カタログは同一ではない） |
+| 3 `pg_constraint` の NOT NULL | 4 | 行が無い | contype `n` の行がある | あり | 一般的な記載のみ（同上） |
+| 3 `information_schema` の NOT NULL | 4 | `table_constraints` と `check_constraints` に `2200_..._not_null` が出る | 出ない | あり | 一般的な記載のみ（同上） |
+| 4 SERIALIZABLE の指定 | 5 | `serializable` | BEGIN 時と SET 時に `WARNING:  01000`、`repeatable read` | あり | 個別記載あり（格下げと警告）。文言と、SET 時にも出ることは記載なし |
+| 5 Write Skew（SERIALIZABLE） | 5 | B の COMMIT で `40001`。当直1人 | 両方コミット。当直0人 | あり | 個別記載あり（SSI 非対応、REPEATABLE READ への格下げ）。Write Skew が起きることの明記は無い |
+| 5 Write Skew（REPEATABLE READ） | 5 | 両方コミット。当直0人 | 同じ | なし | 対象外 |
+| 6 FOR UPDATE（REPEATABLE READ） | 5 | 手順4で `40001` | 手順4は待った後エラーなしで alice、bob を返す | あり | 一般的な記載のみ（明示的な行ロックで特定の不変条件は守れるが SSI ではない）。戻り値とエラーの位置は記載なし |
+| 6 FOR UPDATE（READ COMMITTED） | 5 | 手順4は待った後 bob だけ返す | 同じ | なし | 対象外 |
+| 7 同一行の同時更新（REPEATABLE READ） | 5 | 手順6で `40001`。最終値 90 | 手順6は `UPDATE 1`、手順8の COMMIT で `40001`。最終値 90 | あり（エラーの出る文） | 記載なし |
+| 7 同一行の同時更新（READ COMMITTED） | 5 | 7-1 は 80、7-2 は 70 | 同じ | なし | 対象外 |
+| 8 JDBC で SERIALIZABLE を指定 | 5 | 警告なし。`serializable`、`getTransactionIsolation()` は 8 | `setTransactionIsolation` の後に Connection の警告 `[01000]`。`repeatable read`、4 | あり | 個別記載あり（警告が返る）。JDBC のどこに載るかは記載なし |
 
-「公式記載」は PostgreSQL 互換ページ（英語版 https://docs.pingcap.com/tidbcloud/postgresql-compatibility/ 、日本語版 https://docs.pingcap.com/ja/tidbcloud/postgresql-compatibility/ ）、FAQ、拡張機能ページ、クイックスタートを読んだ結果。詳細と引用は `FACTCHECK.md` の表D。SMALLINT、ENUM、FOR UPDATE、40001、CHECK、NOT NULL の記載の有無は 2026-12-03 に英語版の互換性ページを取り直して確かめた（日本語版は SMALLINT の行だけ取り直した）。
+「公式記載」は PostgreSQL 互換ページ（英語版 https://docs.pingcap.com/tidbcloud/postgresql-compatibility/ 、日本語版 https://docs.pingcap.com/ja/tidbcloud/postgresql-compatibility/ ）、FAQ、拡張機能ページ、クイックスタートを読んだ結果。詳細と引用は `FACTCHECK.md` の表D。SMALLINT、ENUM、FOR UPDATE、40001、CHECK、NOT NULL の記載の有無は 2026-12-03 に英語版の互換性ページを取り直して確かめた（日本語版は SMALLINT の行だけ取り直した）。第2ラウンドの開始時（同日）に、型のページ（https://docs.pingcap.com/tidbcloud/pg-data-types/ ）とトランザクションのページ（https://docs.pingcap.com/tidbcloud/pg-transactions-copy/ ）も読み、分類を次の4つに分け直した。
+
+- 個別記載あり: その挙動が名指しで書かれている
+- 一般的な記載のみ: 挙動そのものは書かれていないが、それを含む節の記載がある
+- 記載なし: 関係する記載が無い
+- 対象外: PostgreSQL と差分が無い。ただし Case 1 の列の行は、記載と実測が食い違うので分類した
+
+互換性ページの冒頭には "However, the implementation is not identical to PostgreSQL." という全体への注意書きがある。すべての行に当てはまるので、分類には数えていない。
 
 ---
 
@@ -68,7 +77,7 @@ ERROR:  42704: unrecognized configuration parameter "tidb_txn_mode"
 | 実行日時 | PostgreSQL 2026-12-03 16:59:30 JST (2026-12-03T07:59:30Z) / TiDB 2026-12-03 17:15:52 JST (2026-12-03T08:15:52Z) |
 | バージョン | 環境の節のとおり |
 | 差分の有無 | なし |
-| 公式記載 | あり。「データ型」の表の `SMALLINT` / `INT2` の行: "Accepted and stored internally as a 32-bit integer. The PostgreSQL `SMALLINT` range (-32768 to 32767) is not enforced." |
+| 公式記載 | 個別記載あり。互換性ページの「データ型」の表の `SMALLINT` / `INT2` の行: "Accepted and stored internally as a 32-bit integer. The PostgreSQL `SMALLINT` range (-32768 to 32767) is not enforced." 型のページも "stored internally as `INTEGER`. The PostgreSQL `SMALLINT` range is not enforced." と書く |
 | メモ | ブリーフの予想（TiDB ではどちらも INSERT が通る）と違い、TiDB も `22003` で拒否した。公式の記載と実測が合わない。式では範囲外が通る（下の追加確認） |
 | 再現 | 3回の出力（「存在しないので飛ばす」の NOTICE を除く）が一致: `results/tidb/case1_smallint_20261203-171556.txt`、`results/tidb/case1_smallint_20261203-173112.txt`、`results/tidb/case1_smallint_20261203-173151.txt` |
 
@@ -174,7 +183,7 @@ WHERE table_name = 't_smallint';
 |---|---|
 | 実行日時 | PostgreSQL 2026-12-03 17:30:35 JST (2026-12-03T08:30:35Z) / TiDB 2026-12-03 17:30:36 JST (2026-12-03T08:30:36Z) |
 | 差分の有無 | あり |
-| 公式記載 | 「範囲は強制されない」の1文のみ。列への格納と式の評価で扱いが違うことは書かれていない |
+| 公式記載 | 個別記載あり。「範囲は強制されない」に加え、型のページの「Type casts」の節に "Explicit casts are more permissive than assignment and implicit casts. For example, explicit casts can perform some conversions that an `INSERT` or `UPDATE` assignment rejects." がある。代入が拒否して明示的キャストが通す変換がある、という一般的な書き方で、SMALLINT の範囲がその例に当たるとは書いていない。`pg_typeof` が integer を返すことは記載なし |
 | メモ | 列へ入る経路（UPDATE の演算、INT 型と BIGINT 型の式、INSERT ... SELECT、文字列リテラル、COPY）は TiDB でもすべて `22003`。エラー文は一部違う（文字列リテラルと COPY は PostgreSQL が `value "32768" is out of range for type smallint`、TiDB は `smallint out of range`。BIGINT の 2147483648 は TiDB が `integer out of range`）。列を通らない `32768::smallint`、`CAST(-32769 AS smallint)`、`32767::smallint + 1::smallint` は TiDB では範囲外の値を返す |
 | 再現 | 3回の出力（「存在しないので飛ばす」の NOTICE を除く）が一致: `results/tidb/probe_smallint_20261203-173042.txt`、`results/tidb/probe_smallint_20261203-173136.txt`、`results/tidb/probe_smallint_20261203-173215.txt` |
 
@@ -385,7 +394,7 @@ TiDB の再現: 3回の出力が一致: `results/tidb/probe_smallint2_20261203-1
 | 実行日時 | PostgreSQL 2026-12-03 16:59:31 JST (2026-12-03T07:59:31Z) / TiDB 2026-12-03 17:15:56 JST (2026-12-03T08:15:56Z) |
 | バージョン | 環境の節のとおり |
 | 差分の有無 | あり |
-| 公式記載 | ORDER BY はあり。「DDL とスキーマの動作」: "Enum types are supported, but enum values sort by label text rather than declaration order." 比較演算子と MIN/MAX はなし（enum の記載はこの1文だけ） |
+| 公式記載 | ORDER BY は個別記載あり。「DDL とスキーマの動作」: "Enum types are supported, but enum values sort by label text rather than declaration order." 比較演算子と MIN/MAX は一般的な記載のみ（この並び順の1文から推せるが、書かれてはいない。enum の記載はこの1文だけ）。`DROP TYPE IF EXISTS` の NOTICE は記載なし |
 | メモ | 比較演算子と MIN/MAX も文字列順で動く。`p > 'low'` は id 3 だけ、MIN は high、MAX は medium。もう1点、TiDB は無い型への `DROP TYPE IF EXISTS priority` で NOTICE を出さない（下の追加確認） |
 | 再現 | 3回の出力（「存在しないので飛ばす」の NOTICE を除く）が一致: `results/tidb/case2_enum_20261203-171601.txt`、`results/tidb/case2_enum_20261203-173117.txt`、`results/tidb/case2_enum_20261203-173156.txt` |
 
@@ -526,8 +535,8 @@ TiDB の再現: 3回の出力（「存在しないので飛ばす」の NOTICE �
 | 実行日時 | PostgreSQL 2026-12-03 16:59:32 JST (2026-12-03T07:59:32Z) / TiDB 2026-12-03 17:16:07 JST (2026-12-03T08:16:07Z) |
 | バージョン | 環境の節のとおり |
 | 差分の有無 | あり（制約の効き方と自動命名は同じ。メタデータとエラーの詳細欄が違う） |
-| 公式記載 | なし。CHECK 制約、`pg_get_constraintdef`、`table_constraints`、`check_constraints`、`\d` の記載は無い。`pg_constraint` は外部キーの孤立制約でクエリが失敗しうるという文脈でだけ出る |
-| メモ | (1) エラーに `SCHEMA NAME`、`TABLE NAME`、`CONSTRAINT NAME`、`LOCATION` の欄が付かない。(2) `pg_get_constraintdef`、`\d`、`check_clause` のどれにも `::numeric` のキャストが付かない。`pg_get_constraintdef` と `check_clause` では、PostgreSQL が付ける外側の括弧も付かない。(3) `pg_constraint` に NOT NULL の行（contype `n`、名前 `products_id_not_null`）がある。PostgreSQL 17 には無い。PostgreSQL 18 のリリースノートには NOT NULL 制約を `pg_constraint` に記録する変更がある。(4) `table_constraints` と `check_constraints` に NOT NULL の行が無い。PostgreSQL 17 は `2200_16404_1_not_null` を CHECK として出し、`check_constraints` には別表 tasks の `2200_16399_1_not_null` も出る。`'products'::regclass` と `pg_get_constraintdef` は TiDB でも通ったので、`pg_class` との JOIN への書き換えはしていない |
+| 公式記載 | 制約定義の文字列と NOT NULL の見え方は一般的な記載のみ。「System catalogs and tooling」の節に "The catalog surface is not identical to PostgreSQL." がある。エラーの詳細欄は記載なし。CHECK 制約、`pg_get_constraintdef`、`table_constraints`、`check_constraints`、`\d` を名指しした記載は無い。`pg_constraint` は外部キーの孤立制約でクエリが失敗しうるという文脈でだけ出る |
+| メモ | (1) エラーに `SCHEMA NAME`、`TABLE NAME`、`CONSTRAINT NAME`、`LOCATION` の欄が付かない。(2) `pg_get_constraintdef`、`\d`、`check_clause` のどれにも `::numeric` のキャストが付かない。`pg_get_constraintdef` と `check_clause` では、PostgreSQL が付ける外側の括弧も付かない。(3) `pg_constraint` に NOT NULL の行（contype `n`、名前 `products_id_not_null`）がある。PostgreSQL 17 には無い。PostgreSQL 18 のリリースノートには NOT NULL 制約を `pg_constraint` に記録する変更がある。(4) `table_constraints` と `check_constraints` に NOT NULL の行が無い。PostgreSQL 17 は `2200_16404_1_not_null` を CHECK として出し、`check_constraints` には別表 tasks の `2200_16399_1_not_null` も出る。`'products'::regclass` と `pg_get_constraintdef` は TiDB でも通ったので、`pg_class` との JOIN への書き換えはしていない。(5) 確かめた範囲: INSERT は2件で、違反させたのは `price_positive`（id 1）と無名の `stock >= 0`（id 2）だけ。複合制約 `price_or_stock`、UPDATE での違反、NULL の扱いは試していない。`check_constraints` の問い合わせは products に絞らずスキーマ全体を見ているので、PostgreSQL の出力には別表 tasks の行が混ざる。TiDB は NOT NULL をここに出さないので、products の3行だけになった |
 | 再現 | 3回の出力（「存在しないので飛ばす」の NOTICE を除く）が一致: `results/tidb/case3_check_20261203-171614.txt`、`results/tidb/case3_check_20261203-173125.txt`、`results/tidb/case3_check_20261203-173204.txt` |
 
 実行した SQL（`sql/case3_check.sql`）:
@@ -735,7 +744,7 @@ ORDER BY constraint_name;
 | 実行日時 | PostgreSQL 2026-12-03 16:59:33 JST (2026-12-03T07:59:33Z) / TiDB 2026-12-03 17:16:15 JST (2026-12-03T08:16:15Z) |
 | バージョン | 環境の節のとおり |
 | 差分の有無 | あり |
-| 公式記載 | 格下げと警告はあり: "If you request `SERIALIZABLE` over the PostgreSQL wire protocol, the transaction is downgraded to `REPEATABLE READ` and a warning is returned." 警告の文言、出る文、`SET SESSION CHARACTERISTICS` での扱いは記載なし |
+| 公式記載 | 個別記載あり（格下げと警告）: "If you request `SERIALIZABLE` over the PostgreSQL wire protocol, the transaction is downgraded to `REPEATABLE READ` and a warning is returned." トランザクションのページも格下げを書く（警告には触れない）。警告の文言、出る文、`SET SESSION CHARACTERISTICS` での扱いは記載なし |
 | メモ | 警告は `BEGIN ISOLATION LEVEL SERIALIZABLE` と `SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE` の両方で出る。SET の後の `BEGIN` では出ない。`default_transaction_isolation` も `repeatable read` になる |
 | 再現 | 3回の出力が一致: `results/tidb/case4_serializable_20261203-171619.txt`、`results/tidb/case4_serializable_20261203-173130.txt`、`results/tidb/case4_serializable_20261203-173208.txt` |
 
@@ -850,7 +859,7 @@ INSERT 0 2
 | ケース番号 | 5-a（PostgreSQL）、5-c（TiDB） |
 | 実行日時 | PostgreSQL 2026-12-03 17:00:29 JST (2026-12-03T08:00:29Z) / TiDB 2026-12-03 17:16:38 JST (2026-12-03T08:16:38Z) |
 | 差分の有無 | あり |
-| 公式記載 | 一部。SSI は提供されないという記載はある。Write Skew の語と、それが起きることの明記は無い |
+| 公式記載 | 個別記載あり。SSI は提供されず、SERIALIZABLE は REPEATABLE READ に格下げされると書かれている。Write Skew の語と、それが起きることの明記は無い |
 | メモ | TiDB は各 BEGIN で警告を出し、両方コミットされて当直が0人になった。PostgreSQL は B の COMMIT が `40001` |
 | 再現 | 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/case5_S_run1_20261203-171638.txt`、`results/tidb/case5_S_run2_20261203-171647.txt`、`results/tidb/case5_S_run3_20261203-171655.txt` |
 
@@ -962,7 +971,7 @@ step  9 A  [sent   5.266s, done   5.576s]
 | ケース番号 | 5-b（PostgreSQL）、5-d（TiDB） |
 | 実行日時 | PostgreSQL 2026-12-03 17:00:31 JST (2026-12-03T08:00:31Z) / TiDB 2026-12-03 17:17:10 JST (2026-12-03T08:17:10Z) |
 | 差分の有無 | なし（両方コミット、当直0人） |
-| 公式記載 | 一部（同上） |
+| 公式記載 | 対象外 |
 | メモ | なし |
 | 再現 | 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/case5_RR_run1_20261203-171710.txt`、`results/tidb/case5_RR_run2_20261203-171719.txt`、`results/tidb/case5_RR_run3_20261203-171728.txt` |
 
@@ -1075,7 +1084,7 @@ step  9 A  [sent   4.845s, done   5.115s]
 | ケース番号 | 6-a（PostgreSQL）、6-c（TiDB） |
 | 実行日時 | PostgreSQL 2026-12-03 17:00:39 JST (2026-12-03T08:00:39Z) / TiDB 2026-12-03 17:17:41 JST (2026-12-03T08:17:41Z) |
 | 差分の有無 | あり |
-| 公式記載 | なし。`FOR UPDATE` は互換性ページ、FAQ、拡張機能ページ、クイックスタートのどこにも出てこない |
+| 公式記載 | 一般的な記載のみ。互換性ページの「Transaction isolation」の節に "Explicit row locking or database constraints can protect specific invariants, but they do not provide PostgreSQL Serializable Snapshot Isolation (SSI) semantics." がある。`FOR UPDATE` の語、ロック待ちの後に何を返すか、どこで `40001` になるかは、互換性ページ、トランザクションのページ、FAQ、拡張機能ページ、クイックスタートのどこにも書かれていない |
 | メモ | PostgreSQL の `40001` とも、ブリーフが MySQL 互換版から予想した「最新データを読んで bob だけ返す」とも違った。TiDB の手順4は A の COMMIT まで待たされた後、エラーなしで alice と bob の2行を返した。alice は A が on_call を false にしてコミットした行。最小再現の節で詳しく見た |
 | 再現 | 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/case6_RR_run1_20261203-171741.txt`、`results/tidb/case6_RR_run2_20261203-171754.txt`、`results/tidb/case6_RR_run3_20261203-171808.txt` |
 
@@ -1162,7 +1171,7 @@ step  8 B  [sent   8.828s, done   9.143s]
 | ケース番号 | 6-b（PostgreSQL）、6-d（TiDB） |
 | 実行日時 | PostgreSQL 2026-12-03 17:00:46 JST (2026-12-03T08:00:46Z) / TiDB 2026-12-03 17:18:21 JST (2026-12-03T08:18:21Z) |
 | 差分の有無 | なし（手順4は待たされた後、bob の1行） |
-| 公式記載 | なし |
+| 公式記載 | 対象外 |
 | メモ | なし |
 | 再現 | 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/case6_RC_run1_20261203-171821.txt`、`results/tidb/case6_RC_run2_20261203-171834.txt`、`results/tidb/case6_RC_run3_20261203-171847.txt` |
 
@@ -1271,7 +1280,7 @@ INSERT 0 1
 | ケース番号 | 7-a（PostgreSQL）、7-c（TiDB） |
 | 実行日時 | 7-1: PostgreSQL 2026-12-03 17:00:53 JST (2026-12-03T08:00:53Z) / TiDB 2026-12-03 17:19:01 JST (2026-12-03T08:19:01Z)。7-2: PostgreSQL 2026-12-03 17:01:08 JST (2026-12-03T08:01:08Z) / TiDB 2026-12-03 17:20:23 JST (2026-12-03T08:20:23Z) |
 | 差分の有無 | あり（最終値は同じ 90。エラーの出る文が違う） |
-| 公式記載 | なし。`40001` と同時更新の挙動は記載なし |
+| 公式記載 | 記載なし。`40001`、競合、再試行、同時更新の挙動は、互換性ページにもトランザクションのページにも書かれていない |
 | メモ | SQLSTATE は両方 `40001`、文言も同じ `could not serialize access due to concurrent update`。PostgreSQL は手順6の UPDATE で返し、TiDB は手順6を `UPDATE 1` で通して手順8の COMMIT で返す。B の更新は COMMIT の失敗で反映されず、Lost Update は起きなかった |
 | 再現 | 7-1: 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/case7-1_RR_run1_20261203-171901.txt`、`results/tidb/case7-1_RR_run2_20261203-171914.txt`、`results/tidb/case7-1_RR_run3_20261203-171928.txt`。7-2: 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/case7-2_RR_run1_20261203-172023.txt`、`results/tidb/case7-2_RR_run2_20261203-172036.txt`、`results/tidb/case7-2_RR_run3_20261203-172050.txt` |
 
@@ -1476,7 +1485,7 @@ step  9 A  [sent   9.509s, done   9.726s]
 | ケース番号 | 7-b（PostgreSQL）、7-d（TiDB） |
 | 実行日時 | 7-1: PostgreSQL 2026-12-03 17:01:01 JST (2026-12-03T08:01:01Z) / TiDB 2026-12-03 17:19:42 JST (2026-12-03T08:19:42Z)。7-2: PostgreSQL 2026-12-03 17:01:16 JST (2026-12-03T08:01:16Z) / TiDB 2026-12-03 17:21:04 JST (2026-12-03T08:21:04Z) |
 | 差分の有無 | なし（7-1 は 80、7-2 は 70） |
-| 公式記載 | なし |
+| 公式記載 | 対象外 |
 | メモ | なし |
 | 再現 | 7-1: 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/case7-1_RC_run1_20261203-171942.txt`、`results/tidb/case7-1_RC_run2_20261203-171956.txt`、`results/tidb/case7-1_RC_run3_20261203-172009.txt`。7-2: 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/case7-2_RC_run1_20261203-172104.txt`、`results/tidb/case7-2_RC_run2_20261203-172117.txt`、`results/tidb/case7-2_RC_run3_20261203-172130.txt` |
 
@@ -1682,7 +1691,7 @@ step  9 A  [sent   9.264s, done   9.531s]
 | 実行日時 | PostgreSQL 2026-12-03 17:12:48 JST (2026-12-03T08:12:48Z) / TiDB 2026-12-03 17:22:06 JST (2026-12-03T08:22:06Z) |
 | ドライバ | pgJDBC 42.7.15（`java/lib/postgresql-42.7.15.jar`）、OpenJDK 21.0.13.1 |
 | 差分の有無 | あり |
-| 公式記載 | 警告が返ることの記載はある。JDBC、`SQLWarning` の記載は無い |
+| 公式記載 | 個別記載あり（警告が返る）。JDBC、`SQLWarning` の記載は無い |
 | メモ | 警告は `setTransactionIsolation` の直後に Connection に載る。Statement には載らない。`SHOW transaction_isolation` と `getTransactionIsolation()` はどちらも REPEATABLE READ を返し、ドライバの値は SERIALIZABLE のまま残らない。アプリが `getWarnings()` か `getTransactionIsolation()` を見れば格下げに気づける |
 | 再現 | 3回の出力が一致: `results/tidb/case8_isowarn_20261203-172206.txt`、`results/tidb/case8_isowarn_20261203-173146.txt`、`results/tidb/case8_isowarn_20261203-173223.txt` |
 
@@ -2070,9 +2079,11 @@ step  8 A  [sent   9.190s, done   9.436s]
 
 TiDB の再現: 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/mr-forupdate-nowrite_RR_run1_20261203-172902.txt`、`results/tidb/mr-forupdate-nowrite_RR_run2_20261203-172915.txt`、`results/tidb/mr-forupdate-nowrite_RR_run3_20261203-172928.txt`
 
-### Case 6 の形で、B がロックしていない別の行だけを書いた場合（`case6-detail`）
+### Case 6 の形で、B が、A の更新していない行だけを更新した場合（`case6-detail`）
 
-Case 6 の手順に、on_call の表示、ロックなしの再読込、bob を外す UPDATE、COMMIT を足した。TiDB の B は alice、bob とも on_call = t と読み、bob の UPDATE も通るが、COMMIT が `40001` になる。B が書いたのは A が触っていない bob の行だけなので、COMMIT はロックした alice の行の衝突で失敗していると読める。当直が0人になる結果は起きなかった。
+Case 6 の手順に、on_call の表示、ロックなしの再読込、bob を外す UPDATE、COMMIT を足した。TiDB の B は手順4と手順8で alice、bob とも on_call = t と読み、手順9の bob の UPDATE も通るが、手順10の COMMIT が `40001` になる。最終状態は alice f、bob t で、当直は1人残った。
+
+B が更新したのは、A が更新していない bob の行だけだった。ただし B の手順4の FOR UPDATE は alice と bob の両方を返しているので、bob も B のロックの対象に入っている。COMMIT が何との競合で失敗したのかは、エラー文からは分からない。「B がロックした alice の行が A の更新と競合した」は仮説で、確かめていない。第2ラウンドの対照実験で切り分ける。
 
 PostgreSQL（REPEATABLE READ）:
 
@@ -2187,7 +2198,7 @@ step 11 A  [sent   9.847s, done  10.059s]
 
 TiDB の再現: 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/case6-detail_RR_run1_20261203-172518.txt`、`results/tidb/case6-detail_RR_run2_20261203-172532.txt`、`results/tidb/case6-detail_RR_run3_20261203-172546.txt`
 
-READ COMMITTED は両方とも、手順4が bob だけを返し、B の COMMIT が通って両方 false になった。
+READ COMMITTED は両方とも、手順4が待った後 bob だけを返し、手順8では alice が f になっているのも見えた。このシナリオの手順9は、B が読んだ結果を見ずに bob を外す無条件の UPDATE なので、B の COMMIT が通って両方 false（当直0人）になった。この0人はシナリオの書き方による結果で、両 DB で同じ。読んだ人数で判断するアプリなら、手順4の結果（1人）を見て bob を外さない。第2ラウンドでは、読んだ結果で分岐する形に作り直す。
 
 PostgreSQL（READ COMMITTED）:
 
@@ -2309,5 +2320,24 @@ step 11 A  [sent   9.394s, done   9.719s]
 
 - PostgreSQL 互換ページ（英語版・日本語版）の全節、FAQ、拡張機能ページ、クイックスタートを読み、`FOR UPDATE`、lock、40001、serialization、conflict、optimistic、pessimistic、`tidb_txn_mode` で探した（`FACTCHECK.md` 表D）
 - 互換性ページは 2026-12-03 に取り直した。`FOR UPDATE`、`40001`、serialization failure は出てこない。行ロックについては、SERIALIZABLE の節に「明示的な行ロックやデータベース制約で特定の不変条件は守れるが、SSI のセマンティクスは提供しない」という趣旨の文があるだけ
+- トランザクションのページ（https://docs.pingcap.com/tidbcloud/pg-transactions-copy/ ）は第2ラウンドの開始時（同日）に読んだ。分離レベル、失敗状態（ROLLBACK が要る）、SAVEPOINT、READ ONLY、シーケンス、COPY を書くが、`FOR UPDATE`、`40001`、競合、再試行、デッドロック、ロック待ちのタイムアウトは書いていない
 - PostgreSQL 互換版で `SHOW tidb_txn_mode` は `42704` で通らない（環境の節）
-- 参考として、MySQL 互換版 TiDB の悲観的トランザクションのページは "For `SELECT FOR UPDATE` statements, a pessimistic lock is applied on the latest version of the committed data, instead of on the modified rows." と書く（https://docs.pingcap.com/tidb/stable/pessimistic-transaction/ ）。PostgreSQL 互換版に同じ記述は無い。今回の手順4が返した値は、ロック待ちが終わった時点の最新のコミット済みの値ではなかった
+- 参考として、MySQL 互換版 TiDB の悲観的トランザクションのページは "For `SELECT FOR UPDATE` statements, a pessimistic lock is applied on the latest version of the committed data, instead of on the modified rows." と書く（https://docs.pingcap.com/tidb/stable/pessimistic-transaction/ ）。PostgreSQL 互換版に同じ記述は無い。今回の手順4が返した値は、ロック待ちが終わった時点の最新のコミット済みの値ではなかった。ロックがどの版に掛かっているかは確かめていない
+
+---
+
+## 訂正の記録
+
+第2ラウンドの開始時（2026-12-03）に、外部レビュー2本の指摘をログと公式ドキュメントで1件ずつ確かめて直した。ログ（`results/`）は変えていない。
+
+| 箇所 | 直す前 | 直した後 | 根拠 |
+|---|---|---|---|
+| 最小再現の `case6-detail` の見出し | 「B がロックしていない別の行だけを書いた場合」 | 「B が、A の更新していない行だけを更新した場合」 | B の手順4の FOR UPDATE は alice と bob の両方を返している。bob も B のロックの対象 |
+| 同じ節の本文 | COMMIT は alice の行の衝突で失敗していると読める | 仮説として書き、確かめていないと明記した | 競合の判定そのものは観測していない |
+| 同じ節の READ COMMITTED | 両方 false になった、とだけ書いた | 手順9が読んだ結果を見ない無条件の UPDATE であることと、0人はシナリオの書き方によることを書いた | `harness/scenarios.py` の `case6_detail` の手順9 |
+| Case 3 のメモ | 確かめた範囲を書いていなかった | (5) を足した | `sql/case3_check.sql` の INSERT は2件。`price_or_stock` は違反させていない。`check_constraints` の問い合わせはスキーマ全体を見る |
+| 「公式記載」の列と各ケースの欄 | あり／一部／なし | 個別記載あり／一般的な記載のみ／記載なし／対象外 | 一般的な注意書きと、挙動を名指しした記載を分けるため |
+| Case 1 追加確認の公式記載 | 「範囲は強制されない」の1文のみ | 型のページの明示的キャストの文を足し、個別記載ありに直した | 型のページの「Type casts」の節 |
+| Case 6・7 の公式記載 | 互換性ページ、FAQ、拡張機能ページ、クイックスタートを見た判定 | トランザクションのページも読んだうえでの判定にした。Case 6 RR は一般的な記載のみに直した | トランザクションのページ、互換性ページの「Transaction isolation」の節 |
+
+ハーネスについての指摘（準備 SQL のエラーで止まらない、psql の終了を完了として扱う、回収のタイムアウト後も次へ進む）は、コード上はその通りだった。第1ラウンドの2セッションのログ 62 件（PostgreSQL 23、TiDB 39）を調べ、準備 SQL の ERROR、`<psql exited>`、NOT COMPLETED が1件も無いことを確かめた。このため上の結果は変わらない。ハーネスは第2ラウンドの実験の前に直す。
