@@ -258,6 +258,7 @@ def main() -> int:
     ap.add_argument("--block", type=float, default=5.0)
     ap.add_argument("--long-wait", type=float, default=90.0)
     ap.add_argument("--no-save", action="store_true")
+    ap.add_argument("--prefix", default="", help="put before the log file name, to keep a recheck apart from the main runs")
     a = ap.parse_args()
     target = Target(a.target)
     sys.stdout.reconfigure(encoding="utf-8")
@@ -269,7 +270,7 @@ def main() -> int:
         failed = result["status"] != "ok"
         if not a.no_save:
             prefix = "FAILED_" if failed else ""
-            base = os.path.join(out_dir(target), f"{prefix}{a.scenario}_{a.level}_run{r}_{file_stamp()}")
+            base = os.path.join(out_dir(target), f"{prefix}{a.prefix}{a.scenario}_{a.level}_run{r}_{file_stamp()}")
             write_text(base + ".txt", text)
             write_text(base + ".json", json.dumps(result, ensure_ascii=False, indent=1))
             print(f"saved: {base}.txt")
