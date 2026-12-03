@@ -1,0 +1,87 @@
+# r2_probe_trigger (sql/r2_probe_trigger.sql)
+# target: tidb
+# run at: 2026-12-03 22:13:56 JST (2026-12-03T13:13:56Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 文単位トリガー（FOR EACH STATEMENT）が文ごとに1回動くか。公式は「受け付けるが行単位の意味で実行される」と書く
+-- r2_ddl.sql の 12 では、3行の INSERT で1回だった。UPDATE、0行の DELETE、INSERT ... SELECT、BEFORE でも確かめる
+DROP TABLE IF EXISTS r2_pt;
+NOTICE:  00000: table "r2_pt" does not exist, skipping
+DROP TABLE
+DROP TABLE IF EXISTS r2_pt_log;
+NOTICE:  00000: table "r2_pt_log" does not exist, skipping
+DROP TABLE
+CREATE TABLE r2_pt (id INT PRIMARY KEY, v INT);
+CREATE TABLE
+CREATE TABLE r2_pt_log (seq SERIAL PRIMARY KEY, kind TEXT, op TEXT);
+CREATE TABLE
+CREATE OR REPLACE FUNCTION r2_pt_stmt() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO r2_pt_log (kind, op) VALUES ('statement ' || TG_WHEN, TG_OP);
+  RETURN NULL;
+END $$;
+CREATE FUNCTION
+CREATE OR REPLACE FUNCTION r2_pt_row() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO r2_pt_log (kind, op) VALUES ('row', TG_OP);
+  RETURN NULL;
+END $$;
+CREATE FUNCTION
+CREATE TRIGGER r2_pt_bs BEFORE INSERT OR UPDATE OR DELETE ON r2_pt FOR EACH STATEMENT EXECUTE FUNCTION r2_pt_stmt();
+CREATE TRIGGER
+CREATE TRIGGER r2_pt_as AFTER INSERT OR UPDATE OR DELETE ON r2_pt FOR EACH STATEMENT EXECUTE FUNCTION r2_pt_stmt();
+CREATE TRIGGER
+CREATE TRIGGER r2_pt_ar AFTER INSERT OR UPDATE OR DELETE ON r2_pt FOR EACH ROW EXECUTE FUNCTION r2_pt_row();
+CREATE TRIGGER
+-- 1. 3行の INSERT ... SELECT
+INSERT INTO r2_pt SELECT g, 0 FROM generate_series(1, 3) AS g;
+INSERT 0 3
+SELECT kind, op, count(*) FROM r2_pt_log GROUP BY kind, op ORDER BY kind, op;
+       kind       |   op   | count 
+------------------+--------+-------
+ row              | INSERT |     3
+ statement AFTER  | INSERT |     1
+ statement BEFORE | INSERT |     1
+(3 rows)
+
+DELETE FROM r2_pt_log;
+DELETE 5
+-- 2. 3行の UPDATE
+UPDATE r2_pt SET v = v + 1;
+UPDATE 3
+SELECT kind, op, count(*) FROM r2_pt_log GROUP BY kind, op ORDER BY kind, op;
+       kind       |   op   | count 
+------------------+--------+-------
+ row              | UPDATE |     3
+ statement AFTER  | UPDATE |     1
+ statement BEFORE | UPDATE |     1
+(3 rows)
+
+DELETE FROM r2_pt_log;
+DELETE 5
+-- 3. 0行の DELETE（PostgreSQL は文単位トリガーを1回動かす）
+DELETE FROM r2_pt WHERE id = 99;
+DELETE 0
+SELECT kind, op, count(*) FROM r2_pt_log GROUP BY kind, op ORDER BY kind, op;
+       kind       |   op   | count 
+------------------+--------+-------
+ statement AFTER  | DELETE |     1
+ statement BEFORE | DELETE |     1
+(2 rows)
+
+DELETE FROM r2_pt_log;
+DELETE 2
+-- 4. 3行の DELETE
+DELETE FROM r2_pt;
+DELETE 3
+SELECT kind, op, count(*) FROM r2_pt_log GROUP BY kind, op ORDER BY kind, op;
+       kind       |   op   | count 
+------------------+--------+-------
+ row              | DELETE |     3
+ statement AFTER  | DELETE |     1
+ statement BEFORE | DELETE |     1
+(3 rows)
+
+
+# psql exit code: 0
