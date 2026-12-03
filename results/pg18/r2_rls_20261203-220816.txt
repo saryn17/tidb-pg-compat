@@ -1,0 +1,164 @@
+# r2_rls (sql/r2_rls.sql)
+# target: pg18
+# run at: 2026-12-03 22:08:14 JST (2026-12-03T13:08:14Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 行レベルセキュリティと列単位の GRANT が効くか。ログインできないロールを2つ作り、SET ROLE で切り替えて確かめる
+-- 自分のインスタンスの中だけで行い、最後にロールとテーブルを消す
+DROP TABLE IF EXISTS r2_rls_docs;
+NOTICE:  00000: table "r2_rls_docs" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1519
+DROP TABLE
+DROP TABLE IF EXISTS r2_colgrant;
+NOTICE:  00000: table "r2_colgrant" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1519
+DROP TABLE
+DROP ROLE IF EXISTS r2_tenant_a;
+NOTICE:  00000: role "r2_tenant_a" does not exist, skipping
+LOCATION:  DropRole, user.c:1139
+DROP ROLE
+DROP ROLE IF EXISTS r2_tenant_b;
+NOTICE:  00000: role "r2_tenant_b" does not exist, skipping
+LOCATION:  DropRole, user.c:1139
+DROP ROLE
+CREATE ROLE r2_tenant_a NOLOGIN;
+CREATE ROLE
+CREATE ROLE r2_tenant_b NOLOGIN;
+CREATE ROLE
+-- PostgreSQL 16 以降、CREATEROLE で作ったロールに SET ROLE するには、作成者への GRANT が要る
+GRANT r2_tenant_a TO CURRENT_USER;
+GRANT ROLE
+GRANT r2_tenant_b TO CURRENT_USER;
+GRANT ROLE
+-- 1. 行レベルセキュリティ（テナントごとに自分の行だけ見える）
+CREATE TABLE r2_rls_docs (id INT PRIMARY KEY, tenant TEXT NOT NULL, body TEXT);
+CREATE TABLE
+INSERT INTO r2_rls_docs VALUES (1, 'r2_tenant_a', 'a-doc'), (2, 'r2_tenant_b', 'b-doc');
+INSERT 0 2
+ALTER TABLE r2_rls_docs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE
+CREATE POLICY r2_rls_tenant ON r2_rls_docs USING (tenant = current_user);
+CREATE POLICY
+GRANT SELECT, INSERT, UPDATE, DELETE ON r2_rls_docs TO r2_tenant_a, r2_tenant_b;
+GRANT
+SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'r2_rls_docs';
+   relname   | relrowsecurity | relforcerowsecurity 
+-------------+----------------+---------------------
+ r2_rls_docs | t              | f
+(1 row)
+
+SELECT policyname, cmd, qual, with_check FROM pg_policies WHERE tablename = 'r2_rls_docs';
+  policyname   | cmd |          qual           | with_check 
+---------------+-----+-------------------------+------------
+ r2_rls_tenant | ALL | (tenant = CURRENT_USER) | 
+(1 row)
+
+SET ROLE r2_tenant_a;
+SET
+SELECT current_user;
+ current_user 
+--------------
+ r2_tenant_a
+(1 row)
+
+SELECT id, tenant, body FROM r2_rls_docs ORDER BY id;
+ id |   tenant    | body  
+----+-------------+-------
+  1 | r2_tenant_a | a-doc
+(1 row)
+
+UPDATE r2_rls_docs SET body = 'changed by a' WHERE id = 2;
+UPDATE 0
+DELETE FROM r2_rls_docs WHERE id = 2;
+DELETE 0
+INSERT INTO r2_rls_docs VALUES (3, 'r2_tenant_b', 'planted by a');
+ERROR:  42501: new row violates row-level security policy for table "r2_rls_docs"
+LOCATION:  ExecWithCheckOptions, execMain.c:2359
+INSERT INTO r2_rls_docs VALUES (4, 'r2_tenant_a', 'a-doc-2');
+INSERT 0 1
+RESET ROLE;
+RESET
+SET ROLE r2_tenant_b;
+SET
+SELECT current_user;
+ current_user 
+--------------
+ r2_tenant_b
+(1 row)
+
+SELECT id, tenant, body FROM r2_rls_docs ORDER BY id;
+ id |   tenant    | body  
+----+-------------+-------
+  2 | r2_tenant_b | b-doc
+(1 row)
+
+RESET ROLE;
+RESET
+-- 所有者から見た全行（RLS は所有者には効かない。FORCE を付けていないため）
+SELECT current_user;
+ current_user 
+--------------
+ postgres
+(1 row)
+
+SELECT id, tenant, body FROM r2_rls_docs ORDER BY id;
+ id |   tenant    |  body   
+----+-------------+---------
+  1 | r2_tenant_a | a-doc
+  2 | r2_tenant_b | b-doc
+  4 | r2_tenant_a | a-doc-2
+(3 rows)
+
+-- 2. 列単位の GRANT
+CREATE TABLE r2_colgrant (id INT PRIMARY KEY, public_v TEXT, secret_v TEXT);
+CREATE TABLE
+INSERT INTO r2_colgrant VALUES (1, 'open', 'secret');
+INSERT 0 1
+GRANT SELECT (id, public_v), UPDATE (public_v) ON r2_colgrant TO r2_tenant_a;
+GRANT
+SET ROLE r2_tenant_a;
+SET
+SELECT id, public_v FROM r2_colgrant;
+ id | public_v 
+----+----------
+  1 | open
+(1 row)
+
+SELECT secret_v FROM r2_colgrant;
+ERROR:  42501: permission denied for table r2_colgrant
+LOCATION:  aclcheck_error, aclchk.c:2793
+SELECT * FROM r2_colgrant;
+ERROR:  42501: permission denied for table r2_colgrant
+LOCATION:  aclcheck_error, aclchk.c:2793
+UPDATE r2_colgrant SET public_v = 'open2' WHERE id = 1;
+UPDATE 1
+UPDATE r2_colgrant SET secret_v = 'leaked' WHERE id = 1;
+ERROR:  42501: permission denied for table r2_colgrant
+LOCATION:  aclcheck_error, aclchk.c:2793
+RESET ROLE;
+RESET
+SET ROLE r2_tenant_b;
+SET
+SELECT id FROM r2_colgrant;
+ERROR:  42501: permission denied for table r2_colgrant
+LOCATION:  aclcheck_error, aclchk.c:2793
+RESET ROLE;
+RESET
+SELECT id, public_v, secret_v FROM r2_colgrant;
+ id | public_v | secret_v 
+----+----------+----------
+  1 | open2    | secret
+(1 row)
+
+-- 後片付け
+DROP TABLE r2_rls_docs;
+DROP TABLE
+DROP TABLE r2_colgrant;
+DROP TABLE
+DROP ROLE r2_tenant_a;
+DROP ROLE
+DROP ROLE r2_tenant_b;
+DROP ROLE
+
+# psql exit code: 0
