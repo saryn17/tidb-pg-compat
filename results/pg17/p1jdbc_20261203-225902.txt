@@ -1,0 +1,70 @@
+# p1jdbc java/P1Jdbc.java
+# target: pg17
+# run at: 2026-12-03 22:58:56 JST (2026-12-03T13:58:56Z)
+# server: 170012 | PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# jdk image: eclipse-temurin:21-jdk (eclipse-temurin@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0) openjdk version "21.0.13.1" 2026-11-17 LTS / OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS) / OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+# driver: postgresql-42.7.15.jar
+
+== 1. ENUM through JDBC
+  p: getColumnType VARCHAR, getColumnTypeName r2_j_prio, getColumnClassName java.lang.String, getObject java.lang.String high
+  p_text: getColumnType VARCHAR, getColumnTypeName text, getColumnClassName java.lang.String, getObject java.lang.String high
+  getString: high
+  WHERE p = ? with setString("high"): error 42883 ERROR: operator does not exist: r2_j_prio = character varying /   Hint: No operator matches the given name and argument types. You might need to add explicit type casts. /   Position: 35
+  WHERE p = ?::r2_j_prio with setString("high"): 1
+== 2. ResultSetMetaData of expressions
+  v: getColumnType SMALLINT, getColumnTypeName int2, getColumnClassName java.lang.Integer, getObject java.lang.Integer 32767
+  cast_v: getColumnType SMALLINT, getColumnTypeName int2, getColumnClassName java.lang.Integer, getObject java.lang.Integer 32767
+  plus_1: getColumnType INTEGER, getColumnTypeName int4, getColumnClassName java.lang.Integer, getObject java.lang.Integer 32768
+  c: getColumnType CHAR, getColumnTypeName bpchar, getColumnClassName java.lang.String, getObject java.lang.String a  
+  r: getColumnType REAL, getColumnTypeName float4, getColumnClassName java.lang.Float, getObject java.lang.Float 0.1
+  n: getColumnType NUMERIC, getColumnTypeName numeric, getColumnClassName java.math.BigDecimal, getObject java.math.BigDecimal 1.25
+  sum_v: getColumnType BIGINT, getColumnTypeName int8, getColumnClassName java.lang.Long, getObject java.lang.Long 32767
+  avg_v: getColumnType NUMERIC, getColumnTypeName numeric, getColumnClassName java.math.BigDecimal, getObject java.math.BigDecimal 32767.000000000000
+  count_all: getColumnType BIGINT, getColumnTypeName int8, getColumnClassName java.lang.Long, getObject java.lang.Long 1
+  max_v: getColumnType SMALLINT, getColumnTypeName int2, getColumnClassName java.lang.Integer, getObject java.lang.Integer 32767
+== 3. getShort() outside the SMALLINT range
+  SELECT v FROM r2_j -> type int2, getString 32767, getShort 32767
+  SELECT v + 1 AS v_plus_1 FROM r2_j -> type int4, getString 32768, getShort error 22003 Bad value for type short : 32768
+  SELECT 40000::smallint AS cast_40000 -> error 22003 ERROR: smallint out of range
+== 4. setQueryTimeout(2) on SELECT pg_sleep(30)
+  error 57014 ERROR: canceling statement due to user request
+  elapsed, rounded to whole seconds: 2
+  the connection still works: SELECT 1 -> 1
+== 5. PreparedStatement 7 times, ALTER TABLE, then 2 more times
+  execution 1: 2 columns, id=1 a=one
+  execution 2: 2 columns, id=1 a=one
+  execution 3: 2 columns, id=1 a=one
+  execution 4: 2 columns, id=1 a=one
+  execution 5: 2 columns, id=1 a=one
+  execution 6: 2 columns, id=1 a=one
+  execution 7: 2 columns, id=1 a=one
+  ALTER TABLE r2_jps ADD COLUMN b TEXT DEFAULT 'bee'
+  execution 8: 3 columns, id=1 a=one b=bee
+  execution 9: 3 columns, id=1 a=one b=bee
+== 6. timestamptz with SET TIME ZONE 'Asia/Tokyo' (the JVM runs in UTC)
+  getString: 2026-12-03 21:00:00+09
+  t::text: 2026-12-03 21:00:00+09
+  getObject(OffsetDateTime): 2026-12-03T12:00Z
+  getTimestamp().toInstant(): 2026-12-03T12:00:00Z
+  setObject(OffsetDateTime 2026-12-03T21:00+09:00) read back as text: 2026-12-03 21:00:00+09
+== 7. DatabaseMetaData
+  getDatabaseProductName: PostgreSQL
+  getDatabaseMajorVersion.Minor: 17.12
+  getTables: r2_j TABLE
+  getTables: r2_j_child TABLE
+  getTables: r2_jps TABLE
+  getColumns: id DATA_TYPE INTEGER TYPE_NAME serial COLUMN_SIZE 10 DECIMAL_DIGITS 0 NULLABLE 0 COLUMN_DEF nextval('r2_j_id_seq'::regclass) IS_AUTOINCREMENT YES
+  getColumns: v DATA_TYPE SMALLINT TYPE_NAME int2 COLUMN_SIZE 5 DECIMAL_DIGITS 0 NULLABLE 1 COLUMN_DEF null IS_AUTOINCREMENT NO
+  getColumns: p DATA_TYPE VARCHAR TYPE_NAME r2_j_prio COLUMN_SIZE 2147483647 DECIMAL_DIGITS 0 NULLABLE 1 COLUMN_DEF null IS_AUTOINCREMENT NO
+  getColumns: c DATA_TYPE CHAR TYPE_NAME bpchar COLUMN_SIZE 3 DECIMAL_DIGITS 0 NULLABLE 1 COLUMN_DEF null IS_AUTOINCREMENT NO
+  getColumns: r DATA_TYPE REAL TYPE_NAME float4 COLUMN_SIZE 8 DECIMAL_DIGITS 8 NULLABLE 1 COLUMN_DEF null IS_AUTOINCREMENT NO
+  getColumns: n DATA_TYPE NUMERIC TYPE_NAME numeric COLUMN_SIZE 10 DECIMAL_DIGITS 2 NULLABLE 1 COLUMN_DEF null IS_AUTOINCREMENT NO
+  getColumns: t DATA_TYPE TIMESTAMP TYPE_NAME timestamptz COLUMN_SIZE 35 DECIMAL_DIGITS 6 NULLABLE 1 COLUMN_DEF null IS_AUTOINCREMENT NO
+  getColumns: vc DATA_TYPE VARCHAR TYPE_NAME varchar COLUMN_SIZE 20 DECIMAL_DIGITS 0 NULLABLE 0 COLUMN_DEF 'x'::character varying IS_AUTOINCREMENT NO
+  getPrimaryKeys: id KEY_SEQ 1 PK_NAME r2_j_pkey
+  getImportedKeys: j_id -> r2_j.id FK_NAME r2_j_child_j_id_fkey PK_NAME r2_j_pkey UPDATE_RULE 3 DELETE_RULE 0 DEFERRABILITY 7
+  getIndexInfo: r2_j_pkey NON_UNIQUE false COLUMN_NAME id ORDINAL_POSITION 1 TYPE 3
+  getIndexInfo: r2_j_vc NON_UNIQUE true COLUMN_NAME vc ORDINAL_POSITION 1 TYPE 3
+  getTypeInfo: some rows; of the 16 checked names, found {bool=BIT, bpchar=CHAR, bytea=BINARY, date=DATE, float4=REAL, float8=DOUBLE, int2=SMALLINT, int4=INTEGER, int8=BIGINT, jsonb=OTHER, numeric=NUMERIC, r2_j_prio=VARCHAR, text=VARCHAR, timestamptz=TIMESTAMP, uuid=OTHER, varchar=VARCHAR}
+
+# exit code: 0
