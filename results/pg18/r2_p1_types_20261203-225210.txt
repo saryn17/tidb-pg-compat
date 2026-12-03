@@ -1,0 +1,167 @@
+# r2_p1_types (sql/r2_p1_types.sql)
+# target: pg18
+# run at: 2026-12-03 22:52:08 JST (2026-12-03T13:52:08Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 型の深掘り（指示書 3.4）。JDBC から見た型は java/P1Jdbc.java で確かめる
+DROP TABLE IF EXISTS r2_t;
+NOTICE:  00000: table "r2_t" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1519
+DROP TABLE
+CREATE TABLE r2_t (id INT PRIMARY KEY, v SMALLINT, c CHAR(3), vc VARCHAR(3), r REAL, d DOUBLE PRECISION);
+CREATE TABLE
+INSERT INTO r2_t VALUES (1, 32767, 'a', 'a', 0.1, 0.1);
+INSERT 0 1
+-- 1. 式の結果の型
+SELECT pg_typeof(1::smallint) AS lit_smallint, pg_typeof(1::int2) AS lit_int2, pg_typeof(1) AS lit_int;
+ lit_smallint | lit_int2 | lit_int 
+--------------+----------+---------
+ smallint     | smallint | integer
+(1 row)
+
+SELECT pg_typeof(v) AS col, pg_typeof(v::smallint) AS cast_col, pg_typeof(v + 1) AS plus_int, pg_typeof(v + v) AS plus_self FROM r2_t;
+ERROR:  22003: smallint out of range
+LOCATION:  int2pl, int.c:942
+SELECT pg_typeof(sum(v)) AS sum_t, pg_typeof(avg(v)) AS avg_t, pg_typeof(count(*)) AS count_t, pg_typeof(max(v)) AS max_t FROM r2_t;
+ sum_t  |  avg_t  | count_t |  max_t   
+--------+---------+---------+----------
+ bigint | numeric | bigint  | smallint
+(1 row)
+
+-- 2. SMALLINT の範囲を超える式（列を通らない）
+SELECT v + 1 AS v_plus_1 FROM r2_t;
+ v_plus_1 
+----------
+    32768
+(1 row)
+
+SELECT v + v AS v_plus_v FROM r2_t;
+ERROR:  22003: smallint out of range
+LOCATION:  int2pl, int.c:942
+SELECT v * 2::smallint AS v_times_2 FROM r2_t;
+ERROR:  22003: smallint out of range
+LOCATION:  int2mul, int.c:970
+SELECT 32768::smallint AS s1;
+ERROR:  22003: smallint out of range
+LOCATION:  i4toi2, int.c:382
+SELECT (-32769)::smallint AS s2;
+ERROR:  22003: smallint out of range
+LOCATION:  i4toi2, int.c:382
+SELECT 2147483648::smallint AS s3;
+ERROR:  22003: smallint out of range
+LOCATION:  int82, int8.c:1305
+SELECT '40000'::smallint AS s4;
+ERROR:  22003: value "40000" is out of range for type smallint
+LINE 1: SELECT '40000'::smallint AS s4;
+               ^
+LOCATION:  pg_strtoint16_safe, numutils.c:348
+SELECT CAST(40000 AS smallint) AS s5;
+ERROR:  22003: smallint out of range
+LOCATION:  i4toi2, int.c:382
+-- 3. 列への代入（第1ラウンドの Case 1 の再確認）
+UPDATE r2_t SET v = v + 1 WHERE id = 1;
+ERROR:  22003: smallint out of range
+LOCATION:  i4toi2, int.c:382
+INSERT INTO r2_t (id, v) VALUES (2, 40000);
+ERROR:  22003: smallint out of range
+LOCATION:  i4toi2, int.c:382
+SELECT id, v FROM r2_t ORDER BY id;
+ id |   v   
+----+-------
+  1 | 32767
+(1 row)
+
+-- 4. INTEGER と BIGINT のオーバーフロー
+SELECT 2147483647 + 1 AS int_overflow;
+ERROR:  22003: integer out of range
+LOCATION:  int4pl, int.c:827
+SELECT 2147483647::int * 2 AS int_mul;
+ERROR:  22003: integer out of range
+LOCATION:  int4mul, int.c:855
+SELECT (-2147483648)::int / (-1) AS int_div;
+ERROR:  22003: integer out of range
+LOCATION:  int4div, int.c:886
+SELECT 9223372036854775807 + 1 AS bigint_overflow;
+ERROR:  22003: bigint out of range
+LOCATION:  int84pl, int8.c:927
+SELECT 9223372036854775807::bigint * 2 AS bigint_mul;
+ERROR:  22003: bigint out of range
+LOCATION:  int84mul, int8.c:955
+SELECT sum(x) AS sum_int, pg_typeof(sum(x)) AS sum_type FROM (VALUES (2147483647), (1)) AS t(x);
+  sum_int   | sum_type 
+------------+----------
+ 2147483648 | bigint
+(1 row)
+
+SELECT abs((-2147483648)::int) AS abs_min_int;
+ERROR:  22003: integer out of range
+LOCATION:  int4abs, int.c:1226
+-- 5. CHAR(n)（公式: VARCHAR として保存し、空白で埋めない）
+SELECT 'a'::char(3) = 'a  ' AS eq_padded, 'a'::char(3) = 'a' AS eq_plain, 'a '::varchar = 'a' AS varchar_trailing;
+ eq_padded | eq_plain | varchar_trailing 
+-----------+----------+------------------
+ t         | t        | f
+(1 row)
+
+SELECT length('a'::char(3)) AS len, octet_length('a'::char(3)) AS octets, 'a'::char(3) || 'b' AS concat;
+ len | octets | concat 
+-----+--------+--------
+   1 |      3 | ab
+(1 row)
+
+SELECT '[' || c || ']' AS c_bracket, length(c) AS c_len, c = 'a  ' AS c_eq_padded, c = vc AS c_eq_vc FROM r2_t WHERE id = 1;
+ c_bracket | c_len | c_eq_padded | c_eq_vc 
+-----------+-------+-------------+---------
+ [a]       |     1 | t           | t
+(1 row)
+
+SELECT pg_typeof(c) AS c_type, pg_typeof('a'::char(3)) AS lit_type FROM r2_t WHERE id = 1;
+  c_type   | lit_type  
+-----------+-----------
+ character | character
+(1 row)
+
+SELECT 'abcd'::char(3) AS truncated_cast;
+ truncated_cast 
+----------------
+ abc
+(1 row)
+
+INSERT INTO r2_t (id, c) VALUES (3, 'abcd');
+ERROR:  22001: value too long for type character(3)
+LOCATION:  bpchar, varchar.c:310
+INSERT INTO r2_t (id, c) VALUES (4, 'ab ');
+INSERT 0 1
+SELECT id, '[' || c || ']' AS c_bracket FROM r2_t WHERE id IN (3, 4) ORDER BY id;
+ id | c_bracket 
+----+-----------
+  4 | [ab]
+(1 row)
+
+-- 6. REAL（公式: DOUBLE PRECISION として保存）
+SELECT r, d, r = d AS r_eq_d, r = 0.1 AS r_eq_lit, r::numeric AS r_numeric FROM r2_t WHERE id = 1;
+  r  |  d  | r_eq_d | r_eq_lit | r_numeric 
+-----+-----+--------+----------+-----------
+ 0.1 | 0.1 | f      | f        |       0.1
+(1 row)
+
+SELECT pg_typeof(r) AS r_type, pg_typeof(r + 1) AS r_plus_type FROM r2_t WHERE id = 1;
+ r_type |   r_plus_type    
+--------+------------------
+ real   | double precision
+(1 row)
+
+SELECT 0.1::real AS real_lit, 16777217::real AS real_big, 1e39::real AS real_over;
+ERROR:  22003: "1000000000000000000000000000000000000000" is out of range for type real
+LOCATION:  float4in_internal, float.c:285
+SELECT 0.1::real + 0.2::real AS real_sum, 0.1::float8 + 0.2::float8 AS double_sum;
+ real_sum |     double_sum      
+----------+---------------------
+      0.3 | 0.30000000000000004
+(1 row)
+
+DROP TABLE r2_t;
+DROP TABLE
+
+# psql exit code: 0

@@ -1,0 +1,207 @@
+# r2_p1_datetime (sql/r2_p1_datetime.sql)
+# target: pg18
+# run at: 2026-12-03 22:52:12 JST (2026-12-03T13:52:12Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 日時（指示書 5.6）。時刻そのものは毎回変わるので、比べた結果だけを出す
+DROP TABLE IF EXISTS r2_dt;
+NOTICE:  00000: table "r2_dt" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1519
+DROP TABLE
+CREATE TABLE r2_dt (k TEXT PRIMARY KEY, t TIMESTAMPTZ, c TIMESTAMPTZ, s TIMESTAMPTZ);
+CREATE TABLE
+-- 1. now() はトランザクションの中で一定か（間にクライアント側で 2 秒待つ）
+BEGIN;
+BEGIN
+INSERT INTO r2_dt VALUES ('first', now(), clock_timestamp(), statement_timestamp());
+INSERT 0 1
+\! sleep 2
+INSERT INTO r2_dt VALUES ('second', now(), clock_timestamp(), statement_timestamp());
+INSERT 0 1
+COMMIT;
+COMMIT
+SELECT b.t = a.t AS now_unchanged,
+       b.c - a.c >= INTERVAL '2 seconds' AS clock_moved,
+       b.s - a.s >= INTERVAL '2 seconds' AS statement_ts_moved
+  FROM r2_dt a, r2_dt b WHERE a.k = 'first' AND b.k = 'second';
+ now_unchanged | clock_moved | statement_ts_moved 
+---------------+-------------+--------------------
+ t             | t           | t
+(1 row)
+
+SELECT now() = transaction_timestamp() AS now_is_tx_ts, current_timestamp = now() AS current_ts_is_now;
+ now_is_tx_ts | current_ts_is_now 
+--------------+-------------------
+ t            | t
+(1 row)
+
+-- 2. timestamptz とタイムゾーン
+SHOW TimeZone;
+ TimeZone 
+----------
+ Etc/UTC
+(1 row)
+
+SET TIME ZONE 'UTC';
+SET
+SELECT '2026-12-03 12:00:00+09'::timestamptz AS shown_in_utc;
+      shown_in_utc      
+------------------------
+ 2026-12-03 03:00:00+00
+(1 row)
+
+SET TIME ZONE 'Asia/Tokyo';
+SET
+SHOW TimeZone;
+  TimeZone  
+------------
+ Asia/Tokyo
+(1 row)
+
+SELECT '2026-12-03 12:00:00+00'::timestamptz AS shown_in_tokyo, '2026-12-03 12:00:00'::timestamptz AS input_without_offset;
+     shown_in_tokyo     |  input_without_offset  
+------------------------+------------------------
+ 2026-12-03 21:00:00+09 | 2026-12-03 12:00:00+09
+(1 row)
+
+INSERT INTO r2_dt (k, t) VALUES ('tz', '2026-12-03 12:00:00+00');
+INSERT 0 1
+SELECT k, t FROM r2_dt WHERE k = 'tz';
+ k  |           t            
+----+------------------------
+ tz | 2026-12-03 21:00:00+09
+(1 row)
+
+SET TIME ZONE 'UTC';
+SET
+SELECT k, t FROM r2_dt WHERE k = 'tz';
+ k  |           t            
+----+------------------------
+ tz | 2026-12-03 12:00:00+00
+(1 row)
+
+SELECT extract(epoch FROM '2026-12-03 12:00:00+00'::timestamptz) AS epoch;
+       epoch       
+-------------------
+ 1796299200.000000
+(1 row)
+
+SELECT '2026-12-03 12:00:00'::timestamp AT TIME ZONE 'Asia/Tokyo' AS tokyo_wall_to_tstz;
+   tokyo_wall_to_tstz   
+------------------------
+ 2026-12-03 03:00:00+00
+(1 row)
+
+SELECT '2026-12-03 12:00:00+00'::timestamptz AT TIME ZONE 'Asia/Tokyo' AS tstz_to_tokyo_wall;
+ tstz_to_tokyo_wall  
+---------------------
+ 2026-12-03 21:00:00
+(1 row)
+
+SELECT '2026-03-08 02:30:00'::timestamp AT TIME ZONE 'America/New_York' AS dst_gap;
+        dst_gap         
+------------------------
+ 2026-03-08 07:30:00+00
+(1 row)
+
+SET TIME ZONE 'Asia/Tokyo';
+SET
+SELECT '2026-12-03'::date::timestamptz AS date_to_tstz;
+      date_to_tstz      
+------------------------
+ 2026-12-03 00:00:00+09
+(1 row)
+
+RESET TIME ZONE;
+RESET
+-- 3. 月末の計算
+SELECT DATE '2026-01-31' + INTERVAL '1 month' AS jan31_plus_1m,
+       DATE '2026-01-31' + INTERVAL '1 month' + INTERVAL '1 month' AS plus_1m_twice,
+       DATE '2026-01-31' + INTERVAL '2 months' AS plus_2m,
+       DATE '2024-02-29' + INTERVAL '1 year' AS leap_plus_1y,
+       DATE '2026-03-31' - INTERVAL '1 month' AS mar31_minus_1m;
+    jan31_plus_1m    |    plus_1m_twice    |       plus_2m       |    leap_plus_1y     |   mar31_minus_1m    
+---------------------+---------------------+---------------------+---------------------+---------------------
+ 2026-02-28 00:00:00 | 2026-03-28 00:00:00 | 2026-03-31 00:00:00 | 2025-02-28 00:00:00 | 2026-02-28 00:00:00
+(1 row)
+
+SELECT pg_typeof(DATE '2026-01-31' + INTERVAL '1 month') AS date_plus_interval_type;
+   date_plus_interval_type   
+-----------------------------
+ timestamp without time zone
+(1 row)
+
+SELECT DATE '2026-03-01' - DATE '2026-02-01' AS feb_days, pg_typeof(DATE '2026-03-01' - DATE '2026-02-01') AS date_minus_type;
+ feb_days | date_minus_type 
+----------+-----------------
+       28 | integer
+(1 row)
+
+SELECT DATE '2026-12-03' + 1 AS date_plus_int;
+ date_plus_int 
+---------------
+ 2026-12-04
+(1 row)
+
+SELECT date_trunc('month', DATE '2026-02-15') + INTERVAL '1 month' - INTERVAL '1 day' AS feb_end;
+        feb_end         
+------------------------
+ 2026-02-28 00:00:00+00
+(1 row)
+
+SELECT age(DATE '2026-03-31', DATE '2026-01-31') AS age_months, age(TIMESTAMP '2026-03-01', TIMESTAMP '2026-01-31') AS age_days;
+ age_months |  age_days   
+------------+-------------
+ 2 mons     | 1 mon 1 day
+(1 row)
+
+-- 4. to_char の書式
+SELECT to_char(TIMESTAMP '2026-12-03 09:05:07.123', 'YYYY-MM-DD HH24:MI:SS.MS') AS f1,
+       to_char(TIMESTAMP '2026-12-03 21:05:07', 'YYYY/MM/DD HH12:MI AM') AS f2,
+       to_char(TIMESTAMP '2026-12-03 09:05:07', 'Day, DD Mon YYYY') AS f3,
+       to_char(TIMESTAMP '2026-12-03', 'FMMonth FMDD') AS f4,
+       to_char(TIMESTAMP '2026-12-03', 'IYYY-IW-ID DDD Q') AS f5;
+           f1            |         f2          |           f3           |     f4     |       f5        
+-------------------------+---------------------+------------------------+------------+-----------------
+ 2026-12-03 09:05:07.123 | 2026/12/03 09:05 PM | Thursday , 03 Dec 2026 | December 3 | 2026-49-4 337 4
+(1 row)
+
+SELECT to_char(1234567.891, 'FM9,999,999.00') AS n1, to_char(-5, '000') AS n2, to_char(0.5, '0.0') AS n3, to_char(1234.5, '9G999D9') AS n4;
+      n1      |  n2  |  n3  |    n4    
+--------------+------+------+----------
+ 1,234,567.89 | -005 |  0.5 |  1,234.5
+(1 row)
+
+SELECT to_date('2026-02-30', 'YYYY-MM-DD') AS bad_date;
+ERROR:  22008: date/time field value out of range: "2026-02-30"
+LOCATION:  DateTimeParseError, datetime.c:4221
+SELECT to_timestamp('2026-12-03 09:05', 'YYYY-MM-DD HH24:MI') AS parsed;
+         parsed         
+------------------------
+ 2026-12-03 09:05:00+00
+(1 row)
+
+-- 5. 精度と特殊な値
+SELECT '2026-12-03 12:00:00.1234567'::timestamp AS seven_digits, '2026-12-03 24:00:00'::timestamp AS hour_24;
+        seven_digits        |       hour_24       
+----------------------------+---------------------
+ 2026-12-03 12:00:00.123457 | 2026-12-04 00:00:00
+(1 row)
+
+SELECT 'infinity'::timestamp AS inf, '-infinity'::date AS neg_inf;
+   inf    |  neg_inf  
+----------+-----------
+ infinity | -infinity
+(1 row)
+
+SELECT INTERVAL '1 day 2 hours' * 2 AS doubled, INTERVAL '90 minutes' AS ninety, justify_hours(INTERVAL '27 hours') AS justified;
+     doubled     |  ninety  |   justified    
+-----------------+----------+----------------
+ 2 days 04:00:00 | 01:30:00 | 1 day 03:00:00
+(1 row)
+
+DROP TABLE r2_dt;
+DROP TABLE
+
+# psql exit code: 0

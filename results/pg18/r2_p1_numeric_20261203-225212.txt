@@ -1,0 +1,167 @@
+# r2_p1_numeric (sql/r2_p1_numeric.sql)
+# target: pg18
+# run at: 2026-12-03 22:52:11 JST (2026-12-03T13:52:11Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 数値の意味（指示書 5.5）
+-- 1. 0 による割り算（PostgreSQL は 22012。MySQL 系は NULL を返す）
+SELECT 1 / 0 AS int_div0;
+ERROR:  22012: division by zero
+LOCATION:  int4div, int.c:870
+SELECT 1.0 / 0 AS numeric_div0;
+ERROR:  22012: division by zero
+LOCATION:  div_var, numeric.c:9436
+SELECT 1::float8 / 0 AS float_div0;
+ERROR:  22012: division by zero
+LOCATION:  float_zero_divide_error, float.c:104
+SELECT 5 % 0 AS mod0;
+ERROR:  22012: division by zero
+LOCATION:  int4mod, int.c:1166
+-- 2. 整数の割り算と剰余
+SELECT 5 / 2 AS int_div, -5 / 2 AS neg_int_div, 5 % 3 AS mod, -5 % 3 AS neg_mod, pg_typeof(5 / 2) AS int_div_type;
+ int_div | neg_int_div | mod | neg_mod | int_div_type 
+---------+-------------+-----+---------+--------------
+       2 |          -2 |   2 |      -2 | integer
+(1 row)
+
+SELECT 5.0 / 2 AS numeric_div, 5 / 2.0 AS numeric_div2, 5::float8 / 2 AS float_div;
+    numeric_div     |    numeric_div2    | float_div 
+--------------------+--------------------+-----------
+ 2.5000000000000000 | 2.5000000000000000 |       2.5
+(1 row)
+
+SELECT div(5, 2) AS div_fn, div(-5, 2) AS div_neg, mod(-5, 3) AS mod_fn;
+ div_fn | div_neg | mod_fn 
+--------+---------+--------
+      2 |      -2 |     -2
+(1 row)
+
+-- 3. 丸め
+SELECT round(2.5) AS r_2_5, round(-2.5) AS r_m2_5, round(3.5) AS r_3_5, round(0.5) AS r_0_5;
+ r_2_5 | r_m2_5 | r_3_5 | r_0_5 
+-------+--------+-------+-------
+     3 |     -3 |     4 |     1
+(1 row)
+
+SELECT round(2.5::float8) AS f_2_5, round(-2.5::float8) AS f_m2_5, round(3.5::float8) AS f_3_5, round(0.5::float8) AS f_0_5;
+ f_2_5 | f_m2_5 | f_3_5 | f_0_5 
+-------+--------+-------+-------
+     2 |     -2 |     4 |     0
+(1 row)
+
+SELECT round(2.345, 2) AS r2_345, round(-2.345, 2) AS rm2_345, round(1234.5, -1) AS r_tens, round(1235, -1) AS r_tens_int;
+ r2_345 | rm2_345 | r_tens | r_tens_int 
+--------+---------+--------+------------
+   2.35 |   -2.35 |   1230 |       1240
+(1 row)
+
+SELECT pg_typeof(round(2.5)) AS t_round_num, pg_typeof(round(2.5::float8)) AS t_round_float, pg_typeof(round(2.345, 2)) AS t_round_n;
+ t_round_num |  t_round_float   | t_round_n 
+-------------+------------------+-----------
+ numeric     | double precision | numeric
+(1 row)
+
+SELECT trunc(2.7) AS t1, trunc(-2.7) AS t2, trunc(2.345, 2) AS t3, ceil(-2.5) AS c1, floor(-2.5) AS f1;
+ t1 | t2 |  t3  | c1 | f1 
+----+----+------+----+----
+  2 | -2 | 2.34 | -2 | -3
+(1 row)
+
+SELECT 2.5::int AS num_to_int, (-2.5)::int AS neg_num_to_int, 3.5::int AS num_to_int2, 2.5::float8::int AS float_to_int, 3.5::float8::int AS float_to_int2;
+ num_to_int | neg_num_to_int | num_to_int2 | float_to_int | float_to_int2 
+------------+----------------+-------------+--------------+---------------
+          3 |             -3 |           4 |            2 |             4
+(1 row)
+
+-- 4. NUMERIC の桁とスケール
+SELECT 1::numeric / 3 AS one_third, 10::numeric(10,2) / 3 AS div_scale, 1.10::numeric(5,2) * 1.1 AS mul_scale;
+       one_third        |     div_scale      | mul_scale 
+------------------------+--------------------+-----------
+ 0.33333333333333333333 | 3.3333333333333333 |     1.210
+(1 row)
+
+SELECT 0.1 + 0.2 AS num_sum, 0.1 + 0.2 = 0.3 AS num_exact, 0.1::float8 + 0.2::float8 = 0.3::float8 AS float_exact;
+ num_sum | num_exact | float_exact 
+---------+-----------+-------------
+     0.3 | t         | f
+(1 row)
+
+SELECT 123.456::numeric(5,2) AS cast_rounds, 123.455::numeric(5,2) AS cast_half;
+ cast_rounds | cast_half 
+-------------+-----------
+      123.46 |    123.46
+(1 row)
+
+SELECT 12345.6::numeric(5,2) AS cast_overflow;
+ERROR:  22003: numeric field overflow
+DETAIL:  A field with precision 5, scale 2 must round to an absolute value less than 10^3.
+LOCATION:  apply_typmod, numeric.c:8121
+SELECT 1e20::numeric * 1e20 AS big_mul, sqrt(2::numeric) AS sqrt2;
+                  big_mul                  |       sqrt2       
+-------------------------------------------+-------------------
+ 10000000000000000000000000000000000000000 | 1.414213562373095
+(1 row)
+
+SELECT 'NaN'::numeric AS nan, 'Infinity'::float8 AS inf;
+ nan |   inf    
+-----+----------
+ NaN | Infinity
+(1 row)
+
+-- 5. 税込金額（税率 10%）
+DROP TABLE IF EXISTS r2_price;
+NOTICE:  00000: table "r2_price" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1519
+DROP TABLE
+CREATE TABLE r2_price (id INT PRIMARY KEY, price NUMERIC(10,0));
+CREATE TABLE
+INSERT INTO r2_price VALUES (1, 198), (2, 1980), (3, 105), (4, 15), (5, 5);
+INSERT 0 5
+SELECT id, price, price * 1.10 AS with_tax, round(price * 1.10) AS rounded, trunc(price * 1.10) AS truncated,
+       floor(price * 1.1) AS floored, ceil(price * 1.1) AS ceiled, (price * 1.1)::int AS cast_int
+  FROM r2_price ORDER BY id;
+ id | price | with_tax | rounded | truncated | floored | ceiled | cast_int 
+----+-------+----------+---------+-----------+---------+--------+----------
+  1 |   198 |   217.80 |     218 |       217 |     217 |    218 |      218
+  2 |  1980 |  2178.00 |    2178 |      2178 |    2178 |   2178 |     2178
+  3 |   105 |   115.50 |     116 |       115 |     115 |    116 |      116
+  4 |    15 |    16.50 |      17 |        16 |      16 |     17 |       17
+  5 |     5 |     5.50 |       6 |         5 |       5 |      6 |        6
+(5 rows)
+
+SELECT id, price * 110 / 100 AS numeric_style, price::int * 110 / 100 AS int_style FROM r2_price ORDER BY id;
+ id |     numeric_style     | int_style 
+----+-----------------------+-----------
+  1 |  217.8000000000000000 |       217
+  2 | 2178.0000000000000000 |      2178
+  3 |  115.5000000000000000 |       115
+  4 |   16.5000000000000000 |        16
+  5 |    5.5000000000000000 |         5
+(5 rows)
+
+SELECT sum(round(price * 1.1)) AS sum_rounded, round(sum(price) * 1.1) AS rounded_sum FROM r2_price;
+ sum_rounded | rounded_sum 
+-------------+-------------
+        2535 |        2533
+(1 row)
+
+-- 6. 按分（1000 円を 3 人で分ける）
+SELECT 1000 / 3 AS each_int, 1000 % 3 AS remainder, 1000::numeric / 3 AS each_numeric, round(1000::numeric / 3) * 3 AS total_after_round;
+ each_int | remainder |     each_numeric     | total_after_round 
+----------+-----------+----------------------+-------------------
+      333 |         1 | 333.3333333333333333 |               999
+(1 row)
+
+SELECT g, round(1000::numeric * g / 3) - round(1000::numeric * (g - 1) / 3) AS share FROM generate_series(1, 3) AS g ORDER BY g;
+ g | share 
+---+-------
+ 1 |   333
+ 2 |   334
+ 3 |   333
+(3 rows)
+
+DROP TABLE r2_price;
+DROP TABLE
+
+# psql exit code: 0
