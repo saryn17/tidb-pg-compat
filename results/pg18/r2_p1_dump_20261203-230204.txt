@@ -1,0 +1,103 @@
+# pg_dump of public.r2_dump*, restored into pg17 database r2_restore
+# target: pg18
+# run at: 2026-12-03 23:02:00 JST (2026-12-03T14:02:00Z)
+# server: 180007 | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## 1. setup on the target (sql/r2_p1_dump_setup.sql)
+-- pg_dump で取り出すテーブル（harness/run_dump.py が使う）。型は組み込みのものだけにする
+-- （-t で絞ると ENUM などの型は出力に入らず、戻す側で失敗するため）
+DROP VIEW IF EXISTS r2_dump_view;
+NOTICE:  00000: view "r2_dump_view" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1519
+DROP VIEW
+DROP TABLE IF EXISTS r2_dump_child;
+NOTICE:  00000: table "r2_dump_child" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1519
+DROP TABLE
+DROP TABLE IF EXISTS r2_dump;
+NOTICE:  00000: table "r2_dump" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1519
+DROP TABLE
+CREATE TABLE r2_dump (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(50) NOT NULL UNIQUE,
+  qty SMALLINT NOT NULL DEFAULT 0 CHECK (qty >= 0),
+  price NUMERIC(10,2),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT '2026-12-03 12:00:00+00'
+);
+CREATE TABLE
+CREATE INDEX r2_dump_price ON r2_dump (price);
+CREATE INDEX
+CREATE TABLE r2_dump_child (id INT PRIMARY KEY, dump_id INT REFERENCES r2_dump (id));
+CREATE TABLE
+CREATE VIEW r2_dump_view AS SELECT id, name FROM r2_dump WHERE qty > 0;
+CREATE VIEW
+INSERT INTO r2_dump (name, qty, price) VALUES ('apple', 3, 120.00), ('banana', 0, 98.50), ('it''s "quoted"', 1, NULL);
+INSERT 0 3
+INSERT INTO r2_dump_child VALUES (1, 1), (2, 3);
+INSERT 0 2
+SELECT count(*) AS rows_in_r2_dump FROM r2_dump;
+ rows_in_r2_dump 
+-----------------
+               3
+(1 row)
+
+
+# psql exit code: 0
+
+## 2a. pg_dump --schema-only --no-owner --no-privileges -t 'public.r2_dump*' (exit code 1)
+pg_dump: error: aborting because of server version mismatch
+pg_dump: detail: server version: 18.7 (Debian 18.7-1.pgdg13+5); pg_dump version: 17.12 (Debian 17.12-1.pgdg13+1)
+
+## 2b. pg_dump --data-only --no-owner --no-privileges -t 'public.r2_dump*' (exit code 1)
+pg_dump: error: aborting because of server version mismatch
+pg_dump: detail: server version: 18.7 (Debian 18.7-1.pgdg13+5); pg_dump version: 17.12 (Debian 17.12-1.pgdg13+1)
+
+## 3a. recreate database r2_restore on pg17
+DROP DATABASE
+CREATE DATABASE
+# exit code: 0
+
+## 3b. restore the schema dump: skipped, pg_dump --schema-only failed
+
+## 3c. restore the data dump: skipped, pg_dump --data-only failed
+
+## 3d. what arrived in r2_restore
+Did not find any relation named "r2_dump*".
+Did not find any relation named "r2_dump*".
+ERROR:  42P01: relation "r2_dump" does not exist
+LINE 1: SELECT id, name, qty, price, created_at FROM r2_dump ORDER B...
+                                                     ^
+LOCATION:  parserOpenTable, parse_relation.c:1449
+ERROR:  42P01: relation "r2_dump_child" does not exist
+LINE 1: SELECT id, dump_id FROM r2_dump_child ORDER BY id;
+                                ^
+LOCATION:  parserOpenTable, parse_relation.c:1449
+ERROR:  42P01: relation "r2_dump" does not exist
+LINE 1: ...me, contype FROM pg_constraint WHERE conrelid IN ('r2_dump':...
+                                                             ^
+LOCATION:  regclassin, regproc.c:911
+ indexname 
+-----------
+(0 rows)
+
+ERROR:  42P01: relation "r2_dump_id_seq" does not exist
+LINE 1: SELECT last_value, is_called FROM r2_dump_id_seq;
+                                          ^
+LOCATION:  parserOpenTable, parse_relation.c:1449
+ERROR:  42P01: relation "r2_dump" does not exist
+LINE 1: INSERT INTO r2_dump (name, qty, price) VALUES ('after restor...
+                    ^
+LOCATION:  parserOpenTable, parse_relation.c:1449
+# psql exit code: 0
+
+## 4. cleanup on the target
+DROP VIEW IF EXISTS r2_dump_view;
+DROP VIEW
+DROP TABLE IF EXISTS r2_dump_child;
+DROP TABLE
+DROP TABLE IF EXISTS r2_dump;
+DROP TABLE
+
+# psql exit code: 0
