@@ -1,0 +1,471 @@
+{
+ "target": "pg17",
+ "scenario": "case6-detail",
+ "level": "REPEATABLE READ",
+ "block_seconds": 5.0,
+ "prep_output": "DROP TABLE IF EXISTS doctors;\nDROP TABLE\nCREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);\nCREATE TABLE\nINSERT INTO doctors VALUES ('alice', true), ('bob', true);\nINSERT 0 2\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 0.636,
+   "first_output_at": 0.638,
+   "done_at": 0.638,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 0.638,
+   "first_output_at": 0.64,
+   "done_at": 0.64,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "SELECT name, on_call FROM doctors WHERE on_call FOR UPDATE;",
+   "output": [
+    "SELECT name, on_call FROM doctors WHERE on_call FOR UPDATE;",
+    " name  | on_call ",
+    "-------+---------",
+    " alice | t",
+    " bob   | t",
+    "(2 rows)",
+    ""
+   ],
+   "sent_at": 0.64,
+   "first_output_at": 0.642,
+   "done_at": 0.643,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "SELECT name, on_call FROM doctors WHERE on_call FOR UPDATE;",
+   "output": [
+    "SELECT name, on_call FROM doctors WHERE on_call FOR UPDATE;",
+    "ERROR:  40001: could not serialize access due to concurrent update",
+    "LOCATION:  ExecLockRows, nodeLockRows.c:226"
+   ],
+   "sent_at": 0.643,
+   "first_output_at": 0.645,
+   "waited": true,
+   "awaited_from": 5.656,
+   "done_at": 5.656,
+   "completed": true
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "UPDATE doctors SET on_call = false WHERE name = 'alice';",
+   "output": [
+    "UPDATE doctors SET on_call = false WHERE name = 'alice';",
+    "UPDATE 1"
+   ],
+   "sent_at": 5.648,
+   "first_output_at": 5.65,
+   "done_at": 5.652,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 5.652,
+   "first_output_at": 5.654,
+   "done_at": 5.656,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "result of step 4 is shown there",
+   "output": []
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "SELECT name, on_call FROM doctors ORDER BY name;",
+   "output": [
+    "SELECT name, on_call FROM doctors ORDER BY name;",
+    "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block",
+    "LOCATION:  exec_simple_query, postgres.c:1141"
+   ],
+   "sent_at": 5.656,
+   "first_output_at": 5.658,
+   "done_at": 5.659,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 9,
+   "brief": 9,
+   "session": "B",
+   "sql": "UPDATE doctors SET on_call = false WHERE name = 'bob';",
+   "output": [
+    "UPDATE doctors SET on_call = false WHERE name = 'bob';",
+    "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block",
+    "LOCATION:  exec_simple_query, postgres.c:1141"
+   ],
+   "sent_at": 5.659,
+   "first_output_at": 5.66,
+   "done_at": 5.661,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 10,
+   "brief": 10,
+   "session": "B",
+   "sql": "ROLLBACK;",
+   "output": [
+    "ROLLBACK;",
+    "ROLLBACK"
+   ],
+   "sent_at": 5.661,
+   "first_output_at": 5.665,
+   "done_at": 5.665,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 11,
+   "brief": 11,
+   "session": "A",
+   "sql": "SELECT name, on_call FROM doctors ORDER BY name;",
+   "output": [
+    "SELECT name, on_call FROM doctors ORDER BY name;",
+    " name  | on_call ",
+    "-------+---------",
+    " alice | f",
+    " bob   | t",
+    "(2 rows)",
+    ""
+   ],
+   "sent_at": 5.665,
+   "first_output_at": 5.667,
+   "done_at": 5.668,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    0.6330998000012187,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.6331473999998707,
+    " ready "
+   ],
+   [
+    0.6331575000003795,
+    "-------"
+   ],
+   [
+    0.63325260000056,
+    "     1"
+   ],
+   [
+    0.6332704999986163,
+    "(1 row)"
+   ],
+   [
+    0.6332742000013241,
+    ""
+   ],
+   [
+    0.6333683000011661,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.6334480000004987,
+    "@@DONE 0@@"
+   ],
+   [
+    0.6375841999979457,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    0.6381628999988607,
+    "BEGIN"
+   ],
+   [
+    0.6382258999983605,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    0.6382558000004792,
+    "@@DONE 1@@"
+   ],
+   [
+    0.6418346999998903,
+    "SELECT name, on_call FROM doctors WHERE on_call FOR UPDATE;"
+   ],
+   [
+    0.6428722999989986,
+    " name  | on_call "
+   ],
+   [
+    0.6429783999992651,
+    "-------+---------"
+   ],
+   [
+    0.643083499999193,
+    " alice | t"
+   ],
+   [
+    0.6431091000013112,
+    " bob   | t"
+   ],
+   [
+    0.6431774999982736,
+    "(2 rows)"
+   ],
+   [
+    0.6432009999989532,
+    ""
+   ],
+   [
+    0.6432671000002301,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    0.6433284999984608,
+    "@@DONE 3@@"
+   ],
+   [
+    5.650013800001034,
+    "UPDATE doctors SET on_call = false WHERE name = 'alice';"
+   ],
+   [
+    5.651785300000483,
+    "UPDATE 1"
+   ],
+   [
+    5.651892900001258,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    5.651947999998811,
+    "@@DONE 5@@"
+   ],
+   [
+    5.65389199999845,
+    "COMMIT;"
+   ],
+   [
+    5.6555058999983885,
+    "COMMIT"
+   ],
+   [
+    5.6556063999996695,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    5.655696900001203,
+    "@@DONE 6@@"
+   ],
+   [
+    5.667064199999004,
+    "SELECT name, on_call FROM doctors ORDER BY name;"
+   ],
+   [
+    5.668011599998863,
+    " name  | on_call "
+   ],
+   [
+    5.668108499998198,
+    "-------+---------"
+   ],
+   [
+    5.668131800000992,
+    " alice | f"
+   ],
+   [
+    5.668213500001002,
+    " bob   | t"
+   ],
+   [
+    5.6682841000001645,
+    "(2 rows)"
+   ],
+   [
+    5.668293200000335,
+    ""
+   ],
+   [
+    5.668336300001101,
+    "\\echo @@DONE 11@@"
+   ],
+   [
+    5.668363400000089,
+    "@@DONE 11@@"
+   ],
+   [
+    5.670118199999706,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    0.6352000999977463,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.6357418999978108,
+    " ready "
+   ],
+   [
+    0.6357620999988285,
+    "-------"
+   ],
+   [
+    0.6358290999996825,
+    "     1"
+   ],
+   [
+    0.6358579000007012,
+    "(1 row)"
+   ],
+   [
+    0.6358653999996022,
+    ""
+   ],
+   [
+    0.6359301999982563,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.6359928999991098,
+    "@@DONE 0@@"
+   ],
+   [
+    0.6398165999999037,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    0.6399326999999175,
+    "BEGIN"
+   ],
+   [
+    0.6400303000009444,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    0.6401086000005307,
+    "@@DONE 2@@"
+   ],
+   [
+    0.645112700000027,
+    "SELECT name, on_call FROM doctors WHERE on_call FOR UPDATE;"
+   ],
+   [
+    5.655924899998354,
+    "ERROR:  40001: could not serialize access due to concurrent update"
+   ],
+   [
+    5.656016099997942,
+    "LOCATION:  ExecLockRows, nodeLockRows.c:226"
+   ],
+   [
+    5.656134000000748,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    5.656180199999653,
+    "@@DONE 4@@"
+   ],
+   [
+    5.657992799999192,
+    "SELECT name, on_call FROM doctors ORDER BY name;"
+   ],
+   [
+    5.658426800000598,
+    "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block"
+   ],
+   [
+    5.658566400001291,
+    "LOCATION:  exec_simple_query, postgres.c:1141"
+   ],
+   [
+    5.658648799999355,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    5.65871160000097,
+    "@@DONE 8@@"
+   ],
+   [
+    5.6603546000005736,
+    "UPDATE doctors SET on_call = false WHERE name = 'bob';"
+   ],
+   [
+    5.6606218999986595,
+    "ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block"
+   ],
+   [
+    5.660854199999449,
+    "LOCATION:  exec_simple_query, postgres.c:1141"
+   ],
+   [
+    5.660922600000049,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    5.66094990000056,
+    "@@DONE 9@@"
+   ],
+   [
+    5.664785699998902,
+    "ROLLBACK;"
+   ],
+   [
+    5.664947000001121,
+    "ROLLBACK"
+   ],
+   [
+    5.665033199999016,
+    "\\echo @@DONE 10@@"
+   ],
+   [
+    5.665059999999357,
+    "@@DONE 10@@"
+   ],
+   [
+    5.92065139999977,
+    "\\q"
+   ]
+  ]
+ }
+}

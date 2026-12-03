@@ -1,0 +1,446 @@
+{
+ "target": "pg17",
+ "scenario": "case5",
+ "level": "SERIALIZABLE",
+ "block_seconds": 5.0,
+ "prep_output": "DROP TABLE IF EXISTS doctors;\nNOTICE:  00000: table \"doctors\" does not exist, skipping\nLOCATION:  DropErrorMsgNonExistent, tablecmds.c:1450\nDROP TABLE\nCREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);\nCREATE TABLE\nINSERT INTO doctors VALUES ('alice', true), ('bob', true);\nINSERT 0 2\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL SERIALIZABLE;",
+   "output": [
+    "BEGIN ISOLATION LEVEL SERIALIZABLE;",
+    "BEGIN"
+   ],
+   "sent_at": 0.66,
+   "first_output_at": 0.661,
+   "done_at": 0.662,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL SERIALIZABLE;",
+   "output": [
+    "BEGIN ISOLATION LEVEL SERIALIZABLE;",
+    "BEGIN"
+   ],
+   "sent_at": 0.662,
+   "first_output_at": 0.664,
+   "done_at": 0.664,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "SELECT count(*) FROM doctors WHERE on_call;",
+   "output": [
+    "SELECT count(*) FROM doctors WHERE on_call;",
+    " count ",
+    "-------",
+    "     2",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 0.664,
+   "first_output_at": 0.665,
+   "done_at": 0.667,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "SELECT count(*) FROM doctors WHERE on_call;",
+   "output": [
+    "SELECT count(*) FROM doctors WHERE on_call;",
+    " count ",
+    "-------",
+    "     2",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 0.667,
+   "first_output_at": 0.669,
+   "done_at": 0.67,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "UPDATE doctors SET on_call = false WHERE name = 'alice';",
+   "output": [
+    "UPDATE doctors SET on_call = false WHERE name = 'alice';",
+    "UPDATE 1"
+   ],
+   "sent_at": 0.67,
+   "first_output_at": 0.671,
+   "done_at": 0.672,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "B",
+   "sql": "UPDATE doctors SET on_call = false WHERE name = 'bob';",
+   "output": [
+    "UPDATE doctors SET on_call = false WHERE name = 'bob';",
+    "UPDATE 1"
+   ],
+   "sent_at": 0.672,
+   "first_output_at": 0.674,
+   "done_at": 0.675,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 0.675,
+   "first_output_at": 0.676,
+   "done_at": 0.678,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "ERROR:  40001: could not serialize access due to read/write dependencies among transactions",
+    "DETAIL:  Reason code: Canceled on identification as a pivot, during commit attempt.",
+    "HINT:  The transaction might succeed if retried.",
+    "LOCATION:  PreCommit_CheckForSerializationFailure, predicate.c:4713"
+   ],
+   "sent_at": 0.678,
+   "first_output_at": 0.679,
+   "done_at": 0.68,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 9,
+   "brief": 9,
+   "session": "A",
+   "sql": "SELECT * FROM doctors;",
+   "output": [
+    "SELECT * FROM doctors;",
+    " name  | on_call ",
+    "-------+---------",
+    " bob   | t",
+    " alice | f",
+    "(2 rows)",
+    ""
+   ],
+   "sent_at": 0.68,
+   "first_output_at": 0.682,
+   "done_at": 0.682,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    0.5610291999983019,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.5612736000002769,
+    " ready "
+   ],
+   [
+    0.5613900999996986,
+    "-------"
+   ],
+   [
+    0.561474599999201,
+    "     1"
+   ],
+   [
+    0.5614940999985265,
+    "(1 row)"
+   ],
+   [
+    0.561541600000055,
+    ""
+   ],
+   [
+    0.5615571999987878,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.5616283999988809,
+    "@@DONE 0@@"
+   ],
+   [
+    0.6614504999997735,
+    "BEGIN ISOLATION LEVEL SERIALIZABLE;"
+   ],
+   [
+    0.6616059000007226,
+    "BEGIN"
+   ],
+   [
+    0.6616792999993777,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    0.6617243000000599,
+    "@@DONE 1@@"
+   ],
+   [
+    0.6654798999988998,
+    "SELECT count(*) FROM doctors WHERE on_call;"
+   ],
+   [
+    0.6667778000010003,
+    " count "
+   ],
+   [
+    0.6668623000005027,
+    "-------"
+   ],
+   [
+    0.666940600000089,
+    "     2"
+   ],
+   [
+    0.6670085000005201,
+    "(1 row)"
+   ],
+   [
+    0.6670419000001857,
+    ""
+   ],
+   [
+    0.6670846000015445,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    0.6670956999987538,
+    "@@DONE 3@@"
+   ],
+   [
+    0.6712842000015371,
+    "UPDATE doctors SET on_call = false WHERE name = 'alice';"
+   ],
+   [
+    0.6719593000016175,
+    "UPDATE 1"
+   ],
+   [
+    0.6720292999998492,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    0.6720863000009558,
+    "@@DONE 5@@"
+   ],
+   [
+    0.676318199999514,
+    "COMMIT;"
+   ],
+   [
+    0.677647500000603,
+    "COMMIT"
+   ],
+   [
+    0.6777078999984951,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    0.6777619999993476,
+    "@@DONE 7@@"
+   ],
+   [
+    0.6815317000000505,
+    "SELECT * FROM doctors;"
+   ],
+   [
+    0.6818812999990769,
+    " name  | on_call "
+   ],
+   [
+    0.6819438999991689,
+    "-------+---------"
+   ],
+   [
+    0.6819973999990907,
+    " bob   | t"
+   ],
+   [
+    0.6820692000001145,
+    " alice | f"
+   ],
+   [
+    0.6821182999992743,
+    "(2 rows)"
+   ],
+   [
+    0.6821331999999529,
+    ""
+   ],
+   [
+    0.6821560999997018,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    0.6821749000009731,
+    "@@DONE 9@@"
+   ],
+   [
+    0.6837368999986211,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    0.6594523999992816,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.6596399000009114,
+    " ready "
+   ],
+   [
+    0.6597140000012587,
+    "-------"
+   ],
+   [
+    0.6597365000015998,
+    "     1"
+   ],
+   [
+    0.6598077000016929,
+    "(1 row)"
+   ],
+   [
+    0.6598240999992413,
+    ""
+   ],
+   [
+    0.6598880999990797,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.6599219999989145,
+    "@@DONE 0@@"
+   ],
+   [
+    0.6636556999983441,
+    "BEGIN ISOLATION LEVEL SERIALIZABLE;"
+   ],
+   [
+    0.6636758999993617,
+    "BEGIN"
+   ],
+   [
+    0.6637343000002147,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    0.6637458000004699,
+    "@@DONE 2@@"
+   ],
+   [
+    0.6687361000003875,
+    "SELECT count(*) FROM doctors WHERE on_call;"
+   ],
+   [
+    0.6695594999982859,
+    " count "
+   ],
+   [
+    0.669575399999303,
+    "-------"
+   ],
+   [
+    0.6696226999993087,
+    "     2"
+   ],
+   [
+    0.6696326999990561,
+    "(1 row)"
+   ],
+   [
+    0.6696358000008331,
+    ""
+   ],
+   [
+    0.6696856000016851,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    0.6696974000005866,
+    "@@DONE 4@@"
+   ],
+   [
+    0.6738177000006544,
+    "UPDATE doctors SET on_call = false WHERE name = 'bob';"
+   ],
+   [
+    0.6745630000004894,
+    "UPDATE 1"
+   ],
+   [
+    0.6746219999986351,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    0.674634300001344,
+    "@@DONE 6@@"
+   ],
+   [
+    0.6794507000013255,
+    "COMMIT;"
+   ],
+   [
+    0.6797823000015342,
+    "ERROR:  40001: could not serialize access due to read/write dependencies among transactions"
+   ],
+   [
+    0.6799011000002793,
+    "DETAIL:  Reason code: Canceled on identification as a pivot, during commit attempt."
+   ],
+   [
+    0.6799896999982593,
+    "HINT:  The transaction might succeed if retried."
+   ],
+   [
+    0.6800718999984383,
+    "LOCATION:  PreCommit_CheckForSerializationFailure, predicate.c:4713"
+   ],
+   [
+    0.6801121999997122,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    0.6801334999981918,
+    "@@DONE 8@@"
+   ],
+   [
+    0.9134817000012845,
+    "\\q"
+   ]
+  ]
+ }
+}

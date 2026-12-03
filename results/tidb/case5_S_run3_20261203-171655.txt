@@ -1,0 +1,60 @@
+# case5 SERIALIZABLE run 3/3
+# target: tidb
+# run at: 2026-12-03 17:16:55 JST (2026-12-03T08:16:55Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## case5 / SERIALIZABLE  (wait threshold 5.0s)
+## step numbers follow the brief's table; times are seconds since both sessions started
+
+step  1 A  [sent   2.240s, done   2.457s]
+        | BEGIN ISOLATION LEVEL SERIALIZABLE;
+        | WARNING:  01000: SERIALIZABLE has been downgraded to REPEATABLE READ
+        | BEGIN
+step  2 B  [sent   2.457s, done   2.663s]
+        | BEGIN ISOLATION LEVEL SERIALIZABLE;
+        | WARNING:  01000: SERIALIZABLE has been downgraded to REPEATABLE READ
+        | BEGIN
+step  3 A  [sent   2.663s, done   2.882s]
+        | SELECT count(*) FROM doctors WHERE on_call;
+        |  count 
+        | -------
+        |      2
+        | (1 row)
+        | 
+step  4 B  [sent   2.882s, done   3.107s]
+        | SELECT count(*) FROM doctors WHERE on_call;
+        |  count 
+        | -------
+        |      2
+        | (1 row)
+        | 
+step  5 A  [sent   3.107s, done   3.427s]
+        | UPDATE doctors SET on_call = false WHERE name = 'alice';
+        | UPDATE 1
+step  6 B  [sent   3.427s, done   3.757s]
+        | UPDATE doctors SET on_call = false WHERE name = 'bob';
+        | UPDATE 1
+step  7 A  [sent   3.757s, done   3.982s]
+        | COMMIT;
+        | COMMIT
+step  8 B  [sent   3.982s, done   4.205s]
+        | COMMIT;
+        | COMMIT
+step  9 A  [sent   4.206s, done   4.515s]
+        | SELECT * FROM doctors;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | f
+        |  bob   | f
+        | (2 rows)
+        | 
+
+## prep
+DROP TABLE IF EXISTS doctors;
+DROP TABLE
+CREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);
+CREATE TABLE
+INSERT INTO doctors VALUES ('alice', true), ('bob', true);
+INSERT 0 2
+
+# psql exit code: 0

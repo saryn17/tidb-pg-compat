@@ -1,0 +1,435 @@
+{
+ "target": "tidb",
+ "scenario": "case7-1",
+ "level": "READ COMMITTED",
+ "block_seconds": 5.0,
+ "prep_output": "DROP TABLE IF EXISTS accounts;\nDROP TABLE\nCREATE TABLE accounts (id INT PRIMARY KEY, balance INT NOT NULL);\nCREATE TABLE\nINSERT INTO accounts VALUES (1, 100);\nINSERT 0 1\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 2.366,
+   "first_output_at": 2.368,
+   "done_at": 2.636,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 2.636,
+   "first_output_at": 2.64,
+   "done_at": 2.946,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "SELECT balance FROM accounts WHERE id = 1;",
+   "output": [
+    "SELECT balance FROM accounts WHERE id = 1;",
+    " balance ",
+    "---------",
+    "     100",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 2.946,
+   "first_output_at": 2.949,
+   "done_at": 3.155,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "SELECT balance FROM accounts WHERE id = 1;",
+   "output": [
+    "SELECT balance FROM accounts WHERE id = 1;",
+    " balance ",
+    "---------",
+    "     100",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 3.155,
+   "first_output_at": 3.157,
+   "done_at": 3.37,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "UPDATE accounts SET balance = 90 WHERE id = 1;",
+   "output": [
+    "UPDATE accounts SET balance = 90 WHERE id = 1;",
+    "UPDATE 1"
+   ],
+   "sent_at": 3.37,
+   "first_output_at": 3.372,
+   "done_at": 3.58,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "B",
+   "sql": "UPDATE accounts SET balance = 80 WHERE id = 1;",
+   "output": [
+    "UPDATE accounts SET balance = 80 WHERE id = 1;",
+    "UPDATE 1"
+   ],
+   "sent_at": 3.58,
+   "first_output_at": 3.582,
+   "waited": true,
+   "awaited_from": 8.883,
+   "done_at": 8.882,
+   "completed": true
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 8.583,
+   "first_output_at": 8.585,
+   "done_at": 8.883,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "result of step 6 is shown there",
+   "output": []
+  },
+  {
+   "n": 9,
+   "brief": 8,
+   "session": "B",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 8.883,
+   "first_output_at": 8.885,
+   "done_at": 9.192,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 10,
+   "brief": 9,
+   "session": "A",
+   "sql": "SELECT balance FROM accounts WHERE id = 1;",
+   "output": [
+    "SELECT balance FROM accounts WHERE id = 1;",
+    " balance ",
+    "---------",
+    "      80",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 9.192,
+   "first_output_at": 9.194,
+   "done_at": 9.518,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    1.9151697000015702,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.14592790000097,
+    " ready "
+   ],
+   [
+    2.146126700001332,
+    "-------"
+   ],
+   [
+    2.146244100000331,
+    "     1"
+   ],
+   [
+    2.1462682000019413,
+    "(1 row)"
+   ],
+   [
+    2.1462753000014345,
+    ""
+   ],
+   [
+    2.1463504000021203,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.1463740000035614,
+    "@@DONE 0@@"
+   ],
+   [
+    2.3682977000025858,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    2.6361552000016673,
+    "BEGIN"
+   ],
+   [
+    2.636296000000584,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    2.6363252000010107,
+    "@@DONE 1@@"
+   ],
+   [
+    2.9492831000025035,
+    "SELECT balance FROM accounts WHERE id = 1;"
+   ],
+   [
+    3.15456130000166,
+    " balance "
+   ],
+   [
+    3.1546808000020974,
+    "---------"
+   ],
+   [
+    3.1547535000026983,
+    "     100"
+   ],
+   [
+    3.154768200001854,
+    "(1 row)"
+   ],
+   [
+    3.154810500000167,
+    ""
+   ],
+   [
+    3.1548256000023684,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    3.1548358000000007,
+    "@@DONE 3@@"
+   ],
+   [
+    3.3720182000033674,
+    "UPDATE accounts SET balance = 90 WHERE id = 1;"
+   ],
+   [
+    3.580045300001075,
+    "UPDATE 1"
+   ],
+   [
+    3.580101500003366,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    3.5801217000007455,
+    "@@DONE 5@@"
+   ],
+   [
+    8.585137700003543,
+    "COMMIT;"
+   ],
+   [
+    8.882293900001969,
+    "COMMIT"
+   ],
+   [
+    8.882436400002916,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    8.882523800002673,
+    "@@DONE 7@@"
+   ],
+   [
+    9.19379210000261,
+    "SELECT balance FROM accounts WHERE id = 1;"
+   ],
+   [
+    9.517166100002214,
+    " balance "
+   ],
+   [
+    9.517226600000868,
+    "---------"
+   ],
+   [
+    9.517335100001219,
+    "      80"
+   ],
+   [
+    9.51744900000267,
+    "(1 row)"
+   ],
+   [
+    9.517480700000306,
+    ""
+   ],
+   [
+    9.517582800002856,
+    "\\echo @@DONE 10@@"
+   ],
+   [
+    9.517685200000415,
+    "@@DONE 10@@"
+   ],
+   [
+    9.52699180000127,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    2.1504748000006657,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.365399600003002,
+    " ready "
+   ],
+   [
+    2.36553620000268,
+    "-------"
+   ],
+   [
+    2.3655549000031897,
+    "     1"
+   ],
+   [
+    2.3656432000025234,
+    "(1 row)"
+   ],
+   [
+    2.3656560000017635,
+    ""
+   ],
+   [
+    2.3657051000009233,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.365746500003297,
+    "@@DONE 0@@"
+   ],
+   [
+    2.6403679000031843,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    2.9461804000020493,
+    "BEGIN"
+   ],
+   [
+    2.9463437000013073,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    2.9463860000032582,
+    "@@DONE 2@@"
+   ],
+   [
+    3.156893700001092,
+    "SELECT balance FROM accounts WHERE id = 1;"
+   ],
+   [
+    3.369528300001548,
+    " balance "
+   ],
+   [
+    3.3695785000018077,
+    "---------"
+   ],
+   [
+    3.369687200000044,
+    "     100"
+   ],
+   [
+    3.3697095000025,
+    "(1 row)"
+   ],
+   [
+    3.3697213000014017,
+    ""
+   ],
+   [
+    3.3698275000024296,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    3.369896800002607,
+    "@@DONE 4@@"
+   ],
+   [
+    3.5821734000019205,
+    "UPDATE accounts SET balance = 80 WHERE id = 1;"
+   ],
+   [
+    8.882205900001281,
+    "UPDATE 1"
+   ],
+   [
+    8.882413600000291,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    8.8824932000025,
+    "@@DONE 6@@"
+   ],
+   [
+    8.884795900001336,
+    "COMMIT;"
+   ],
+   [
+    9.1916306000021,
+    "COMMIT"
+   ],
+   [
+    9.191782100002456,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    9.191890100002638,
+    "@@DONE 9@@"
+   ],
+   [
+    9.74661720000222,
+    "\\q"
+   ]
+  ]
+ }
+}

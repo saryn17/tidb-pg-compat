@@ -1,0 +1,12 @@
+# probe_droptype
+# target: tidb
+# run at: 2026-12-03 17:32:45 JST (2026-12-03T08:32:45Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+DROP TYPE IF EXISTS pgcompat_no_such_type;
+DROP TYPE
+DROP TABLE IF EXISTS pgcompat_no_such_table;
+NOTICE:  00000: table "pgcompat_no_such_table" does not exist, skipping
+DROP TABLE
+
+# psql exit code: 0

@@ -1,0 +1,152 @@
+"""Shared pieces: how to start psql against each target, and how to keep secrets out of logs.
+
+Targets
+  pg17  local postgres:17.12 container "pgcompat-pg17" on the docker network "pgcompat" (trust auth)
+  tidb  TiDB Cloud Starter (PostgreSQL compatible). Connection values TIDBPG_HOST / PORT / USER /
+        PASSWORD / DATABASE come from .env at the repository root (git-ignored). When .env does
+        not exist, they come from the user environment variables, read from the registry
+        (HKCU\\Environment) so a running editor does not need a restart.
+
+psql runs inside the postgres:17.12 image for both targets, so the client is the same.
+Connection values reach docker as `-e NAME` (no value on the command line).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import os
+import re
+import subprocess
+
+IMAGE = "postgres:17.12"
+NETWORK = "pgcompat"
+PG_CONTAINER = "pgcompat-pg17"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RESULTS = os.path.join(ROOT, "results")
+CA_BUNDLE = r"C:\Program Files\Git\mingw64\etc\ssl\certs\ca-bundle.crt"
+
+PSQL = "exec stdbuf -oL -eL psql -X -v VERBOSITY=verbose -v ON_ERROR_STOP=0 -P pager=off -a 2>&1"
+JST = dt.timezone(dt.timedelta(hours=9), "JST")
+
+
+def _dotenv() -> dict[str, str] | None:
+    path = os.path.join(ROOT, ".env")
+    if not os.path.exists(path):
+        return None
+    values: dict[str, str] = {}
+    with open(path, encoding="utf-8-sig") as f:
+        for raw in f:
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+                value = value[1:-1]
+            values[key.strip()] = value
+    return values
+
+
+def _user_env(name: str) -> str | None:
+    dotenv = _dotenv()
+    if dotenv is not None:
+        return dotenv.get(name) or None
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+            value, _ = winreg.QueryValueEx(key, name)
+            return str(value)
+    except (ImportError, OSError):
+        return os.environ.get(name)
+
+
+class Target:
+    def __init__(self, name: str):
+        self.name = name
+        self.env: dict[str, str] = {}
+        self.secrets: list[str] = []
+        if name == "pg17":
+            self.docker_args = ["--network", NETWORK]
+            self.env = {"PGHOST": PG_CONTAINER, "PGPORT": "5432", "PGUSER": "postgres", "PGDATABASE": "postgres"}
+        elif name == "tidb":
+            # postgres:17.12 has no CA bundle, so sslrootcert=system cannot work inside it.
+            # Mount the Mozilla bundle that ships with Git for Windows, read-only.
+            self.docker_args = ["-v", f"{CA_BUNDLE}:/certs/ca-bundle.crt:ro"]
+            host = _user_env("TIDBPG_HOST")
+            user = _user_env("TIDBPG_USER")
+            password = _user_env("TIDBPG_PASSWORD")
+            missing = [n for n, v in (("TIDBPG_HOST", host), ("TIDBPG_USER", user), ("TIDBPG_PASSWORD", password)) if not v]
+            if missing:
+                raise SystemExit("missing user environment variables: " + ", ".join(missing))
+            self.env = {
+                "PGHOST": host,
+                "PGPORT": _user_env("TIDBPG_PORT") or "5432",
+                "PGUSER": user,
+                "PGPASSWORD": password,
+                "PGDATABASE": _user_env("TIDBPG_DATABASE") or "postgres",
+                "PGSSLMODE": "verify-full",
+                "PGSSLROOTCERT": "/certs/ca-bundle.crt",
+            }
+            self.secrets = [password, host, user]
+            for part in (host.split(".")[0], user.split(".")[0]):
+                if len(part) >= 4:
+                    self.secrets.append(part)
+        else:
+            raise SystemExit(f"unknown target {name!r} (pg17 or tidb)")
+
+    def psql_cmd(self, appname: str) -> list[str]:
+        names = list(self.env) + ["PGAPPNAME"]
+        cmd = ["docker", "run", "-i", "--rm", *self.docker_args]
+        for n in names:
+            cmd += ["-e", n]
+        return cmd + [IMAGE, "sh", "-c", PSQL]
+
+    def proc_env(self, appname: str) -> dict[str, str]:
+        e = dict(os.environ)
+        e.update(self.env)
+        e["PGAPPNAME"] = appname
+        return e
+
+    def redact(self, text: str) -> str:
+        for s in sorted(self.secrets, key=len, reverse=True):
+            text = text.replace(s, "<redacted>")
+        if self.name == "tidb":
+            text = re.sub(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", "<ip>", text)
+        return text
+
+
+def now_stamp() -> str:
+    t = dt.datetime.now(dt.timezone.utc)
+    return f"{t.astimezone(JST):%Y-%m-%d %H:%M:%S %Z} ({t:%Y-%m-%dT%H:%M:%SZ})"
+
+
+def file_stamp() -> str:
+    return dt.datetime.now(JST).strftime("%Y%m%d-%H%M%S")
+
+
+def image_digest() -> str:
+    out = subprocess.run(
+        ["docker", "image", "inspect", IMAGE, "--format", "{{index .RepoDigests 0}}"],
+        capture_output=True, text=True, check=True,
+    )
+    return out.stdout.strip()
+
+
+def header(target: Target, title: str) -> str:
+    return (
+        f"# {title}\n"
+        f"# target: {target.name}\n"
+        f"# run at: {now_stamp()}\n"
+        f"# psql client: {IMAGE} ({image_digest()})\n"
+    )
+
+
+def out_dir(target: Target) -> str:
+    d = os.path.join(RESULTS, target.name)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def write_text(path: str, text: str) -> None:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)

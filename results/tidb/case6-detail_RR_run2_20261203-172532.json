@@ -1,0 +1,506 @@
+{
+ "target": "tidb",
+ "scenario": "case6-detail",
+ "level": "REPEATABLE READ",
+ "block_seconds": 5.0,
+ "prep_output": "DROP TABLE IF EXISTS doctors;\nDROP TABLE\nCREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);\nCREATE TABLE\nINSERT INTO doctors VALUES ('alice', true), ('bob', true);\nINSERT 0 2\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 2.288,
+   "first_output_at": 2.29,
+   "done_at": 2.506,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 2.506,
+   "first_output_at": 2.507,
+   "done_at": 2.72,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "SELECT name, on_call FROM doctors WHERE on_call FOR UPDATE;",
+   "output": [
+    "SELECT name, on_call FROM doctors WHERE on_call FOR UPDATE;",
+    " name  | on_call ",
+    "-------+---------",
+    " alice | t",
+    " bob   | t",
+    "(2 rows)",
+    ""
+   ],
+   "sent_at": 2.72,
+   "first_output_at": 2.722,
+   "done_at": 2.941,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "SELECT name, on_call FROM doctors WHERE on_call FOR UPDATE;",
+   "output": [
+    "SELECT name, on_call FROM doctors WHERE on_call FOR UPDATE;",
+    " name  | on_call ",
+    "-------+---------",
+    " alice | t",
+    " bob   | t",
+    "(2 rows)",
+    ""
+   ],
+   "sent_at": 2.941,
+   "first_output_at": 2.942,
+   "waited": true,
+   "awaited_from": 8.469,
+   "done_at": 8.47,
+   "completed": true
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "UPDATE doctors SET on_call = false WHERE name = 'alice';",
+   "output": [
+    "UPDATE doctors SET on_call = false WHERE name = 'alice';",
+    "UPDATE 1"
+   ],
+   "sent_at": 7.943,
+   "first_output_at": 7.946,
+   "done_at": 8.176,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 8.176,
+   "first_output_at": 8.178,
+   "done_at": 8.469,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "result of step 4 is shown there",
+   "output": []
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "SELECT name, on_call FROM doctors ORDER BY name;",
+   "output": [
+    "SELECT name, on_call FROM doctors ORDER BY name;",
+    " name  | on_call ",
+    "-------+---------",
+    " alice | t",
+    " bob   | t",
+    "(2 rows)",
+    ""
+   ],
+   "sent_at": 8.47,
+   "first_output_at": 8.471,
+   "done_at": 8.779,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 9,
+   "brief": 9,
+   "session": "B",
+   "sql": "UPDATE doctors SET on_call = false WHERE name = 'bob';",
+   "output": [
+    "UPDATE doctors SET on_call = false WHERE name = 'bob';",
+    "UPDATE 1"
+   ],
+   "sent_at": 8.779,
+   "first_output_at": 8.781,
+   "done_at": 9.107,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 10,
+   "brief": 10,
+   "session": "B",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "ERROR:  40001: could not serialize access due to concurrent update"
+   ],
+   "sent_at": 9.108,
+   "first_output_at": 9.109,
+   "done_at": 9.434,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 11,
+   "brief": 11,
+   "session": "A",
+   "sql": "SELECT name, on_call FROM doctors ORDER BY name;",
+   "output": [
+    "SELECT name, on_call FROM doctors ORDER BY name;",
+    " name  | on_call ",
+    "-------+---------",
+    " alice | f",
+    " bob   | t",
+    "(2 rows)",
+    ""
+   ],
+   "sent_at": 9.434,
+   "first_output_at": 9.436,
+   "done_at": 9.758,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    1.8362994999988587,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.0672088999999687,
+    " ready "
+   ],
+   [
+    2.067367200001172,
+    "-------"
+   ],
+   [
+    2.0673868999983824,
+    "     1"
+   ],
+   [
+    2.067459099998814,
+    "(1 row)"
+   ],
+   [
+    2.067542599997978,
+    ""
+   ],
+   [
+    2.067667999999685,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.0677402000001166,
+    "@@DONE 0@@"
+   ],
+   [
+    2.2897486000001663,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    2.5056647999990673,
+    "BEGIN"
+   ],
+   [
+    2.5057741999989958,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    2.5058404999981576,
+    "@@DONE 1@@"
+   ],
+   [
+    2.7221122000009927,
+    "SELECT name, on_call FROM doctors WHERE on_call FOR UPDATE;"
+   ],
+   [
+    2.94018529999812,
+    " name  | on_call "
+   ],
+   [
+    2.9402355999991414,
+    "-------+---------"
+   ],
+   [
+    2.9403300999983912,
+    " alice | t"
+   ],
+   [
+    2.9404138999998395,
+    " bob   | t"
+   ],
+   [
+    2.940493300000526,
+    "(2 rows)"
+   ],
+   [
+    2.9405055999995966,
+    ""
+   ],
+   [
+    2.940544299999601,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    2.9405729999998584,
+    "@@DONE 3@@"
+   ],
+   [
+    7.945551299999352,
+    "UPDATE doctors SET on_call = false WHERE name = 'alice';"
+   ],
+   [
+    8.175963499998034,
+    "UPDATE 1"
+   ],
+   [
+    8.176030899998295,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    8.17615719999958,
+    "@@DONE 5@@"
+   ],
+   [
+    8.177776699998503,
+    "COMMIT;"
+   ],
+   [
+    8.468880000000354,
+    "COMMIT"
+   ],
+   [
+    8.46912760000123,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    8.469214299999294,
+    "@@DONE 6@@"
+   ],
+   [
+    9.435952100000577,
+    "SELECT name, on_call FROM doctors ORDER BY name;"
+   ],
+   [
+    9.757537299999967,
+    " name  | on_call "
+   ],
+   [
+    9.757634199999302,
+    "-------+---------"
+   ],
+   [
+    9.757724399998551,
+    " alice | f"
+   ],
+   [
+    9.757797700000083,
+    " bob   | t"
+   ],
+   [
+    9.757871499998146,
+    "(2 rows)"
+   ],
+   [
+    9.757885499999247,
+    ""
+   ],
+   [
+    9.757975100001204,
+    "\\echo @@DONE 11@@"
+   ],
+   [
+    9.75802610000028,
+    "@@DONE 11@@"
+   ],
+   [
+    9.761275699998805,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    2.0693453999992926,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.2876677999993262,
+    " ready "
+   ],
+   [
+    2.2878170000003593,
+    "-------"
+   ],
+   [
+    2.2878754000012123,
+    "     1"
+   ],
+   [
+    2.287930200000119,
+    "(1 row)"
+   ],
+   [
+    2.287944799998513,
+    ""
+   ],
+   [
+    2.287999199998012,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.2880375999993703,
+    "@@DONE 0@@"
+   ],
+   [
+    2.507434999999532,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    2.720032999997784,
+    "BEGIN"
+   ],
+   [
+    2.7201843000002555,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    2.720258499997726,
+    "@@DONE 2@@"
+   ],
+   [
+    2.9424715999994078,
+    "SELECT name, on_call FROM doctors WHERE on_call FOR UPDATE;"
+   ],
+   [
+    8.469330699997954,
+    " name  | on_call "
+   ],
+   [
+    8.469418500000756,
+    "-------+---------"
+   ],
+   [
+    8.469487599999411,
+    " alice | t"
+   ],
+   [
+    8.469524100000854,
+    " bob   | t"
+   ],
+   [
+    8.46954999999798,
+    "(2 rows)"
+   ],
+   [
+    8.46956389999832,
+    ""
+   ],
+   [
+    8.469593800000439,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    8.469615999998496,
+    "@@DONE 4@@"
+   ],
+   [
+    8.471119999998336,
+    "SELECT name, on_call FROM doctors ORDER BY name;"
+   ],
+   [
+    8.778376999998727,
+    " name  | on_call "
+   ],
+   [
+    8.778492099998402,
+    "-------+---------"
+   ],
+   [
+    8.778559999998834,
+    " alice | t"
+   ],
+   [
+    8.778610999997909,
+    " bob   | t"
+   ],
+   [
+    8.778642299999774,
+    "(2 rows)"
+   ],
+   [
+    8.778649899999436,
+    ""
+   ],
+   [
+    8.778708400001051,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    8.77874299999894,
+    "@@DONE 8@@"
+   ],
+   [
+    8.78055509999831,
+    "UPDATE doctors SET on_call = false WHERE name = 'bob';"
+   ],
+   [
+    9.107283699999243,
+    "UPDATE 1"
+   ],
+   [
+    9.107391499997902,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    9.107465799999773,
+    "@@DONE 9@@"
+   ],
+   [
+    9.108956000000035,
+    "COMMIT;"
+   ],
+   [
+    9.433797999998205,
+    "ERROR:  40001: could not serialize access due to concurrent update"
+   ],
+   [
+    9.433932699997968,
+    "\\echo @@DONE 10@@"
+   ],
+   [
+    9.434042699998827,
+    "@@DONE 10@@"
+   ],
+   [
+    9.99045760000081,
+    "\\q"
+   ]
+  ]
+ }
+}

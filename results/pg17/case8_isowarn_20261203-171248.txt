@@ -1,0 +1,16 @@
+# case8 IsoWarn.java
+# target: pg17
+# run at: 2026-12-03 17:12:48 JST (2026-12-03T08:12:48Z)
+# jdk image: eclipse-temurin:21-jdk (eclipse-temurin@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0)
+# driver: postgresql-42.7.15.jar
+
+openjdk version "21.0.13.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+connection(after setTransactionIsolation): no warnings
+statement(SELECT 1): no warnings
+SHOW transaction_isolation = serializable
+connection(after first statement): no warnings
+getTransactionIsolation() = 8 (8=SERIALIZABLE, 4=REPEATABLE_READ, 2=READ_COMMITTED)
+
+# exit code: 0

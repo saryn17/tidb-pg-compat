@@ -1,0 +1,15 @@
+# probe_droptype
+# target: pg17
+# run at: 2026-12-03 17:32:38 JST (2026-12-03T08:32:38Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+DROP TYPE IF EXISTS pgcompat_no_such_type;
+NOTICE:  00000: type "pgcompat_no_such_type" does not exist, skipping
+LOCATION:  does_not_exist_skipping, dropcmds.c:521
+DROP TYPE
+DROP TABLE IF EXISTS pgcompat_no_such_table;
+NOTICE:  00000: table "pgcompat_no_such_table" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1450
+DROP TABLE
+
+# psql exit code: 0

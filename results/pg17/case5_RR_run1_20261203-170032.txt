@@ -1,0 +1,58 @@
+# case5 REPEATABLE READ run 1/1
+# target: pg17
+# run at: 2026-12-03 17:00:31 JST (2026-12-03T08:00:31Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## case5 / REPEATABLE READ  (wait threshold 5.0s)
+## step numbers follow the brief's table; times are seconds since both sessions started
+
+step  1 A  [sent   0.686s, done   0.694s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   0.695s, done   0.700s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  3 A  [sent   0.700s, done   0.704s]
+        | SELECT count(*) FROM doctors WHERE on_call;
+        |  count 
+        | -------
+        |      2
+        | (1 row)
+        | 
+step  4 B  [sent   0.705s, done   0.709s]
+        | SELECT count(*) FROM doctors WHERE on_call;
+        |  count 
+        | -------
+        |      2
+        | (1 row)
+        | 
+step  5 A  [sent   0.709s, done   0.717s]
+        | UPDATE doctors SET on_call = false WHERE name = 'alice';
+        | UPDATE 1
+step  6 B  [sent   0.717s, done   0.722s]
+        | UPDATE doctors SET on_call = false WHERE name = 'bob';
+        | UPDATE 1
+step  7 A  [sent   0.722s, done   0.729s]
+        | COMMIT;
+        | COMMIT
+step  8 B  [sent   0.729s, done   0.734s]
+        | COMMIT;
+        | COMMIT
+step  9 A  [sent   0.734s, done   0.737s]
+        | SELECT * FROM doctors;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | f
+        |  bob   | f
+        | (2 rows)
+        | 
+
+## prep
+DROP TABLE IF EXISTS doctors;
+DROP TABLE
+CREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);
+CREATE TABLE
+INSERT INTO doctors VALUES ('alice', true), ('bob', true);
+INSERT 0 2
+
+# psql exit code: 0

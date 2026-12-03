@@ -1,0 +1,440 @@
+{
+ "target": "pg17",
+ "scenario": "case7-2",
+ "level": "REPEATABLE READ",
+ "block_seconds": 5.0,
+ "prep_output": "DROP TABLE IF EXISTS accounts;\nDROP TABLE\nCREATE TABLE accounts (id INT PRIMARY KEY, balance INT NOT NULL);\nCREATE TABLE\nINSERT INTO accounts VALUES (1, 100);\nINSERT 0 1\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 0.637,
+   "first_output_at": 0.639,
+   "done_at": 0.639,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+   "output": [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;",
+    "BEGIN"
+   ],
+   "sent_at": 0.639,
+   "first_output_at": 0.641,
+   "done_at": 0.641,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "SELECT balance FROM accounts WHERE id = 1;",
+   "output": [
+    "SELECT balance FROM accounts WHERE id = 1;",
+    " balance ",
+    "---------",
+    "     100",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 0.642,
+   "first_output_at": 0.643,
+   "done_at": 0.645,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "SELECT balance FROM accounts WHERE id = 1;",
+   "output": [
+    "SELECT balance FROM accounts WHERE id = 1;",
+    " balance ",
+    "---------",
+    "     100",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 0.645,
+   "first_output_at": 0.653,
+   "done_at": 0.654,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "UPDATE accounts SET balance = balance - 10 WHERE id = 1;",
+   "output": [
+    "UPDATE accounts SET balance = balance - 10 WHERE id = 1;",
+    "UPDATE 1"
+   ],
+   "sent_at": 0.654,
+   "first_output_at": 0.656,
+   "done_at": 0.657,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "B",
+   "sql": "UPDATE accounts SET balance = balance - 20 WHERE id = 1;",
+   "output": [
+    "UPDATE accounts SET balance = balance - 20 WHERE id = 1;",
+    "ERROR:  40001: could not serialize access due to concurrent update",
+    "LOCATION:  ExecUpdate, nodeModifyTable.c:2423"
+   ],
+   "sent_at": 0.657,
+   "first_output_at": 0.658,
+   "waited": true,
+   "awaited_from": 5.673,
+   "done_at": 5.673,
+   "completed": true
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 5.658,
+   "first_output_at": 5.661,
+   "done_at": 5.673,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "@AWAIT",
+   "note": "result of step 6 is shown there",
+   "output": []
+  },
+  {
+   "n": 9,
+   "brief": 8,
+   "session": "B",
+   "sql": "ROLLBACK;",
+   "output": [
+    "ROLLBACK;",
+    "ROLLBACK"
+   ],
+   "sent_at": 5.673,
+   "first_output_at": 5.675,
+   "done_at": 5.676,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 10,
+   "brief": 9,
+   "session": "A",
+   "sql": "SELECT balance FROM accounts WHERE id = 1;",
+   "output": [
+    "SELECT balance FROM accounts WHERE id = 1;",
+    " balance ",
+    "---------",
+    "      90",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 5.676,
+   "first_output_at": 5.678,
+   "done_at": 5.679,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    0.5872307999998156,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.5874240000011923,
+    " ready "
+   ],
+   [
+    0.5875063999992562,
+    "-------"
+   ],
+   [
+    0.5875239999986661,
+    "     1"
+   ],
+   [
+    0.5876232000009622,
+    "(1 row)"
+   ],
+   [
+    0.587684199999785,
+    ""
+   ],
+   [
+    0.5877094999996189,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.5878050999999687,
+    "@@DONE 0@@"
+   ],
+   [
+    0.6388570000017353,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    0.6390893999996479,
+    "BEGIN"
+   ],
+   [
+    0.6391603000010946,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    0.6392291000011028,
+    "@@DONE 1@@"
+   ],
+   [
+    0.6433409999990545,
+    "SELECT balance FROM accounts WHERE id = 1;"
+   ],
+   [
+    0.6448326999998244,
+    " balance "
+   ],
+   [
+    0.6449190999992425,
+    "---------"
+   ],
+   [
+    0.6450164999987464,
+    "     100"
+   ],
+   [
+    0.6451058999991801,
+    "(1 row)"
+   ],
+   [
+    0.6451538000001165,
+    ""
+   ],
+   [
+    0.6452295999988564,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    0.6453341000014916,
+    "@@DONE 3@@"
+   ],
+   [
+    0.6555789000012737,
+    "UPDATE accounts SET balance = balance - 10 WHERE id = 1;"
+   ],
+   [
+    0.656530100000964,
+    "UPDATE 1"
+   ],
+   [
+    0.6566271000010602,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    0.656709700000647,
+    "@@DONE 5@@"
+   ],
+   [
+    5.660988499999803,
+    "COMMIT;"
+   ],
+   [
+    5.672650100001192,
+    "COMMIT"
+   ],
+   [
+    5.672830100000283,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    5.672931900000549,
+    "@@DONE 7@@"
+   ],
+   [
+    5.678048199999466,
+    "SELECT balance FROM accounts WHERE id = 1;"
+   ],
+   [
+    5.678562299999612,
+    " balance "
+   ],
+   [
+    5.678620499998942,
+    "---------"
+   ],
+   [
+    5.678636399999959,
+    "      90"
+   ],
+   [
+    5.678691799999797,
+    "(1 row)"
+   ],
+   [
+    5.6786998999996285,
+    ""
+   ],
+   [
+    5.678764399999636,
+    "\\echo @@DONE 10@@"
+   ],
+   [
+    5.6788058999991335,
+    "@@DONE 10@@"
+   ],
+   [
+    5.68100670000058,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    0.6365501000000222,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    0.63679509999929,
+    " ready "
+   ],
+   [
+    0.6369255999998131,
+    "-------"
+   ],
+   [
+    0.6370109000017692,
+    "     1"
+   ],
+   [
+    0.6370353999991494,
+    "(1 row)"
+   ],
+   [
+    0.6371058000004268,
+    ""
+   ],
+   [
+    0.6372322999995959,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    0.6372761999991781,
+    "@@DONE 0@@"
+   ],
+   [
+    0.6408081000008679,
+    "BEGIN ISOLATION LEVEL REPEATABLE READ;"
+   ],
+   [
+    0.6412416999992274,
+    "BEGIN"
+   ],
+   [
+    0.6414069999991625,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    0.6414801999999327,
+    "@@DONE 2@@"
+   ],
+   [
+    0.6526326999992307,
+    "SELECT balance FROM accounts WHERE id = 1;"
+   ],
+   [
+    0.6532971000015095,
+    " balance "
+   ],
+   [
+    0.6533893000014359,
+    "---------"
+   ],
+   [
+    0.6534764999996696,
+    "     100"
+   ],
+   [
+    0.653553500000271,
+    "(1 row)"
+   ],
+   [
+    0.6535708000010345,
+    ""
+   ],
+   [
+    0.6536393999995198,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    0.6537064000003738,
+    "@@DONE 4@@"
+   ],
+   [
+    0.6584245000012743,
+    "UPDATE accounts SET balance = balance - 20 WHERE id = 1;"
+   ],
+   [
+    5.673053499998787,
+    "ERROR:  40001: could not serialize access due to concurrent update"
+   ],
+   [
+    5.673148400001082,
+    "LOCATION:  ExecUpdate, nodeModifyTable.c:2423"
+   ],
+   [
+    5.673207300002105,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    5.673243500001263,
+    "@@DONE 6@@"
+   ],
+   [
+    5.675410200001352,
+    "ROLLBACK;"
+   ],
+   [
+    5.675622999999177,
+    "ROLLBACK"
+   ],
+   [
+    5.675709600000118,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    5.675766000000294,
+    "@@DONE 9@@"
+   ],
+   [
+    5.999915799999144,
+    "\\q"
+   ]
+  ]
+ }
+}

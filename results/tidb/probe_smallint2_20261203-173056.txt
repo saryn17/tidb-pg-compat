@@ -1,0 +1,23 @@
+# probe_smallint2
+# target: tidb
+# run at: 2026-12-03 17:30:52 JST (2026-12-03T08:30:52Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+SELECT pg_typeof(32768::smallint), pg_typeof(32767::smallint + 1::smallint);
+ pg_typeof | pg_typeof 
+-----------+-----------
+ integer   | integer
+(1 row)
+
+INSERT INTO t_smallint2 VALUES (7, 32768::smallint);
+ERROR:  22003: smallint out of range
+INSERT INTO t_smallint2 SELECT 8, 32767::smallint + 1::smallint;
+ERROR:  22003: smallint out of range
+SELECT id, v, pg_typeof(v) FROM t_smallint2 ORDER BY id;
+ id |   v   | pg_typeof 
+----+-------+-----------
+  1 | 32767 | smallint
+(1 row)
+
+
+# psql exit code: 0

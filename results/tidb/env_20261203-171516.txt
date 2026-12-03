@@ -1,0 +1,23 @@
+# env
+# target: tidb
+# run at: 2026-12-03 17:15:13 JST (2026-12-03T08:15:13Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+SELECT version(); SHOW server_version; SHOW default_transaction_isolation;
+                                       version                                        
+--------------------------------------------------------------------------------------
+ PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+(1 row)
+
+ server_version 
+----------------
+ 17.0
+(1 row)
+
+ default_transaction_isolation 
+-------------------------------
+ read committed
+(1 row)
+
+
+# psql exit code: 0

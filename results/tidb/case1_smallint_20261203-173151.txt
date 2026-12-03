@@ -1,0 +1,37 @@
+# case1_smallint (sql/case1_smallint.sql)
+# target: tidb
+# run at: 2026-12-03 17:31:46 JST (2026-12-03T08:31:46Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+DROP TABLE IF EXISTS t_smallint;
+DROP TABLE
+CREATE TABLE t_smallint (v SMALLINT);
+CREATE TABLE
+INSERT INTO t_smallint VALUES (32767);
+INSERT 0 1
+INSERT INTO t_smallint VALUES (32768);
+ERROR:  22003: smallint out of range
+INSERT INTO t_smallint VALUES (-32769);
+ERROR:  22003: smallint out of range
+SELECT v FROM t_smallint ORDER BY v;
+   v   
+-------
+ 32767
+(1 row)
+
+SELECT v, pg_typeof(v) FROM t_smallint;
+   v   | pg_typeof 
+-------+-----------
+ 32767 | smallint
+(1 row)
+
+SELECT column_name, data_type
+FROM information_schema.columns
+WHERE table_name = 't_smallint';
+ column_name | data_type 
+-------------+-----------
+ v           | smallint
+(1 row)
+
+
+# psql exit code: 0

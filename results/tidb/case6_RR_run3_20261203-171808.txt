@@ -1,0 +1,50 @@
+# case6 REPEATABLE READ run 3/3
+# target: tidb
+# run at: 2026-12-03 17:18:07 JST (2026-12-03T08:18:07Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## case6 / REPEATABLE READ  (wait threshold 5.0s)
+## step numbers follow the brief's table; times are seconds since both sessions started
+
+step  1 A  [sent   2.513s, done   2.719s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   2.719s, done   2.987s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  3 A  [sent   2.987s, done   3.306s]
+        | SELECT name FROM doctors WHERE on_call FOR UPDATE;
+        |  name  
+        | -------
+        |  alice
+        |  bob
+        | (2 rows)
+        | 
+step  4 B  [sent   3.307s, done   8.793s]  WAITED (no reply within threshold)
+        | SELECT name FROM doctors WHERE on_call FOR UPDATE;
+        |  name  
+        | -------
+        |  alice
+        |  bob
+        | (2 rows)
+        | 
+step  5 A  [sent   8.312s, done   8.567s]
+        | UPDATE doctors SET on_call = false WHERE name = 'alice';
+        | UPDATE 1
+step  6 A  [sent   8.567s, done   8.778s]
+        | COMMIT;
+        | COMMIT
+step  7 B  (record) result of step 4 is shown there
+step  8 B  [sent   8.793s, done   9.067s]
+        | ROLLBACK;
+        | ROLLBACK
+
+## prep
+DROP TABLE IF EXISTS doctors;
+DROP TABLE
+CREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);
+CREATE TABLE
+INSERT INTO doctors VALUES ('alice', true), ('bob', true);
+INSERT 0 2
+
+# psql exit code: 0

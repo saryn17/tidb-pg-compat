@@ -1,0 +1,9 @@
+# connection values (password) stay local
+.env
+*.env
+
+# local notes (brief, plan, handoff)
+.work/
+
+__pycache__/
+java/lib/

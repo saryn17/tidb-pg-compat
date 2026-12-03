@@ -1,0 +1,23 @@
+# env
+# target: pg17
+# run at: 2026-12-03 16:59:25 JST (2026-12-03T07:59:25Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+SELECT version(); SHOW server_version; SHOW default_transaction_isolation;
+                                                       version                                                        
+----------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+(1 row)
+
+         server_version          
+---------------------------------
+ 17.12 (Debian 17.12-1.pgdg13+1)
+(1 row)
+
+ default_transaction_isolation 
+-------------------------------
+ read committed
+(1 row)
+
+
+# psql exit code: 0

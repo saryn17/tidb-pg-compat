@@ -1,0 +1,68 @@
+# case6-detail READ COMMITTED run 2/3
+# target: tidb
+# run at: 2026-12-03 17:26:13 JST (2026-12-03T08:26:13Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## case6-detail / READ COMMITTED  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since both sessions started
+
+step  1 A  [sent   2.203s, done   2.413s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  2 B  [sent   2.413s, done   2.642s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  3 A  [sent   2.642s, done   2.867s]
+        | SELECT name, on_call FROM doctors WHERE on_call FOR UPDATE;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | t
+        |  bob   | t
+        | (2 rows)
+        | 
+step  4 B  [sent   2.867s, done   8.547s]  WAITED (no reply within threshold)
+        | SELECT name, on_call FROM doctors WHERE on_call FOR UPDATE;
+        |  name | on_call 
+        | ------+---------
+        |  bob  | t
+        | (1 row)
+        | 
+step  5 A  [sent   7.869s, done   8.237s]
+        | UPDATE doctors SET on_call = false WHERE name = 'alice';
+        | UPDATE 1
+step  6 A  [sent   8.237s, done   8.547s]
+        | COMMIT;
+        | COMMIT
+step  7 B  (record) result of step 4 is shown there
+step  8 B  [sent   8.547s, done   8.783s]
+        | SELECT name, on_call FROM doctors ORDER BY name;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | f
+        |  bob   | t
+        | (2 rows)
+        | 
+step  9 B  [sent   8.783s, done   9.002s]
+        | UPDATE doctors SET on_call = false WHERE name = 'bob';
+        | UPDATE 1
+step 10 B  [sent   9.002s, done   9.224s]
+        | COMMIT;
+        | COMMIT
+step 11 A  [sent   9.224s, done   9.438s]
+        | SELECT name, on_call FROM doctors ORDER BY name;
+        |  name  | on_call 
+        | -------+---------
+        |  alice | f
+        |  bob   | f
+        | (2 rows)
+        | 
+
+## prep
+DROP TABLE IF EXISTS doctors;
+DROP TABLE
+CREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);
+CREATE TABLE
+INSERT INTO doctors VALUES ('alice', true), ('bob', true);
+INSERT 0 2
+
+# psql exit code: 0

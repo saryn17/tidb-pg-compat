@@ -1,0 +1,58 @@
+# case7-1 READ COMMITTED run 2/3
+# target: tidb
+# run at: 2026-12-03 17:19:55 JST (2026-12-03T08:19:55Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## case7-1 / READ COMMITTED  (wait threshold 5.0s)
+## step numbers follow the brief's table; times are seconds since both sessions started
+
+step  1 A  [sent   2.369s, done   2.592s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  2 B  [sent   2.592s, done   2.789s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  3 A  [sent   2.789s, done   3.028s]
+        | SELECT balance FROM accounts WHERE id = 1;
+        |  balance 
+        | ---------
+        |      100
+        | (1 row)
+        | 
+step  4 B  [sent   3.028s, done   3.248s]
+        | SELECT balance FROM accounts WHERE id = 1;
+        |  balance 
+        | ---------
+        |      100
+        | (1 row)
+        | 
+step  5 A  [sent   3.248s, done   3.632s]
+        | UPDATE accounts SET balance = 90 WHERE id = 1;
+        | UPDATE 1
+step  6 B  [sent   3.632s, done   8.858s]  WAITED (no reply within threshold)
+        | UPDATE accounts SET balance = 80 WHERE id = 1;
+        | UPDATE 1
+step  7 A  [sent   8.637s, done   8.858s]
+        | COMMIT;
+        | COMMIT
+step  8 B  (record) result of step 6 is shown there
+step  8 B  [sent   8.858s, done   9.070s]
+        | COMMIT;
+        | COMMIT
+step  9 A  [sent   9.071s, done   9.393s]
+        | SELECT balance FROM accounts WHERE id = 1;
+        |  balance 
+        | ---------
+        |       80
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS accounts;
+DROP TABLE
+CREATE TABLE accounts (id INT PRIMARY KEY, balance INT NOT NULL);
+CREATE TABLE
+INSERT INTO accounts VALUES (1, 100);
+INSERT 0 1
+
+# psql exit code: 0

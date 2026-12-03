@@ -1,0 +1,59 @@
+# probe_smallint (sql/probe_smallint.sql)
+# target: tidb
+# run at: 2026-12-03 17:30:36 JST (2026-12-03T08:30:36Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- Not in the brief. Case 1 follow-up: the TiDB docs say the SMALLINT range is not enforced,
+-- but case1 rejected 32768 and -32769. Try other paths a value can reach the column by.
+DROP TABLE IF EXISTS t_smallint2;
+NOTICE:  00000: table "t_smallint2" does not exist, skipping
+DROP TABLE
+CREATE TABLE t_smallint2 (id INT PRIMARY KEY, v SMALLINT);
+CREATE TABLE
+INSERT INTO t_smallint2 VALUES (1, 32767);
+INSERT 0 1
+-- arithmetic on the stored value
+UPDATE t_smallint2 SET v = v + 1 WHERE id = 1;
+ERROR:  22003: smallint out of range
+-- an INT-typed expression
+INSERT INTO t_smallint2 VALUES (2, 32768::int);
+ERROR:  22003: smallint out of range
+-- INSERT ... SELECT
+INSERT INTO t_smallint2 SELECT 3, 40000;
+ERROR:  22003: smallint out of range
+-- a text literal
+INSERT INTO t_smallint2 VALUES (4, '32768');
+ERROR:  22003: smallint out of range
+-- a BIGINT-typed expression
+INSERT INTO t_smallint2 VALUES (5, 2147483648::bigint);
+ERROR:  22003: integer out of range
+-- COPY
+COPY t_smallint2 (id, v) FROM STDIN;
+ERROR:  22003: smallint out of range
+-- casts and arithmetic without a table
+SELECT 32768::smallint;
+ int2  
+-------
+ 32768
+(1 row)
+
+SELECT CAST(-32769 AS smallint);
+  int2  
+--------
+ -32769
+(1 row)
+
+SELECT 32767::smallint + 1::smallint;
+ ?column? 
+----------
+    32768
+(1 row)
+
+SELECT id, v, pg_typeof(v) FROM t_smallint2 ORDER BY id;
+ id |   v   | pg_typeof 
+----+-------+-----------
+  1 | 32767 | smallint
+(1 row)
+
+
+# psql exit code: 0

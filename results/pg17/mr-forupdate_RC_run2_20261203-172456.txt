@@ -1,0 +1,57 @@
+# mr-forupdate READ COMMITTED run 2/3
+# target: pg17
+# run at: 2026-12-03 17:24:56 JST (2026-12-03T08:24:56Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## mr-forupdate / READ COMMITTED  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since both sessions started
+
+step  1 A  [sent   0.640s, done   0.642s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  2 B  [sent   0.642s, done   0.644s]
+        | BEGIN ISOLATION LEVEL READ COMMITTED;
+        | BEGIN
+step  3 A  [sent   0.644s, done   0.648s]
+        | UPDATE t_lock SET v = 1 WHERE id = 1;
+        | UPDATE 1
+step  4 B  [sent   0.648s, done   5.662s]  WAITED (no reply within threshold)
+        | SELECT id, v FROM t_lock WHERE v = 0 FOR UPDATE;
+        |  id | v 
+        | ----+---
+        | (0 rows)
+        | 
+step  5 A  [sent   5.658s, done   5.662s]
+        | COMMIT;
+        | COMMIT
+step  6 B  (record) result of step 4 is shown there
+step  7 B  [sent   5.662s, done   5.665s]
+        | SELECT id, v FROM t_lock;
+        |  id | v 
+        | ----+---
+        |   1 | 1
+        | (1 row)
+        | 
+step  8 B  [sent   5.665s, done   5.667s]
+        | UPDATE t_lock SET v = v + 10 WHERE id = 1;
+        | UPDATE 1
+step  9 B  [sent   5.667s, done   5.670s]
+        | COMMIT;
+        | COMMIT
+step 10 A  [sent   5.670s, done   5.672s]
+        | SELECT id, v FROM t_lock;
+        |  id | v  
+        | ----+----
+        |   1 | 11
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS t_lock;
+DROP TABLE
+CREATE TABLE t_lock (id INT PRIMARY KEY, v INT NOT NULL);
+CREATE TABLE
+INSERT INTO t_lock VALUES (1, 0);
+INSERT 0 1
+
+# psql exit code: 0

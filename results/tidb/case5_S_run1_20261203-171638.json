@@ -1,0 +1,441 @@
+{
+ "target": "tidb",
+ "scenario": "case5",
+ "level": "SERIALIZABLE",
+ "block_seconds": 5.0,
+ "prep_output": "DROP TABLE IF EXISTS doctors;\nNOTICE:  00000: table \"doctors\" does not exist, skipping\nDROP TABLE\nCREATE TABLE doctors (name TEXT PRIMARY KEY, on_call BOOLEAN NOT NULL);\nCREATE TABLE\nINSERT INTO doctors VALUES ('alice', true), ('bob', true);\nINSERT 0 2\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL SERIALIZABLE;",
+   "output": [
+    "BEGIN ISOLATION LEVEL SERIALIZABLE;",
+    "WARNING:  01000: SERIALIZABLE has been downgraded to REPEATABLE READ",
+    "BEGIN"
+   ],
+   "sent_at": 3.032,
+   "first_output_at": 3.034,
+   "done_at": 3.345,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL SERIALIZABLE;",
+   "output": [
+    "BEGIN ISOLATION LEVEL SERIALIZABLE;",
+    "WARNING:  01000: SERIALIZABLE has been downgraded to REPEATABLE READ",
+    "BEGIN"
+   ],
+   "sent_at": 3.345,
+   "first_output_at": 3.347,
+   "done_at": 3.57,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "SELECT count(*) FROM doctors WHERE on_call;",
+   "output": [
+    "SELECT count(*) FROM doctors WHERE on_call;",
+    " count ",
+    "-------",
+    "     2",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 3.57,
+   "first_output_at": 3.571,
+   "done_at": 3.828,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "B",
+   "sql": "SELECT count(*) FROM doctors WHERE on_call;",
+   "output": [
+    "SELECT count(*) FROM doctors WHERE on_call;",
+    " count ",
+    "-------",
+    "     2",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 3.828,
+   "first_output_at": 3.83,
+   "done_at": 4.145,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "UPDATE doctors SET on_call = false WHERE name = 'alice';",
+   "output": [
+    "UPDATE doctors SET on_call = false WHERE name = 'alice';",
+    "UPDATE 1"
+   ],
+   "sent_at": 4.145,
+   "first_output_at": 4.148,
+   "done_at": 4.463,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "B",
+   "sql": "UPDATE doctors SET on_call = false WHERE name = 'bob';",
+   "output": [
+    "UPDATE doctors SET on_call = false WHERE name = 'bob';",
+    "UPDATE 1"
+   ],
+   "sent_at": 4.463,
+   "first_output_at": 4.465,
+   "done_at": 4.69,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 4.69,
+   "first_output_at": 4.693,
+   "done_at": 4.945,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 4.945,
+   "first_output_at": 4.948,
+   "done_at": 5.266,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 9,
+   "brief": 9,
+   "session": "A",
+   "sql": "SELECT * FROM doctors;",
+   "output": [
+    "SELECT * FROM doctors;",
+    " name  | on_call ",
+    "-------+---------",
+    " alice | f",
+    " bob   | f",
+    "(2 rows)",
+    ""
+   ],
+   "sent_at": 5.266,
+   "first_output_at": 5.267,
+   "done_at": 5.576,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "A": [
+   [
+    2.4736874000009266,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.6946422000000894,
+    " ready "
+   ],
+   [
+    2.6946872000007716,
+    "-------"
+   ],
+   [
+    2.6948152000004484,
+    "     1"
+   ],
+   [
+    2.6949175000008836,
+    "(1 row)"
+   ],
+   [
+    2.6949363999992784,
+    ""
+   ],
+   [
+    2.6950047999998787,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.6950207999980194,
+    "@@DONE 0@@"
+   ],
+   [
+    3.034036199998809,
+    "BEGIN ISOLATION LEVEL SERIALIZABLE;"
+   ],
+   [
+    3.3448991000004753,
+    "WARNING:  01000: SERIALIZABLE has been downgraded to REPEATABLE READ"
+   ],
+   [
+    3.345030599997699,
+    "BEGIN"
+   ],
+   [
+    3.345123999999487,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    3.345148100001097,
+    "@@DONE 1@@"
+   ],
+   [
+    3.5711315000007744,
+    "SELECT count(*) FROM doctors WHERE on_call;"
+   ],
+   [
+    3.8277312999998685,
+    " count "
+   ],
+   [
+    3.827871099998447,
+    "-------"
+   ],
+   [
+    3.82793859999947,
+    "     2"
+   ],
+   [
+    3.827952699997695,
+    "(1 row)"
+   ],
+   [
+    3.8279903000002378,
+    ""
+   ],
+   [
+    3.828051599997707,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    3.828077599999233,
+    "@@DONE 3@@"
+   ],
+   [
+    4.147685799998726,
+    "UPDATE doctors SET on_call = false WHERE name = 'alice';"
+   ],
+   [
+    4.46277999999802,
+    "UPDATE 1"
+   ],
+   [
+    4.462839799998619,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    4.4628649999976915,
+    "@@DONE 5@@"
+   ],
+   [
+    4.692537299997639,
+    "COMMIT;"
+   ],
+   [
+    4.945124699999724,
+    "COMMIT"
+   ],
+   [
+    4.945235499999399,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    4.9452550999994855,
+    "@@DONE 7@@"
+   ],
+   [
+    5.267311399999016,
+    "SELECT * FROM doctors;"
+   ],
+   [
+    5.5750693999980285,
+    " name  | on_call "
+   ],
+   [
+    5.575215400000161,
+    "-------+---------"
+   ],
+   [
+    5.575297899998986,
+    " alice | f"
+   ],
+   [
+    5.575344699998823,
+    " bob   | f"
+   ],
+   [
+    5.5753624999997555,
+    "(2 rows)"
+   ],
+   [
+    5.575430099997902,
+    ""
+   ],
+   [
+    5.575497199999518,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    5.5755290999986755,
+    "@@DONE 9@@"
+   ],
+   [
+    5.57930209999904,
+    "\\q"
+   ]
+  ],
+  "B": [
+   [
+    2.6973718000008375,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    3.0311806999998225,
+    " ready "
+   ],
+   [
+    3.0313133999989077,
+    "-------"
+   ],
+   [
+    3.0315085000002,
+    "     1"
+   ],
+   [
+    3.031623099999706,
+    "(1 row)"
+   ],
+   [
+    3.0316980999996304,
+    ""
+   ],
+   [
+    3.0317938000007416,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    3.0319312999999966,
+    "@@DONE 0@@"
+   ],
+   [
+    3.347357099999499,
+    "BEGIN ISOLATION LEVEL SERIALIZABLE;"
+   ],
+   [
+    3.563925800001016,
+    "WARNING:  01000: SERIALIZABLE has been downgraded to REPEATABLE READ"
+   ],
+   [
+    3.5694861999982095,
+    "BEGIN"
+   ],
+   [
+    3.56956480000008,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    3.5696361000009347,
+    "@@DONE 2@@"
+   ],
+   [
+    3.830024799997773,
+    "SELECT count(*) FROM doctors WHERE on_call;"
+   ],
+   [
+    4.144689199998538,
+    " count "
+   ],
+   [
+    4.144828899999993,
+    "-------"
+   ],
+   [
+    4.14485810000042,
+    "     2"
+   ],
+   [
+    4.1449623000007705,
+    "(1 row)"
+   ],
+   [
+    4.1449861000000965,
+    ""
+   ],
+   [
+    4.145097199998418,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    4.145183799999359,
+    "@@DONE 4@@"
+   ],
+   [
+    4.465130199998384,
+    "UPDATE doctors SET on_call = false WHERE name = 'bob';"
+   ],
+   [
+    4.689625200000592,
+    "UPDATE 1"
+   ],
+   [
+    4.689806800000952,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    4.689833299999009,
+    "@@DONE 6@@"
+   ],
+   [
+    4.947672999998758,
+    "COMMIT;"
+   ],
+   [
+    5.265373999998701,
+    "COMMIT"
+   ],
+   [
+    5.265503399998124,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    5.2655470999998215,
+    "@@DONE 8@@"
+   ],
+   [
+    5.841438200000994,
+    "\\q"
+   ]
+  ]
+ }
+}

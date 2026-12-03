@@ -1,0 +1,37 @@
+# case4_serializable (sql/case4_serializable.sql)
+# target: tidb
+# run at: 2026-12-03 17:32:04 JST (2026-12-03T08:32:04Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+BEGIN ISOLATION LEVEL SERIALIZABLE;
+WARNING:  01000: SERIALIZABLE has been downgraded to REPEATABLE READ
+BEGIN
+SHOW transaction_isolation;
+ transaction_isolation 
+-----------------------
+ repeatable read
+(1 row)
+
+COMMIT;
+COMMIT
+SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+WARNING:  01000: SERIALIZABLE has been downgraded to REPEATABLE READ
+SET
+SHOW default_transaction_isolation;
+ default_transaction_isolation 
+-------------------------------
+ repeatable read
+(1 row)
+
+BEGIN;
+BEGIN
+SHOW transaction_isolation;
+ transaction_isolation 
+-----------------------
+ repeatable read
+(1 row)
+
+COMMIT;
+COMMIT
+
+# psql exit code: 0

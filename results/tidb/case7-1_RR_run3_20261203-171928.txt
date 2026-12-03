@@ -1,0 +1,58 @@
+# case7-1 REPEATABLE READ run 3/3
+# target: tidb
+# run at: 2026-12-03 17:19:28 JST (2026-12-03T08:19:28Z)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## case7-1 / REPEATABLE READ  (wait threshold 5.0s)
+## step numbers follow the brief's table; times are seconds since both sessions started
+
+step  1 A  [sent   2.514s, done   2.725s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   2.725s, done   2.953s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  3 A  [sent   2.953s, done   3.274s]
+        | SELECT balance FROM accounts WHERE id = 1;
+        |  balance 
+        | ---------
+        |      100
+        | (1 row)
+        | 
+step  4 B  [sent   3.274s, done   3.496s]
+        | SELECT balance FROM accounts WHERE id = 1;
+        |  balance 
+        | ---------
+        |      100
+        | (1 row)
+        | 
+step  5 A  [sent   3.496s, done   3.750s]
+        | UPDATE accounts SET balance = 90 WHERE id = 1;
+        | UPDATE 1
+step  6 B  [sent   3.750s, done   9.037s]  WAITED (no reply within threshold)
+        | UPDATE accounts SET balance = 80 WHERE id = 1;
+        | UPDATE 1
+step  7 A  [sent   8.751s, done   9.037s]
+        | COMMIT;
+        | COMMIT
+step  8 B  (record) result of step 6 is shown there
+step  8 B  [sent   9.037s, done   9.338s]
+        | COMMIT;
+        | ERROR:  40001: could not serialize access due to concurrent update
+step  9 A  [sent   9.338s, done   9.559s]
+        | SELECT balance FROM accounts WHERE id = 1;
+        |  balance 
+        | ---------
+        |       90
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS accounts;
+DROP TABLE
+CREATE TABLE accounts (id INT PRIMARY KEY, balance INT NOT NULL);
+CREATE TABLE
+INSERT INTO accounts VALUES (1, 100);
+INSERT 0 1
+
+# psql exit code: 0

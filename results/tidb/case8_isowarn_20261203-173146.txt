@@ -1,0 +1,16 @@
+# case8 IsoWarn.java
+# target: tidb
+# run at: 2026-12-03 17:31:46 JST (2026-12-03T08:31:46Z)
+# jdk image: eclipse-temurin:21-jdk (eclipse-temurin@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0)
+# driver: postgresql-42.7.15.jar
+
+openjdk version "<ip>" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-<ip>+2 (build <ip>+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-<ip>+2 (build <ip>+2-LTS, mixed mode, sharing)
+connection(after setTransactionIsolation): [01000] SERIALIZABLE has been downgraded to REPEATABLE READ
+statement(SELECT 1): no warnings
+SHOW transaction_isolation = repeatable read
+connection(after first statement): no warnings
+getTransactionIsolation() = 4 (8=SERIALIZABLE, 4=REPEATABLE_READ, 2=READ_COMMITTED)
+
+# exit code: 0
