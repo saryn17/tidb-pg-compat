@@ -1,0 +1,157 @@
+# r2_txerror (sql/r2_txerror.sql)
+# target: tidb
+# run at: 2026-12-03 21:52:40 JST (2026-12-03T12:52:40Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+DROP TABLE IF EXISTS r2_tx;
+DROP TABLE
+CREATE TABLE r2_tx (id INT PRIMARY KEY, v TEXT);
+CREATE TABLE
+DROP SEQUENCE IF EXISTS r2_tx_seq;
+DROP SEQUENCE
+CREATE SEQUENCE r2_tx_seq;
+CREATE SEQUENCE
+-- 1. エラーの後、同じトランザクションで文を続けて COMMIT する
+BEGIN;
+BEGIN
+INSERT INTO r2_tx VALUES (1, 'first');
+INSERT 0 1
+INSERT INTO r2_tx VALUES (1, 'dup');
+ERROR:  23505: duplicate key value violates unique constraint "r2_tx_pkey"
+DETAIL:  Key (id)=(1) already exists.
+SELECT count(*) FROM r2_tx;
+ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+INSERT INTO r2_tx VALUES (2, 'after error');
+ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+COMMIT;
+ROLLBACK
+SELECT id, v FROM r2_tx ORDER BY id;
+ id | v 
+----+---
+(0 rows)
+
+-- 2. SAVEPOINT まで戻して続ける
+BEGIN;
+BEGIN
+INSERT INTO r2_tx VALUES (10, 'a');
+INSERT 0 1
+SAVEPOINT s1;
+SAVEPOINT
+INSERT INTO r2_tx VALUES (10, 'dup');
+ERROR:  23505: duplicate key value violates unique constraint "r2_tx_pkey"
+DETAIL:  Key (id)=(10) already exists.
+SELECT count(*) FROM r2_tx;
+ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+ROLLBACK TO SAVEPOINT s1;
+ROLLBACK
+INSERT INTO r2_tx VALUES (11, 'b');
+INSERT 0 1
+COMMIT;
+COMMIT
+SELECT id, v FROM r2_tx ORDER BY id;
+ id | v 
+----+---
+ 10 | a
+ 11 | b
+(2 rows)
+
+-- 3. 複数行の INSERT の途中で失敗する（自動コミット）
+INSERT INTO r2_tx VALUES (20, 'x'), (21, 'y'), (10, 'dup');
+ERROR:  23505: duplicate key value violates unique constraint "r2_tx_pkey"
+DETAIL:  Key (id)=(10) already exists.
+SELECT id, v FROM r2_tx ORDER BY id;
+ id | v 
+----+---
+ 10 | a
+ 11 | b
+(2 rows)
+
+-- 4. 同じ名前の SAVEPOINT と RELEASE
+BEGIN;
+BEGIN
+SAVEPOINT s;
+SAVEPOINT
+INSERT INTO r2_tx VALUES (30, 'p');
+INSERT 0 1
+SAVEPOINT s;
+SAVEPOINT
+INSERT INTO r2_tx VALUES (31, 'q');
+INSERT 0 1
+ROLLBACK TO SAVEPOINT s;
+ROLLBACK
+SELECT id FROM r2_tx WHERE id >= 30 ORDER BY id;
+ id 
+----
+ 30
+(1 row)
+
+RELEASE SAVEPOINT s;
+RELEASE
+ROLLBACK TO SAVEPOINT s;
+ROLLBACK
+SELECT id FROM r2_tx WHERE id >= 30 ORDER BY id;
+ id 
+----
+(0 rows)
+
+COMMIT;
+COMMIT
+SELECT id, v FROM r2_tx ORDER BY id;
+ id | v 
+----+---
+ 10 | a
+ 11 | b
+(2 rows)
+
+-- 5. トランザクションの外での COMMIT と ROLLBACK
+COMMIT;
+COMMIT
+ROLLBACK;
+ROLLBACK
+-- 6. 読み取り専用トランザクション
+BEGIN READ ONLY;
+BEGIN
+SELECT id FROM r2_tx WHERE id = 1 FOR UPDATE;
+ERROR:  25006: cannot execute SELECT FOR UPDATE in a read-only transaction
+ROLLBACK;
+ROLLBACK
+BEGIN READ ONLY;
+BEGIN
+UPDATE r2_tx SET v = 'ro' WHERE id = 11;
+ERROR:  25006: cannot execute UPDATE in a read-only transaction
+ROLLBACK;
+ROLLBACK
+BEGIN READ ONLY;
+BEGIN
+SELECT nextval('r2_tx_seq');
+ERROR:  25006: cannot execute nextval() in a read-only transaction
+ROLLBACK;
+ROLLBACK
+BEGIN;
+BEGIN
+SET TRANSACTION READ ONLY;
+SET
+INSERT INTO r2_tx VALUES (40, 'ro');
+ERROR:  25006: cannot execute INSERT in a read-only transaction
+ROLLBACK;
+ROLLBACK
+-- 7. エラーの後に ROLLBACK ではなく、別の BEGIN を送る
+BEGIN;
+BEGIN
+INSERT INTO r2_tx VALUES (10, 'dup');
+ERROR:  23505: duplicate key value violates unique constraint "r2_tx_pkey"
+DETAIL:  Key (id)=(10) already exists.
+BEGIN;
+ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+ROLLBACK;
+ROLLBACK
+SELECT id, v FROM r2_tx ORDER BY id;
+ id | v 
+----+---
+ 10 | a
+ 11 | b
+(2 rows)
+
+
+# psql exit code: 0

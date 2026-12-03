@@ -1,0 +1,68 @@
+DROP TABLE IF EXISTS r2_tx;
+CREATE TABLE r2_tx (id INT PRIMARY KEY, v TEXT);
+DROP SEQUENCE IF EXISTS r2_tx_seq;
+CREATE SEQUENCE r2_tx_seq;
+
+-- 1. エラーの後、同じトランザクションで文を続けて COMMIT する
+BEGIN;
+INSERT INTO r2_tx VALUES (1, 'first');
+INSERT INTO r2_tx VALUES (1, 'dup');
+SELECT count(*) FROM r2_tx;
+INSERT INTO r2_tx VALUES (2, 'after error');
+COMMIT;
+SELECT id, v FROM r2_tx ORDER BY id;
+
+-- 2. SAVEPOINT まで戻して続ける
+BEGIN;
+INSERT INTO r2_tx VALUES (10, 'a');
+SAVEPOINT s1;
+INSERT INTO r2_tx VALUES (10, 'dup');
+SELECT count(*) FROM r2_tx;
+ROLLBACK TO SAVEPOINT s1;
+INSERT INTO r2_tx VALUES (11, 'b');
+COMMIT;
+SELECT id, v FROM r2_tx ORDER BY id;
+
+-- 3. 複数行の INSERT の途中で失敗する（自動コミット）
+INSERT INTO r2_tx VALUES (20, 'x'), (21, 'y'), (10, 'dup');
+SELECT id, v FROM r2_tx ORDER BY id;
+
+-- 4. 同じ名前の SAVEPOINT と RELEASE
+BEGIN;
+SAVEPOINT s;
+INSERT INTO r2_tx VALUES (30, 'p');
+SAVEPOINT s;
+INSERT INTO r2_tx VALUES (31, 'q');
+ROLLBACK TO SAVEPOINT s;
+SELECT id FROM r2_tx WHERE id >= 30 ORDER BY id;
+RELEASE SAVEPOINT s;
+ROLLBACK TO SAVEPOINT s;
+SELECT id FROM r2_tx WHERE id >= 30 ORDER BY id;
+COMMIT;
+SELECT id, v FROM r2_tx ORDER BY id;
+
+-- 5. トランザクションの外での COMMIT と ROLLBACK
+COMMIT;
+ROLLBACK;
+
+-- 6. 読み取り専用トランザクション
+BEGIN READ ONLY;
+SELECT id FROM r2_tx WHERE id = 1 FOR UPDATE;
+ROLLBACK;
+BEGIN READ ONLY;
+UPDATE r2_tx SET v = 'ro' WHERE id = 11;
+ROLLBACK;
+BEGIN READ ONLY;
+SELECT nextval('r2_tx_seq');
+ROLLBACK;
+BEGIN;
+SET TRANSACTION READ ONLY;
+INSERT INTO r2_tx VALUES (40, 'ro');
+ROLLBACK;
+
+-- 7. エラーの後に ROLLBACK ではなく、別の BEGIN を送る
+BEGIN;
+INSERT INTO r2_tx VALUES (10, 'dup');
+BEGIN;
+ROLLBACK;
+SELECT id, v FROM r2_tx ORDER BY id;

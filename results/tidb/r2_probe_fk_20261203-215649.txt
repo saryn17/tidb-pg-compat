@@ -1,0 +1,139 @@
+# r2_probe_fk (sql/r2_probe_fk.sql)
+# target: tidb
+# run at: 2026-12-03 21:56:23 JST (2026-12-03T12:56:23Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 外部キーをいつ検査するか。r2_ddl.sql の 6 で、遅延指定の FK が COMMIT で検査された。遅延指定の無い FK でも同じかを切り分ける
+-- 子テーブルを先に消す（親を先に消すと、参照の残った FK でカタログの問い合わせが壊れると公式にある）
+DROP TABLE IF EXISTS r2_pf_child_plain;
+NOTICE:  00000: table "r2_pf_child_plain" does not exist, skipping
+DROP TABLE
+DROP TABLE IF EXISTS r2_pf_child_imm;
+NOTICE:  00000: table "r2_pf_child_imm" does not exist, skipping
+DROP TABLE
+DROP TABLE IF EXISTS r2_pf_child_def;
+NOTICE:  00000: table "r2_pf_child_def" does not exist, skipping
+DROP TABLE
+DROP TABLE IF EXISTS r2_pf_parent;
+NOTICE:  00000: table "r2_pf_parent" does not exist, skipping
+DROP TABLE
+CREATE TABLE r2_pf_parent (id INT PRIMARY KEY);
+CREATE TABLE
+CREATE TABLE r2_pf_child_plain (id INT PRIMARY KEY, parent_id INT REFERENCES r2_pf_parent (id));
+CREATE TABLE
+CREATE TABLE r2_pf_child_imm (id INT PRIMARY KEY, parent_id INT REFERENCES r2_pf_parent (id) DEFERRABLE INITIALLY IMMEDIATE);
+CREATE TABLE
+CREATE TABLE r2_pf_child_def (id INT PRIMARY KEY, parent_id INT REFERENCES r2_pf_parent (id) DEFERRABLE INITIALLY DEFERRED);
+CREATE TABLE
+INSERT INTO r2_pf_parent VALUES (1);
+INSERT 0 1
+-- 1. 遅延指定の無い FK: 親の無い子をトランザクションの中で入れる
+BEGIN;
+BEGIN
+INSERT INTO r2_pf_child_plain VALUES (1, 99);
+ERROR:  23503: insert or update on table "r2_pf_child_plain" violates foreign key constraint "r2_pf_child_plain_parent_id_fkey"
+DETAIL:  Key (parent_id)=(99) is not present in table "r2_pf_parent".
+SELECT id, parent_id FROM r2_pf_child_plain ORDER BY id;
+ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+COMMIT;
+ROLLBACK
+SELECT id, parent_id FROM r2_pf_child_plain ORDER BY id;
+ id | parent_id 
+----+-----------
+(0 rows)
+
+-- 2. 遅延指定の無い FK: 子のある親をトランザクションの中で消す
+INSERT INTO r2_pf_child_plain VALUES (2, 1);
+INSERT 0 1
+BEGIN;
+BEGIN
+DELETE FROM r2_pf_parent WHERE id = 1;
+ERROR:  23503: update or delete on table "r2_pf_parent" violates foreign key constraint "r2_pf_child_plain_parent_id_fkey" on table "r2_pf_child_plain"
+DETAIL:  Key (id)=(1) is still referenced from table "r2_pf_child_plain".
+SELECT id FROM r2_pf_parent ORDER BY id;
+ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+COMMIT;
+ROLLBACK
+SELECT id FROM r2_pf_parent ORDER BY id;
+ id 
+----
+  1
+(1 row)
+
+DELETE FROM r2_pf_child_plain;
+DELETE 1
+-- 3. DEFERRABLE INITIALLY IMMEDIATE の FK: 親の無い子を入れる
+BEGIN;
+BEGIN
+INSERT INTO r2_pf_child_imm VALUES (1, 99);
+ERROR:  23503: insert or update on table "r2_pf_child_imm" violates foreign key constraint "r2_pf_child_imm_parent_id_fkey"
+DETAIL:  Key (parent_id)=(99) is not present in table "r2_pf_parent".
+SELECT id, parent_id FROM r2_pf_child_imm ORDER BY id;
+ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+COMMIT;
+ROLLBACK
+SELECT id, parent_id FROM r2_pf_child_imm ORDER BY id;
+ id | parent_id 
+----+-----------
+(0 rows)
+
+-- 4. DEFERRABLE INITIALLY IMMEDIATE の FK を SET CONSTRAINTS ALL DEFERRED で遅らせる
+BEGIN;
+BEGIN
+SET CONSTRAINTS ALL DEFERRED;
+SET CONSTRAINTS
+INSERT INTO r2_pf_child_imm VALUES (2, 2);
+INSERT 0 1
+INSERT INTO r2_pf_parent VALUES (2);
+INSERT 0 1
+COMMIT;
+COMMIT
+SELECT id, parent_id FROM r2_pf_child_imm ORDER BY id;
+ id | parent_id 
+----+-----------
+  2 |         2
+(1 row)
+
+-- 5. DEFERRABLE INITIALLY DEFERRED の FK を SET CONSTRAINTS ALL IMMEDIATE で即時に戻す
+BEGIN;
+BEGIN
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS
+INSERT INTO r2_pf_child_def VALUES (1, 99);
+ERROR:  23503: insert or update on table "r2_pf_child_def" violates foreign key constraint "r2_pf_child_def_parent_id_fkey"
+DETAIL:  Key (parent_id)=(99) is not present in table "r2_pf_parent".
+SELECT id, parent_id FROM r2_pf_child_def ORDER BY id;
+ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+COMMIT;
+ROLLBACK
+SELECT id, parent_id FROM r2_pf_child_def ORDER BY id;
+ id | parent_id 
+----+-----------
+(0 rows)
+
+-- 6. DEFERRABLE INITIALLY DEFERRED の FK: COMMIT 前に親を消し、同じトランザクションで入れ直す
+INSERT INTO r2_pf_parent VALUES (3);
+INSERT 0 1
+INSERT INTO r2_pf_child_def VALUES (3, 3);
+INSERT 0 1
+BEGIN;
+BEGIN
+DELETE FROM r2_pf_parent WHERE id = 3;
+DELETE 1
+INSERT INTO r2_pf_parent VALUES (3);
+INSERT 0 1
+COMMIT;
+COMMIT
+SELECT id, parent_id FROM r2_pf_child_def ORDER BY id;
+ id | parent_id 
+----+-----------
+  3 |         3
+(1 row)
+
+-- 7. 自動コミットの単文（比較用）
+INSERT INTO r2_pf_child_plain VALUES (9, 99);
+ERROR:  23503: insert or update on table "r2_pf_child_plain" violates foreign key constraint "r2_pf_child_plain_parent_id_fkey"
+DETAIL:  Key (parent_id)=(99) is not present in table "r2_pf_parent".
+
+# psql exit code: 0

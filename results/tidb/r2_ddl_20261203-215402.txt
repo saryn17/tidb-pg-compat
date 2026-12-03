@@ -1,0 +1,350 @@
+# r2_ddl (sql/r2_ddl.sql)
+# target: tidb
+# run at: 2026-12-03 21:53:06 JST (2026-12-03T12:53:06Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 受け付けるが効かない DDL がないか。各ブロックは、定義が受け付けられるかと、守るはずの行を入れたときの結果を見る
+-- 1. 部分 UNIQUE インデックス（論理削除）
+DROP TABLE IF EXISTS r2_users;
+DROP TABLE
+CREATE TABLE r2_users (id INT PRIMARY KEY, email TEXT NOT NULL, deleted_at TIMESTAMP);
+CREATE TABLE
+CREATE UNIQUE INDEX r2_users_email_live ON r2_users (email) WHERE deleted_at IS NULL;
+CREATE INDEX
+INSERT INTO r2_users VALUES (1, 'a', '2026-01-01');
+INSERT 0 1
+INSERT INTO r2_users VALUES (2, 'a', NULL);
+INSERT 0 1
+INSERT INTO r2_users VALUES (3, 'a', NULL);
+ERROR:  23505: duplicate key value violates unique constraint "r2_users_email_live"
+DETAIL:  Key (email)=(a) already exists.
+INSERT INTO r2_users VALUES (4, 'a', '2026-02-01');
+INSERT 0 1
+SELECT id, email, deleted_at FROM r2_users ORDER BY id;
+ id | email |     deleted_at      
+----+-------+---------------------
+  1 | a     | 2026-01-01 00:00:00
+  2 | a     | 
+  4 | a     | 2026-02-01 00:00:00
+(3 rows)
+
+-- 2. 式 UNIQUE インデックス
+DROP TABLE IF EXISTS r2_expr;
+DROP TABLE
+CREATE TABLE r2_expr (id INT PRIMARY KEY, email TEXT NOT NULL);
+CREATE TABLE
+CREATE UNIQUE INDEX r2_expr_lower ON r2_expr (lower(email));
+CREATE INDEX
+INSERT INTO r2_expr VALUES (1, 'Foo');
+INSERT 0 1
+INSERT INTO r2_expr VALUES (2, 'foo');
+ERROR:  23505: duplicate key value violates unique constraint "r2_expr_lower"
+DETAIL:  Key ()=(foo) already exists.
+SELECT id, email FROM r2_expr ORDER BY id;
+ id | email 
+----+-------
+  1 | Foo
+(1 row)
+
+-- 3. UNIQUE NULLS NOT DISTINCT
+DROP TABLE IF EXISTS r2_nnd;
+DROP TABLE
+CREATE TABLE r2_nnd (id INT PRIMARY KEY, code TEXT, UNIQUE NULLS NOT DISTINCT (code));
+CREATE TABLE
+INSERT INTO r2_nnd VALUES (1, NULL);
+INSERT 0 1
+INSERT INTO r2_nnd VALUES (2, NULL);
+ERROR:  23505: duplicate key value violates unique constraint "r2_nnd_code_key"
+DETAIL:  Key (code)=(NULL) already exists.
+SELECT id, code FROM r2_nnd ORDER BY id;
+ id | code 
+----+------
+  1 | 
+(1 row)
+
+-- 4. 通常の UNIQUE と NULL（PostgreSQL は複数の NULL を許す）
+DROP TABLE IF EXISTS r2_nulls;
+DROP TABLE
+CREATE TABLE r2_nulls (id INT PRIMARY KEY, code TEXT UNIQUE);
+CREATE TABLE
+INSERT INTO r2_nulls VALUES (1, NULL);
+INSERT 0 1
+INSERT INTO r2_nulls VALUES (2, NULL);
+INSERT 0 1
+SELECT id, code FROM r2_nulls ORDER BY id;
+ id | code 
+----+------
+  1 | 
+  2 | 
+(2 rows)
+
+-- 5. DEFERRABLE UNIQUE（並び順の入れ替え）
+DROP TABLE IF EXISTS r2_pos_imm;
+DROP TABLE
+CREATE TABLE r2_pos_imm (id INT PRIMARY KEY, pos INT UNIQUE);
+CREATE TABLE
+INSERT INTO r2_pos_imm VALUES (1, 1), (2, 2);
+INSERT 0 2
+UPDATE r2_pos_imm SET pos = 3 - pos;
+ERROR:  23505: duplicate key value violates unique constraint "r2_pos_imm_pos_key"
+DETAIL:  Key (pos)=(2) already exists.
+SELECT id, pos FROM r2_pos_imm ORDER BY id;
+ id | pos 
+----+-----
+  1 |   1
+  2 |   2
+(2 rows)
+
+DROP TABLE IF EXISTS r2_pos_def;
+DROP TABLE
+CREATE TABLE r2_pos_def (id INT PRIMARY KEY, pos INT UNIQUE DEFERRABLE INITIALLY IMMEDIATE);
+CREATE TABLE
+INSERT INTO r2_pos_def VALUES (1, 1), (2, 2);
+INSERT 0 2
+UPDATE r2_pos_def SET pos = 3 - pos;
+ERROR:  23505: duplicate key value violates unique constraint "r2_pos_def_pos_key"
+DETAIL:  Key (pos)=(2) already exists.
+SELECT id, pos FROM r2_pos_def ORDER BY id;
+ id | pos 
+----+-----
+  1 |   1
+  2 |   2
+(2 rows)
+
+DROP TABLE IF EXISTS r2_pos_dd;
+DROP TABLE
+CREATE TABLE r2_pos_dd (id INT PRIMARY KEY, pos INT UNIQUE DEFERRABLE INITIALLY DEFERRED);
+CREATE TABLE
+INSERT INTO r2_pos_dd VALUES (1, 1), (2, 2);
+INSERT 0 2
+BEGIN;
+BEGIN
+UPDATE r2_pos_dd SET pos = 2 WHERE id = 1;
+ERROR:  23505: duplicate key value violates unique constraint "r2_pos_dd_pos_key"
+DETAIL:  Key (pos)=(2) already exists.
+UPDATE r2_pos_dd SET pos = 1 WHERE id = 2;
+ERROR:  25P02: current transaction is aborted, commands ignored until end of transaction block
+COMMIT;
+ROLLBACK
+SELECT id, pos FROM r2_pos_dd ORDER BY id;
+ id | pos 
+----+-----
+  1 |   1
+  2 |   2
+(2 rows)
+
+BEGIN;
+BEGIN
+UPDATE r2_pos_dd SET pos = 1 WHERE id = 1;
+UPDATE 1
+COMMIT;
+COMMIT
+SELECT id, pos FROM r2_pos_dd ORDER BY id;
+ id | pos 
+----+-----
+  1 |   1
+  2 |   2
+(2 rows)
+
+-- 6. 遅延外部キー（公式に「即時に検査する」と記載あり）
+DROP TABLE IF EXISTS r2_fk_child;
+DROP TABLE
+DROP TABLE IF EXISTS r2_fk_parent;
+DROP TABLE
+CREATE TABLE r2_fk_parent (id INT PRIMARY KEY);
+CREATE TABLE
+CREATE TABLE r2_fk_child (id INT PRIMARY KEY, parent_id INT REFERENCES r2_fk_parent (id) DEFERRABLE INITIALLY DEFERRED);
+CREATE TABLE
+BEGIN;
+BEGIN
+INSERT INTO r2_fk_child VALUES (1, 1);
+INSERT 0 1
+INSERT INTO r2_fk_parent VALUES (1);
+INSERT 0 1
+COMMIT;
+COMMIT
+SELECT id, parent_id FROM r2_fk_child ORDER BY id;
+ id | parent_id 
+----+-----------
+  1 |         1
+(1 row)
+
+BEGIN;
+BEGIN
+INSERT INTO r2_fk_child VALUES (2, 99);
+INSERT 0 1
+COMMIT;
+ERROR:  23503: insert or update on table "r2_fk_child" violates foreign key constraint "r2_fk_child_parent_id_fkey"
+DETAIL:  Key (parent_id)=(99) is not present in table "r2_fk_parent".
+SELECT id, parent_id FROM r2_fk_child ORDER BY id;
+ id | parent_id 
+----+-----------
+  1 |         1
+(1 row)
+
+-- 7. 排他制約（EXCLUDE）
+DROP TABLE IF EXISTS r2_booking;
+NOTICE:  00000: table "r2_booking" does not exist, skipping
+DROP TABLE
+CREATE TABLE r2_booking (id INT PRIMARY KEY, during TSRANGE, EXCLUDE USING gist (during WITH &&));
+ERROR:  42601: syntax error at or near "USING"
+LINE 1: ...king (id INT PRIMARY KEY, during TSRANGE, EXCLUDE USING gist...
+                                                             ^
+INSERT INTO r2_booking VALUES (1, '[2026-12-01 10:00, 2026-12-01 11:00)');
+ERROR:  42P01: relation "r2_booking" does not exist
+INSERT INTO r2_booking VALUES (2, '[2026-12-01 10:30, 2026-12-01 11:30)');
+ERROR:  42P01: relation "r2_booking" does not exist
+SELECT id, during FROM r2_booking ORDER BY id;
+ERROR:  42P01: relation "r2_booking" does not exist
+-- 8. WITH CHECK OPTION のビュー
+DROP VIEW IF EXISTS r2_active;
+DROP VIEW
+DROP TABLE IF EXISTS r2_items2;
+DROP TABLE
+CREATE TABLE r2_items2 (id INT PRIMARY KEY, status TEXT NOT NULL);
+CREATE TABLE
+CREATE VIEW r2_active AS SELECT id, status FROM r2_items2 WHERE status = 'active' WITH CHECK OPTION;
+CREATE VIEW
+INSERT INTO r2_active VALUES (1, 'active');
+INSERT 0 1
+INSERT INTO r2_active VALUES (2, 'inactive');
+ERROR:  44000: new row violates check option for view "r2_active"
+UPDATE r2_active SET status = 'inactive' WHERE id = 1;
+ERROR:  44000: new row violates check option for view "r2_active"
+SELECT id, status FROM r2_items2 ORDER BY id;
+ id | status 
+----+--------
+  1 | active
+(1 row)
+
+-- 9. IDENTITY
+DROP TABLE IF EXISTS r2_ident;
+DROP TABLE
+CREATE TABLE r2_ident (id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, v TEXT);
+CREATE TABLE
+INSERT INTO r2_ident (v) VALUES ('a');
+INSERT 0 1
+INSERT INTO r2_ident (id, v) VALUES (100, 'explicit');
+ERROR:  428C9: cannot insert a non-DEFAULT value into column "id"
+DETAIL:  Column "id" is an identity column defined as GENERATED ALWAYS.
+HINT:  Use OVERRIDING SYSTEM VALUE to override.
+INSERT INTO r2_ident (id, v) OVERRIDING SYSTEM VALUE VALUES (2, 'override');
+ERROR:  42601: syntax error at or near "OVERRIDING"
+LINE 1: INSERT INTO r2_ident (id, v) OVERRIDING SYSTEM VALUE VALUES ...
+                                     ^
+INSERT INTO r2_ident (v) VALUES ('b');
+INSERT 0 1
+SELECT id, v FROM r2_ident ORDER BY id;
+ id | v 
+----+---
+  1 | a
+  2 | b
+(2 rows)
+
+DROP TABLE IF EXISTS r2_ident2;
+DROP TABLE
+CREATE TABLE r2_ident2 (id INT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, v TEXT);
+CREATE TABLE
+INSERT INTO r2_ident2 (id, v) VALUES (1, 'explicit');
+INSERT 0 1
+INSERT INTO r2_ident2 (v) VALUES ('next');
+ERROR:  23505: duplicate key value violates unique constraint "r2_ident2_pkey"
+DETAIL:  Key (id)=(1) already exists.
+SELECT id, v FROM r2_ident2 ORDER BY id;
+ id |    v     
+----+----------
+  1 | explicit
+(1 row)
+
+-- 10. 生成列
+DROP TABLE IF EXISTS r2_gen;
+DROP TABLE
+CREATE TABLE r2_gen (id INT PRIMARY KEY, price INT NOT NULL, tax INT GENERATED ALWAYS AS (price / 10) STORED);
+CREATE TABLE
+INSERT INTO r2_gen (id, price) VALUES (1, 1000);
+INSERT 0 1
+INSERT INTO r2_gen (id, price, tax) VALUES (2, 1000, 5);
+ERROR:  428C9: cannot insert a non-DEFAULT value into column "tax"
+DETAIL:  Column "tax" is a generated column.
+UPDATE r2_gen SET price = 2000 WHERE id = 1;
+UPDATE 1
+SELECT id, price, tax FROM r2_gen ORDER BY id;
+ id | price | tax 
+----+-------+-----
+  1 |  2000 | 200
+(1 row)
+
+-- 11. ドメインの CHECK
+DROP TABLE IF EXISTS r2_dom_t;
+DROP TABLE
+DROP DOMAIN IF EXISTS r2_positive;
+DROP TYPE
+CREATE DOMAIN r2_positive AS INT CHECK (VALUE > 0);
+CREATE DOMAIN
+CREATE TABLE r2_dom_t (id INT PRIMARY KEY, n r2_positive);
+CREATE TABLE
+INSERT INTO r2_dom_t VALUES (1, 5);
+INSERT 0 1
+INSERT INTO r2_dom_t VALUES (2, -1);
+ERROR:  23514: value for domain r2_positive violates check constraint "r2_positive_check"
+SCHEMA NAME:  public
+DATATYPE NAME:  r2_positive
+CONSTRAINT NAME:  r2_positive_check
+SELECT id, n FROM r2_dom_t ORDER BY id;
+ id | n 
+----+---
+  1 | 5
+(1 row)
+
+-- 12. 行トリガーと文トリガー（監査ログ）
+DROP TABLE IF EXISTS r2_audit;
+DROP TABLE
+DROP TABLE IF EXISTS r2_trg;
+DROP TABLE
+CREATE TABLE r2_trg (id INT PRIMARY KEY, v INT);
+CREATE TABLE
+CREATE TABLE r2_audit (kind TEXT, n INT);
+CREATE TABLE
+CREATE OR REPLACE FUNCTION r2_row_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO r2_audit VALUES ('row', NEW.id);
+  RETURN NEW;
+END $$;
+CREATE FUNCTION
+CREATE OR REPLACE FUNCTION r2_stmt_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO r2_audit VALUES ('statement', 0);
+  RETURN NULL;
+END $$;
+CREATE FUNCTION
+CREATE TRIGGER r2_trg_row AFTER INSERT ON r2_trg FOR EACH ROW EXECUTE FUNCTION r2_row_audit();
+CREATE TRIGGER
+CREATE TRIGGER r2_trg_stmt AFTER INSERT ON r2_trg FOR EACH STATEMENT EXECUTE FUNCTION r2_stmt_audit();
+CREATE TRIGGER
+INSERT INTO r2_trg VALUES (1, 0), (2, 0), (3, 0);
+INSERT 0 3
+SELECT kind, n FROM r2_audit ORDER BY kind, n;
+   kind    | n 
+-----------+---
+ row       | 1
+ row       | 2
+ row       | 3
+ statement | 0
+(4 rows)
+
+-- 13. 列の DEFAULT に関数（作成時刻）
+DROP TABLE IF EXISTS r2_def;
+DROP TABLE
+CREATE TABLE r2_def (id INT PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), uid UUID DEFAULT gen_random_uuid());
+CREATE TABLE
+INSERT INTO r2_def (id) VALUES (1);
+INSERT 0 1
+SELECT id, created_at IS NOT NULL AS has_ts, uid IS NOT NULL AS has_uid FROM r2_def;
+ id | has_ts | has_uid 
+----+--------+---------
+  1 | t      | t
+(1 row)
+
+
+# psql exit code: 0
