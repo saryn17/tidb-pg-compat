@@ -18,6 +18,8 @@ Round 4 logs (results/tidb/r4_tz_jdbc_*.txt): ROUND4-RESULTS.md and the report d
 five; report 01 gets the first four, as it makes no claim about the swapped value. Round 3 logs
 (results/tidb/r3_tz_jdbc_*.txt): ROUND3-RESULTS.md gets the first four; the value lines of its blocks are the same
 in (i) and (ii), so swapping them changes nothing.
+The report drafts (reports/) and their templates (tools/reports/) are kept on the author's machine and are not in the
+published repository. Where tools/reports/ is absent, the report targets are skipped, and each skip is printed.
 Before the damaged runs, the undamaged copy must generate pages byte-identical to the ones in the repository, so a
 failure below is caused by the damage and not by the copy. Nothing in the repository is changed.
 Exit code 0 when every case behaves as described, 1 otherwise.
@@ -127,6 +129,9 @@ def main():
             work = fresh_copy(tmp)
             ok_pages = []
             for template, page, cases in pages:
+                if template.startswith("tools/reports/") and not os.path.exists(os.path.join(ROOT, template)):
+                    print(f"{page}: skipped, {template} is not in this checkout")
+                    continue
                 code, msg = generate(work, template, out)
                 with open(os.path.join(ROOT, page), "rb") as a, open(out, "rb") as b:
                     same_bytes = code == 0 and a.read() == b.read()
