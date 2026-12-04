@@ -23,7 +23,9 @@ NETWORK = "pgcompat"
 LOCAL_CONTAINERS = {"pg17": "pgcompat-pg17", "pg18": "pgcompat-pg18"}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = os.path.join(ROOT, "results")
-CA_BUNDLE = r"C:\Program Files\Git\mingw64\etc\ssl\certs\ca-bundle.crt"
+# The CA certificates mounted into the containers for the TiDB connection (verify-full). Set PGCOMPAT_CA_BUNDLE
+# (environment or .env) to a PEM file elsewhere, for example /etc/ssl/certs/ca-certificates.crt on Linux.
+CA_BUNDLE_DEFAULT = r"C:\Program Files\Git\mingw64\etc\ssl\certs\ca-bundle.crt"
 
 PSQL = "exec stdbuf -oL -eL psql -X -v VERBOSITY=verbose -v ON_ERROR_STOP=0 -P pager=off -a 2>&1"
 PSQL_INFO = "exec psql -X -At -v ON_ERROR_STOP=1 2>&1"
@@ -63,6 +65,9 @@ def _user_env(name: str) -> str | None:
         return os.environ.get(name)
 
 
+CA_BUNDLE = os.environ.get("PGCOMPAT_CA_BUNDLE") or _user_env("PGCOMPAT_CA_BUNDLE") or CA_BUNDLE_DEFAULT
+
+
 class Target:
     def __init__(self, name: str):
         self.name = name
@@ -74,7 +79,10 @@ class Target:
                         "PGDATABASE": "postgres"}
         elif name == "tidb":
             # postgres:17.12 has no CA bundle, so sslrootcert=system cannot work inside it.
-            # Mount the Mozilla bundle that ships with Git for Windows, read-only.
+            # Mount a CA bundle from the host, read-only (by default the one that ships with Git for Windows).
+            if not os.path.isfile(CA_BUNDLE):
+                raise SystemExit(f"CA bundle not found: {CA_BUNDLE}. Set PGCOMPAT_CA_BUNDLE (environment or .env) "
+                                 "to a PEM file of public CA certificates, e.g. /etc/ssl/certs/ca-certificates.crt")
             self.docker_args = ["-v", f"{CA_BUNDLE}:/certs/ca-bundle.crt:ro"]
             host = _user_env("TIDBPG_HOST")
             user = _user_env("TIDBPG_USER")
@@ -117,8 +125,30 @@ class Target:
         for s in sorted(self.secrets, key=len, reverse=True):
             text = text.replace(s, "<redacted>")
         if self.name == "tidb":
-            text = re.sub(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", "<ip>", text)
+            text = redact_ipv4(text)
         return text
+
+
+IPV4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
+# Four-part version numbers look like IPv4 addresses (the JDK is 21.0.13.1). Keep a match when it follows one of
+# these words, or when a build suffix "+" follows it.
+VERSION_BEFORE = re.compile(r'(?:version "|Java |Temurin-|build )$')
+
+
+def ipv4_matches(text: str) -> list[re.Match]:
+    """IPv4-like strings in text, without the ones that are version numbers by the rule above."""
+    out = []
+    for m in IPV4.finditer(text):
+        if VERSION_BEFORE.search(text[max(0, m.start() - 12):m.start()]) or text[m.end():m.end() + 1] == "+":
+            continue
+        out.append(m)
+    return out
+
+
+def redact_ipv4(text: str) -> str:
+    for m in reversed(ipv4_matches(text)):
+        text = text[:m.start()] + "<ip>" + text[m.end():]
+    return text
 
 
 def now_stamp() -> str:

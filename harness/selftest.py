@@ -72,5 +72,48 @@ for scen, lv in (("mr-forupdate", "RR"), ("mr-forupdate", "RC"), ("case6-detail"
     check(f"{scen} {lv} -> same steps as round 1", norm(res["steps"]) == ref,
           f"{norm(res['steps'])} != {ref}")
 
+# 4. the ready check looks at the returned row, not only at the end marker
+real = ["SELECT 1 AS ready;", " ready ", "-------", "     1", "(1 row)", ""]
+check("ready row -> accepted", run_two.ready_ok(real))
+check("ready error -> refused", not run_two.ready_ok(["SELECT 1 AS ready;", "ERROR:  57P01: terminating connection"]))
+check("ready empty -> refused", not run_two.ready_ok([]))
+
+
+# 5. run_single returns psql's exit code (a connection that fails must not end with 0)
+def other(cmd, *args):
+    p = subprocess.run([PY, "-I", os.path.join(root, "harness", cmd), *args],
+                       capture_output=True, text=True, encoding="utf-8", cwd=root)
+    return p.returncode, p.stdout, p.stderr
+
+
+code, out, err = other("run_single.py", "pg17", "--sql", "SELECT 1 AS ok;", "--no-save")
+check("run_single ok -> exit 0", code == 0, f"exit {code} {err.strip()}")
+import run_single  # noqa: E402
+
+bad_target = Target("pg17")
+bad_target.env["PGHOST"] = "pgcompat-no-such-host"
+code, text = run_single.run_sql_code(bad_target, "SELECT 1;\n")
+check("run_sql_code bad host -> nonzero", code != 0, f"exit {code}")
+orig_target = run_single.Target
+run_single.Target = lambda name: bad_target
+argv = sys.argv
+sys.argv = ["run_single.py", "pg17", "--sql", "SELECT 1;", "--no-save"]
+try:
+    rc = run_single.main()
+finally:
+    run_single.Target, sys.argv = orig_target, argv
+check("run_single main bad host -> nonzero", isinstance(rc, int) and rc != 0, f"returned {rc!r}")
+check("run_single header path is relative", run_single.display_path(os.path.join(root, "sql", "env.sql")) == "sql/env.sql",
+      run_single.display_path(os.path.join(root, "sql", "env.sql")))
+
+# 6. run_dump fails when a stage fails (pg_dump 17.12 refuses PostgreSQL 18) and passes on pg17
+code, out, err = other("run_dump.py", "pg18", "--no-save")
+check("run_dump pg18 -> exit 1", code == 1, f"exit {code}")
+check("run_dump pg18 -> reason", "2a pg_dump --schema-only: exit code 1" in err, err.strip())
+check("run_dump pg18 -> result line", "# result: failed (" in out, out[-300:])
+code, out, err = other("run_dump.py", "pg17", "--no-save")
+check("run_dump pg17 -> exit 0", code == 0, f"exit {code} {err.strip()}")
+check("run_dump pg17 -> result ok", "# result: ok" in out, out[-300:])
+
 print(f"\n{len(fails)} failed" + (": " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

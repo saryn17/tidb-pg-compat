@@ -12,6 +12,7 @@ previous statement finished. Output lines carry the time they arrived.
 
 A run fails, stops at once and makes the exit code nonzero when
   - the prep SQL prints an ERROR line or psql exits nonzero on it,
+  - a session does not return the row of its ready check (SELECT 1 AS ready),
   - a session's psql exits (end of output) before a step's marker comes back,
   - a waiting step's output is not collected within --long-wait seconds.
 A failed run is saved with the prefix FAILED_ so that run globs do not pick it up.
@@ -130,6 +131,12 @@ def prep_failure(prep_out: str) -> str | None:
     return None
 
 
+def ready_ok(output: list[str]) -> bool:
+    """The ready check returned its one row: the column header `ready`, the value 1 and `(1 row)`."""
+    stripped = [l.strip() for l in output]
+    return "ready" in stripped and "1" in stripped and "(1 row)" in stripped
+
+
 def session_names(steps_def: list) -> list[str]:
     names: list[str] = []
     for _, name, _ in steps_def:
@@ -176,6 +183,8 @@ def run_once(target: Target, scen: str, level_key: str, block: float, long_wait:
             how = s.collect(ready, long_wait)
             if how != "done":
                 raise RunFailed(f"session {name} did not become ready ({how}): " + " / ".join(ready["output"]))
+            if not ready_ok(ready["output"]):
+                raise RunFailed(f"session {name} did not return the ready row: " + " / ".join(ready["output"]))
         for i, (brief, name, sql) in enumerate(steps_def, start=1):
             s = sessions[name]
             if sql == AWAIT:
