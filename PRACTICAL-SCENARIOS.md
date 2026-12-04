@@ -1,10 +1,10 @@
 # 実務シナリオ: PostgreSQL と PostgreSQL 互換 TiDB で、アプリから見て何が変わるか
 
-第2ラウンドの検証のうち、「実務だと、例えばこういう時に問題が起きる」を実測で示した記録。指示書 §4.1 のテンプレートに沿って、シナリオごとに表、説明文、2セッションのタイムラインを付けた。第2ラウンドの監査（2026-12-04）を受けて、シナリオ1、3、5、追加1、追加2と並列実験の書き方を直し、タイムゾーンのシナリオ（追加3）を足した。シナリオ3と追加3の実測は第3ラウンド（[ROUND3-RESULTS.md](ROUND3-RESULTS.md)）で行った。監査の指摘ごとの対応は [FINDINGS.md](FINDINGS.md) の末尾にある。
+第2ラウンドの検証のうち、「実務だと、例えばこういう時に問題が起きる」を実測で示した記録。指示書 §4.1 のテンプレートに沿って、シナリオごとに表、説明文、2セッションのタイムラインを付けた。第2ラウンドの監査（2026-12-04）を受けて、シナリオ1、3、5、追加1、追加2と並列実験の書き方を直し、タイムゾーンのシナリオ（追加3）を足した。シナリオ3と追加3の実測は第3ラウンド（[ROUND3-RESULTS.md](ROUND3-RESULTS.md)）で行った。第3ラウンドの監査（2026-12-04）を受けて、追加3の作成日時の比較と回避策を第4ラウンド（[ROUND4-RESULTS.md](ROUND4-RESULTS.md)）で確かめ、書き直した。監査の指摘ごとの対応は [FINDINGS.md](FINDINGS.md) の末尾にある。
 
 ## 読み方
 
-- 比べたのは PostgreSQL 17.12、PostgreSQL 18.7（どちらもローカルの Docker）と、TiDB Cloud Starter（PostgreSQL 互換、us-east-1、ビルド `20261201-0dbe462`）。第2ラウンドで流したシナリオでは、PostgreSQL 17.12 と 18.7 はすべて同じ結果だった。並列実験は回数が毎回揺れるが、エラーの出る文と最終値の検算は同じだった。第3ラウンドで足した手順（シナリオ3の `r3-queue-batch`、追加3の timestamp の列と JDBC）は、PostgreSQL 17 と TiDB で流した
+- 比べたのは PostgreSQL 17.12、PostgreSQL 18.7（どちらもローカルの Docker）と、TiDB Cloud Starter（PostgreSQL 互換、us-east-1、ビルド `20261201-0dbe462`）。第2ラウンドで流したシナリオでは、PostgreSQL 17.12 と 18.7 はすべて同じ結果だった。並列実験は回数が毎回揺れるが、エラーの出る文と最終値の検算は同じだった。第3・第4ラウンドで足した手順（シナリオ3の `r3-queue-batch`、追加3の timestamp の列と JDBC）は、PostgreSQL 17 と TiDB で流した
 - TiDB は3回流し、3回とも同じ結果だった。並列実験（8セッション × 100回）は回数ではなく、エラーの出る文の種類と、最終値が成功件数と合うかを3回で確かめた。自動コミットで在庫を減らす並列実験の1回目は、途中で TiDB への接続が途切れたので（[そのログ](results/tidb/r2_par_stock_20261203-223512.txt)）、取り直した
 - 並列実験の回数（シナリオ1、13）は、成功率や衝突率として PostgreSQL と比べる数字ではない。PostgreSQL はローカルの Docker、TiDB は us-east-1 にあり、1文の往復時間が桁違いなので、同じ時間に重なるトランザクションの数が違う。2セッションの実験のログで、待たなかった文の送信から完了までの中央値は、PostgreSQL 17 が 0.003 秒（763文）、TiDB が 0.236 秒（1982文）。比べられるのは、どの文でエラーが出るかと、最終値が成功件数と合うかだけ
 - アプリの実験は `apps/spring-jpa`（Spring Boot 4.2.0、Hibernate 7.4.15、Flyway 12.11.0、pgJDBC 42.7.15）で行った
@@ -53,17 +53,17 @@ No. は指示書 §4.3 の「シナリオの種」の番号。「追加」は種
 | シナリオ名 | 日本時間の日時をオフセットを付けずに保存し、作成日時を DEFAULT で付ける |
 | どんなシステムで、何をしたいとき | 予約や締め切りの日時を、画面で入力された日本時間のまま（`2026-12-03 12:00`）保存する。作成日時はデータベースの DEFAULT で付ける |
 | よくあるコード | psql や SQL で `SET TIME ZONE 'Asia/Tokyo';` → `INSERT INTO events (t) VALUES ('2026-12-03 12:00:00');`（`t` は timestamptz）。Java では `ps.setObject(1, LocalDateTime.of(2026, 12, 3, 12, 0))`。作成日時は `created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP` |
-| PostgreSQL では | オフセットの無い `'2026-12-03 12:00:00'` を、セッションのタイムゾーンの東京の 12:00（エポック秒 1796266800）として保存する。timestamp の列の `DEFAULT CURRENT_TIMESTAMP` は東京の壁時計。pgJDBC は JVM のタイムゾーン（Asia/Tokyo）をセッションに渡し、`LocalDateTime` も東京の 12:00 になる。`setString` は `42804` で拒否する |
-| TiDB では | オフセットの無い入力を、セッションが Asia/Tokyo でも UTC の 12:00（東京の 21:00、1796299200）として保存する。エラーは出ない。timestamp の列の `DEFAULT CURRENT_TIMESTAMP` は、東京の壁時計より 540 分前（UTC の壁時計）。pgJDBC の `setObject(LocalDateTime)`、`setString`、SQL 文中のリテラルも9時間ずれ、URL の `options` や `SET TIME ZONE` でセッションを Asia/Tokyo にしても変わらない。`'2026-12-03 12:00:00+09'` のようなオフセット付きの入力、`setTimestamp`、`setObject(OffsetDateTime)`、`LocalDateTime` を timestamp の列に入れて読み戻す往復はずれない |
-| 業務への影響 | 予約や締め切りの時刻が9時間後にずれて保存され、エラーでは気づけない。作成日時は9時間前の値で入り、アプリが `LocalDateTime` で入れた時刻とは基準が違うまま同じ表に並ぶ。同じセッションで `WHERE t = '2026-12-03 12:00:00'` と探すと、ずれて入った行が見つかり、オフセット付きで正しく入れた行は見つからない（実測） |
+| PostgreSQL では | オフセットの無い `'2026-12-03 12:00:00'` を、セッションのタイムゾーンの東京の 12:00（エポック秒 1796266800）として保存する。timestamp の列の `DEFAULT CURRENT_TIMESTAMP` は東京の壁時計。pgJDBC は JVM のタイムゾーン（Asia/Tokyo）をセッションに渡し、`LocalDateTime` も東京の 12:00 になる。`setString` は `42804` で拒否する（URL に `stringtype=unspecified` を付けると受け付け、東京の 12:00 で保存する） |
+| TiDB では | オフセットの無い入力を、セッションが Asia/Tokyo でも UTC の 12:00（東京の 21:00、1796299200）として保存する。エラーは出ない。timestamp の列の `DEFAULT CURRENT_TIMESTAMP` は、東京の壁時計より 540 分前（UTC の壁時計）。同じ `created_at` 列にアプリが `setObject(LocalDateTime.now())` で入れた行より 32400 秒前に入る。pgJDBC の `setObject(LocalDateTime)`、`setString`、SQL 文中のリテラルも9時間ずれ、URL の `options` や `SET TIME ZONE` でセッションを Asia/Tokyo にしても変わらない。URL に `stringtype=unspecified` を付けた接続（セッションは UTC）でも、`setString` は9時間ずれた。`'2026-12-03 12:00:00+09'` のようなオフセット付きの入力、`setTimestamp`、`setObject(OffsetDateTime)`、`LocalDateTime` を timestamp の列に入れて読み戻す往復はずれない |
+| 業務への影響 | 予約や締め切りの時刻が9時間後にずれて保存され、エラーでは気づけない。作成日時は9時間前の値で入る。同じ `created_at` 列に、アプリが `LocalDateTime` で入れた行と DEFAULT で入った行が混ざると、基準の違う時刻が同じ列に並ぶ（実測。DEFAULT の行が 32400 秒前）。同じセッションで `WHERE t = '2026-12-03 12:00:00'` と探すと、ずれて入った行が見つかり、オフセット付きで正しく入れた行は見つからない（実測） |
 | 危険度 | S（保存される時刻が黙って9時間ずれる） |
-| 回避策 | 日時はオフセット付きで渡す（`'2026-12-03 12:00:00+09'`、`setObject(OffsetDateTime)`、`setTimestamp`。どれも TiDB で正しく入った。実測）。作成日時は `LOCALTIMESTAMP` か `now() AT TIME ZONE 'Asia/Tokyo'` を使うか、アプリで入れる（この2つの式が東京の壁時計を返すことは実測。列の DEFAULT に置いた形は実測していない）。セッションの TimeZone を設定する方法は、この2つのずれの回避策にならない（実測） |
+| 回避策 | 日時はオフセット付きで渡す（`'2026-12-03 12:00:00+09'`、`setObject(OffsetDateTime)`、`setTimestamp`。どれも TiDB で正しく入った。実測）。作成日時の DEFAULT は `DEFAULT (now() AT TIME ZONE 'Asia/Tokyo')` にする。TiDB で、pgJDBC の3通りの接続（そのまま、URL の `options`、`SET TIME ZONE`）と、psql の UTC と Asia/Tokyo のセッションのどれでも、東京の壁時計で入った。PostgreSQL 17 でも同じ（実測）。`DEFAULT LOCALTIMESTAMP` は、セッションを Asia/Tokyo にしたとき（URL の `options=-c%20TimeZone=Asia/Tokyo` か `SET TIME ZONE`）だけ東京の壁時計で入り、pgJDBC でそのまま接続すると UTC の壁時計で入った（実測）。アプリが `setObject(LocalDateTime.now())` で入れる形も、timestamp の列では東京の時刻のまま入った（実測）。セッションの TimeZone を Asia/Tokyo にしても、オフセットの無い入力と `DEFAULT CURRENT_TIMESTAMP` のずれは直らない（実測） |
 | 確度 | 実測（psql と pgJDBC）。業務への影響のうち、画面や他のシステムでの見え方はアプリの動きからの判断 |
-| 根拠 | psql: `r2_probe_tz`（[PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt)、[TiDB](results/tidb/r2_probe_tz_20261204-054619.txt)）、`r3_ts_psql`（[PostgreSQL 17](results/pg17/r3_ts_psql_20261204-104527.txt)、[TiDB](results/tidb/r3_ts_psql_20261204-104722.txt)）。pgJDBC: `R3TzJdbc`（[PostgreSQL 17](results/pg17/r3_tz_jdbc_20261204-104510.txt)、[TiDB](results/tidb/r3_tz_jdbc_20261204-104618.txt)）。FINDINGS.md の No. 2、7、45 |
+| 根拠 | psql: `r2_probe_tz`（[PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt)、[TiDB](results/tidb/r2_probe_tz_20261204-054619.txt)）、`r3_ts_psql`（[PostgreSQL 17](results/pg17/r3_ts_psql_20261204-104527.txt)、[TiDB](results/tidb/r3_ts_psql_20261204-104722.txt)）。`r4_ts_psql`（[PostgreSQL 17](results/pg17/r4_ts_psql_20261204-190245.txt)、[TiDB](results/tidb/r4_ts_psql_20261204-190459.txt)）。pgJDBC: `R3TzJdbc`（[PostgreSQL 17](results/pg17/r3_tz_jdbc_20261204-104510.txt)、[TiDB](results/tidb/r3_tz_jdbc_20261204-104618.txt)）、`R4TzDefaults`（[PostgreSQL 17](results/pg17/r4_tz_jdbc_20261204-190231.txt)、[TiDB](results/tidb/r4_tz_jdbc_20261204-190354.txt)）。FINDINGS.md の No. 2、7、45、46 |
 
 日本時間で動く業務アプリが、予約の日時を `'2026-12-03 12:00:00'` のようにオフセットを付けずに保存する場面です。主な証拠は psql だけで流した結果です。セッションを `SET TIME ZONE 'Asia/Tokyo'` にしてから timestamptz の列に入れると、PostgreSQL は東京の 12:00 として保存し、TiDB は UTC の 12:00、つまり東京の 21:00 として保存しました。エラーは出ません。同じ表の timestamp の列に `DEFAULT CURRENT_TIMESTAMP` で作成日時を入れると、PostgreSQL は東京の壁時計、TiDB は9時間前の UTC の壁時計になりました。
 
-移行で表に出る影響として、Java のアプリも同じずれ方をします。pgJDBC で `LocalDateTime` を timestamptz の列に渡すと9時間ずれ、URL の `options` や `SET TIME ZONE` でセッションを東京にしても直りませんでした。`LocalDateTime` を timestamptz の列に渡すのは、型の選び方としてはアプリ側にも問題がありえます。それでも PostgreSQL では東京の時刻として入っていたので、移行した途端にずれます。timestamp の列と `LocalDateTime` の組み合わせは、読み書きの往復ではずれませんでしたが、DEFAULT で入る作成日時だけが9時間ずれます。
+移行で表に出る影響として、Java のアプリも同じずれ方をします。pgJDBC で `LocalDateTime` を timestamptz の列に渡すと9時間ずれ、URL の `options` や `SET TIME ZONE` でセッションを東京にしても直りませんでした。`LocalDateTime` を timestamptz の列に渡すのは、型の選び方としてはアプリ側にも問題がありえます。それでも PostgreSQL では東京の時刻として入っていたので、移行した途端にずれます。timestamp の列と `LocalDateTime` の組み合わせは、読み書きの往復ではずれませんでした。同じ `created_at` 列に、アプリが `LocalDateTime` で入れた行と DEFAULT で入った行を並べると、DEFAULT の行だけが9時間前になります。作成日時の DEFAULT を `now() AT TIME ZONE 'Asia/Tokyo'` にすると、TiDB でも東京の時刻で入りました。
 
 タイムライン（psql、1セッションで起きる）:
 
@@ -74,8 +74,9 @@ No. は指示書 §4.3 の「シナリオの種」の番号。「追加」は種
 | 3 | 同じ列に `'2026-12-03 12:00:00+09'` を入れる | 東京の 12:00 | 東京の 12:00 |
 | 4 | `WHERE t = '2026-12-03 12:00:00'` で探す | 2 と 3 の行 | 2 の行だけ |
 | 5 | timestamp の列に `DEFAULT CURRENT_TIMESTAMP` で1行入れ、東京の壁時計と比べる | 差0分 | 540 分前 |
+| 6 | 同じ行の `DEFAULT (now() AT TIME ZONE 'Asia/Tokyo')` の列を、東京の壁時計と比べる | 差0分 | 差0分 |
 
-1〜4 は `r2_probe_tz`、5 は `r3_ts_psql` の結果。
+1〜4 は `r2_probe_tz`、5 は `r3_ts_psql` と `r4_ts_psql`、6 は `r4_ts_psql` の結果。
 
 ---
 
