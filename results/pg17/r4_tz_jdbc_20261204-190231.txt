@@ -1,0 +1,54 @@
+# r4_tz_jdbc -Duser.timezone=Asia/Tokyo java/R4TzDefaults.java
+# target: pg17
+# run at: 2026-12-04 19:02:27 JST (2026-12-04T10:02:27Z)
+# server: 170012 | PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# jdk image: eclipse-temurin:21-jdk (eclipse-temurin@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0) openjdk version "21.0.13.1" 2026-11-17 LTS / OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS) / OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+# driver: postgresql-42.7.15.jar
+
+JVM: user.timezone=Asia/Tokyo, default zone Asia/Tokyo
+== (i) connect as is
+  SHOW TimeZone right after connecting: Asia/Tokyo
+  timestamptz column, each insert means 2026-12-03 12:00 in Tokyo (epoch 1796266800)
+    insert b setString("2026-12-03 12:00:00"): error 42804 ERROR: column "t" is of type timestamp with time zone but expression is of type character varying
+    a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796266800, difference 0 s (as meant)
+    c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s (as meant)
+    d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s (as meant)
+    e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796266800, difference 0 s (as meant)
+  timestamp (without time zone) columns, row 1 takes every default. Each value minus the JVM's LocalDateTime.now(), rounded to the minute:
+    created_at DEFAULT CURRENT_TIMESTAMP: 0 s (the same wall clock)
+    c_local DEFAULT LOCALTIMESTAMP: 0 s (the same wall clock)
+    c_at_tz DEFAULT (now() AT TIME ZONE 'Asia/Tokyo'): 0 s (the same wall clock)
+  same column created_at: row 1 (the default) minus row 2 (setObject(LocalDateTime.now())), rounded to the minute: 0 s (the same wall clock)
+== (ii) URL with options=-c%20TimeZone=Asia/Tokyo
+  SHOW TimeZone right after connecting: Asia/Tokyo
+  timestamptz column, each insert means 2026-12-03 12:00 in Tokyo (epoch 1796266800)
+    insert b setString("2026-12-03 12:00:00"): error 42804 ERROR: column "t" is of type timestamp with time zone but expression is of type character varying
+    a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796266800, difference 0 s (as meant)
+    c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s (as meant)
+    d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s (as meant)
+    e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796266800, difference 0 s (as meant)
+  timestamp (without time zone) columns, row 1 takes every default. Each value minus the JVM's LocalDateTime.now(), rounded to the minute:
+    created_at DEFAULT CURRENT_TIMESTAMP: 0 s (the same wall clock)
+    c_local DEFAULT LOCALTIMESTAMP: 0 s (the same wall clock)
+    c_at_tz DEFAULT (now() AT TIME ZONE 'Asia/Tokyo'): 0 s (the same wall clock)
+  same column created_at: row 1 (the default) minus row 2 (setObject(LocalDateTime.now())), rounded to the minute: 0 s (the same wall clock)
+== (iii) connect as is, then SET TIME ZONE 'Asia/Tokyo'
+  SHOW TimeZone right after connecting: Asia/Tokyo
+  SHOW TimeZone after SET TIME ZONE: Asia/Tokyo
+  timestamptz column, each insert means 2026-12-03 12:00 in Tokyo (epoch 1796266800)
+    insert b setString("2026-12-03 12:00:00"): error 42804 ERROR: column "t" is of type timestamp with time zone but expression is of type character varying
+    a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796266800, difference 0 s (as meant)
+    c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s (as meant)
+    d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s (as meant)
+    e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796266800, difference 0 s (as meant)
+  timestamp (without time zone) columns, row 1 takes every default. Each value minus the JVM's LocalDateTime.now(), rounded to the minute:
+    created_at DEFAULT CURRENT_TIMESTAMP: 0 s (the same wall clock)
+    c_local DEFAULT LOCALTIMESTAMP: 0 s (the same wall clock)
+    c_at_tz DEFAULT (now() AT TIME ZONE 'Asia/Tokyo'): 0 s (the same wall clock)
+  same column created_at: row 1 (the default) minus row 2 (setObject(LocalDateTime.now())), rounded to the minute: 0 s (the same wall clock)
+== (iv) URL with stringtype=unspecified
+  SHOW TimeZone right after connecting: Asia/Tokyo
+  timestamptz column, the insert means 2026-12-03 12:00 in Tokyo (epoch 1796266800)
+    b setString("2026-12-03 12:00:00"): epoch 1796266800, difference 0 s (as meant)
+
+# exit code: 0

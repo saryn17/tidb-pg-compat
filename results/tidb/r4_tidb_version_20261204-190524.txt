@@ -1,0 +1,18 @@
+# r4_tidb_version (sql/r4_tidb_version.sql)
+# target: tidb
+# run at: 2026-12-04 19:05:21 JST (2026-12-04T10:05:21Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 第4ラウンド。報告の下書きに書くバージョンの確認。version() と、MySQL 互換版にある tidb_version() を呼ぶ
+SELECT version();
+                                       version                                        
+--------------------------------------------------------------------------------------
+ PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+(1 row)
+
+SELECT tidb_version();
+ERROR:  42883: function tidb_version() does not exist
+HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+
+# psql exit code: 0
