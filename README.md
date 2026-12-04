@@ -1,0 +1,100 @@
+# PostgreSQL vs. PostgreSQL-compatible TiDB Cloud Starter
+
+**English** | [日本語](README.ja.md)
+
+I ran the same SQL and Java code on PostgreSQL and on TiDB Cloud Starter with PostgreSQL compatibility, and recorded where the results differ. Each finding links to the raw log it comes from.
+
+The documents are written in Japanese. The logs in `results/` are raw psql and Java output.
+
+## What was tested
+
+| Item | Details |
+|---|---|
+| TiDB | TiDB Cloud Starter with PostgreSQL compatibility (public preview), AWS us-east-1, build `20261201-0dbe462` |
+| PostgreSQL | 17.12 and 18.7 (Docker) |
+| Clients | psql 17.12, pgJDBC 42.7.15 (JDK 21), Spring Boot 4.2.0 |
+| Dates | 2026-12-03 to 2026-12-04 |
+
+Each TiDB experiment was run 3 times.
+
+## Start here
+
+| File | Contents |
+|---|---|
+| [FINDINGS.md](FINDINGS.md) | All differences, with severity, what the official docs say, and a link to the log |
+| [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md) | What changes for an application, scenario by scenario |
+| [FACTCHECK.md](FACTCHECK.md) | The official TiDB docs, quoted and compared with the results |
+| [RESULTS.md](RESULTS.md), [ROUND2](ROUND2-RESULTS.md), [ROUND3](ROUND3-RESULTS.md), [ROUND4](ROUND4-RESULTS.md) | PostgreSQL and TiDB output side by side, one page per round |
+
+## Main findings
+
+The five differences most likely to hurt an application, from [FINDINGS.md](FINDINGS.md).
+
+1. A `timestamptz` input without an offset is stored as UTC, whatever the session TimeZone. In an Asia/Tokyo session, `'2026-12-03 12:00:00'` is stored as 21:00 in Tokyo. There is no error. (No. 2)
+2. Converting `timestamptz` to `timestamp` gives the UTC wall clock. A `timestamp` column with `DEFAULT CURRENT_TIMESTAMP` gets a time 9 hours behind Tokyo, even in an Asia/Tokyo session. (No. 45)
+3. `SERIALIZABLE` runs as `REPEATABLE READ`, so in a write skew both transactions commit. The downgrade is documented. In JDBC its warning does not raise an exception. (No. 1)
+4. ENUM comparisons follow the label text, not the declared order. `WHERE p >= 'medium'` misses `high`. (No. 4)
+5. Converting `timestamptz` to text (`::text`, `||`, `concat()`) gives the UTC time without an offset. (No. 6)
+
+## Folders
+
+| Folder | Contents |
+|---|---|
+| `results/` | Raw logs in `pg17/`, `pg18/` and `tidb/`. Host, user, password and IPv4 strings are replaced with `<redacted>` and `<ip>`. `tools/` holds `javap` output of the driver JARs |
+| `sql/` | psql scripts |
+| `java/` | Single-file JDBC programs |
+| `apps/spring-jpa/` | Spring Boot + JPA + Flyway app |
+| `harness/` | Runners for psql, multi-session scenarios, Java, Spring and pg_dump |
+| `tools/` | Scripts that build the result pages from the logs and check them |
+
+<details>
+<summary>Run it yourself</summary>
+
+You need Docker, Python 3 and a TiDB Cloud Starter cluster with PostgreSQL compatibility. Run the commands from the repository root.
+
+1. Start PostgreSQL.
+
+   ```sh
+   docker network create pgcompat
+   docker run -d --name pgcompat-pg17 --network pgcompat -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17.12
+   docker run -d --name pgcompat-pg18 --network pgcompat -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18.7
+   ```
+
+2. Put the TiDB connection values in `.env` at the repository root. Git ignores this file.
+
+   ```sh
+   TIDBPG_HOST=<host>
+   TIDBPG_USER=<user>
+   TIDBPG_PASSWORD=<password>
+   # optional: TIDBPG_PORT (default 5432), TIDBPG_DATABASE (default postgres)
+   # outside Windows: PGCOMPAT_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+   ```
+
+3. Run a script. The log is saved in `results/<target>/`.
+
+   ```sh
+   python -I harness/run_single.py pg17 sql/r2_probe_tz.sql
+   python -I harness/run_single.py tidb sql/r2_probe_tz.sql
+   ```
+
+   The other runners show their usage at the top of each file in `harness/`.
+
+To rebuild the result pages from the logs (no database needed):
+
+```sh
+python -I -X utf8 tools/gen_results.py . tools/RESULTS.tpl.md RESULTS.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND3.tpl.md ROUND3-RESULTS.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND4.tpl.md ROUND4-RESULTS.md
+python -I -X utf8 tools/selftest_gen.py
+```
+
+The pages come out unchanged. The self-test compares bytes, so on Windows clone with `git clone -c core.autocrlf=false`.
+
+</details>
+
+## Notes
+
+- This is independent testing. It is not affiliated with or reviewed by PingCAP.
+- The results are for one build of a public preview. Later builds may behave differently.
+- Links to `reports/` in FINDINGS.md point to report drafts that are not published.
