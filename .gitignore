@@ -5,6 +5,9 @@
 # local notes (brief, plan, handoff)
 .work/
 
+# editor settings
+.vscode/
+
 __pycache__/
 java/lib/
 apps/spring-jpa/target/
