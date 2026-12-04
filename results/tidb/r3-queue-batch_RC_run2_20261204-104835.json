@@ -1,0 +1,494 @@
+{
+ "target": "tidb",
+ "scenario": "r3-queue-batch",
+ "level": "READ COMMITTED",
+ "block_seconds": 5.0,
+ "long_wait_seconds": 90.0,
+ "sessions": [
+  "B",
+  "A"
+ ],
+ "status": "ok",
+ "failure": null,
+ "prep_output": "DROP TABLE IF EXISTS r2_jobs;\nDROP TABLE\nCREATE TABLE r2_jobs (id INT PRIMARY KEY, status TEXT NOT NULL);\nCREATE TABLE\nINSERT INTO r2_jobs VALUES (1, 'new'), (2, 'new'), (3, 'new');\nINSERT 0 3\n\n# psql exit code: 0\n",
+ "steps": [
+  {
+   "n": 1,
+   "brief": 1,
+   "session": "B",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 2.413,
+   "first_output_at": 2.415,
+   "done_at": 2.611,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 2,
+   "brief": 2,
+   "session": "B",
+   "sql": "SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;",
+   "output": [
+    "SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;",
+    " id ",
+    "----",
+    "  1",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 2.611,
+   "first_output_at": 2.613,
+   "done_at": 2.814,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 3,
+   "brief": 3,
+   "session": "A",
+   "sql": "BEGIN ISOLATION LEVEL READ COMMITTED;",
+   "output": [
+    "BEGIN ISOLATION LEVEL READ COMMITTED;",
+    "BEGIN"
+   ],
+   "sent_at": 2.814,
+   "first_output_at": 2.817,
+   "done_at": 3.005,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 4,
+   "brief": 4,
+   "session": "A",
+   "sql": "SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;",
+   "output": [
+    "SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;",
+    " id ",
+    "----",
+    "  2",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 3.005,
+   "first_output_at": 3.006,
+   "done_at": 3.202,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 5,
+   "brief": 5,
+   "session": "A",
+   "sql": "UPDATE r2_jobs SET status = 'done' WHERE id = 2;",
+   "output": [
+    "UPDATE r2_jobs SET status = 'done' WHERE id = 2;",
+    "UPDATE 1"
+   ],
+   "sent_at": 3.202,
+   "first_output_at": 3.204,
+   "done_at": 3.392,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 6,
+   "brief": 6,
+   "session": "A",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 3.392,
+   "first_output_at": 3.394,
+   "done_at": 3.589,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 7,
+   "brief": 7,
+   "session": "B",
+   "sql": "UPDATE r2_jobs SET status = 'done' WHERE id = 1;",
+   "output": [
+    "UPDATE r2_jobs SET status = 'done' WHERE id = 1;",
+    "UPDATE 1"
+   ],
+   "sent_at": 3.589,
+   "first_output_at": 3.59,
+   "done_at": 3.788,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 8,
+   "brief": 8,
+   "session": "B",
+   "sql": "SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;",
+   "output": [
+    "SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;",
+    " id ",
+    "----",
+    "  3",
+    "(1 row)",
+    ""
+   ],
+   "sent_at": 3.788,
+   "first_output_at": 3.79,
+   "done_at": 3.99,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 9,
+   "brief": 9,
+   "session": "B",
+   "sql": "COMMIT;",
+   "output": [
+    "COMMIT;",
+    "COMMIT"
+   ],
+   "sent_at": 3.99,
+   "first_output_at": 3.991,
+   "done_at": 4.192,
+   "completed": true,
+   "waited": false
+  },
+  {
+   "n": 10,
+   "brief": 10,
+   "session": "A",
+   "sql": "SELECT id, status FROM r2_jobs ORDER BY id;",
+   "output": [
+    "SELECT id, status FROM r2_jobs ORDER BY id;",
+    " id | status ",
+    "----+--------",
+    "  1 | done",
+    "  2 | done",
+    "  3 | new",
+    "(3 rows)",
+    ""
+   ],
+   "sent_at": 4.192,
+   "first_output_at": 4.194,
+   "done_at": 4.386,
+   "completed": true,
+   "waited": false
+  }
+ ],
+ "raw": {
+  "B": [
+   [
+    2.01760479999939,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.2196575999987544,
+    " ready "
+   ],
+   [
+    2.2197073999996064,
+    "-------"
+   ],
+   [
+    2.2197231000027386,
+    "     1"
+   ],
+   [
+    2.219739299995126,
+    "(1 row)"
+   ],
+   [
+    2.2197477000008803,
+    ""
+   ],
+   [
+    2.219773599994369,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.2197928999958094,
+    "@@DONE 0@@"
+   ],
+   [
+    2.4150042999972356,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    2.611104700001306,
+    "BEGIN"
+   ],
+   [
+    2.6112228999991203,
+    "\\echo @@DONE 1@@"
+   ],
+   [
+    2.611301899989485,
+    "@@DONE 1@@"
+   ],
+   [
+    2.6128080999915255,
+    "SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;"
+   ],
+   [
+    2.813312700003735,
+    " id "
+   ],
+   [
+    2.81344430000172,
+    "----"
+   ],
+   [
+    2.8135904999944614,
+    "  1"
+   ],
+   [
+    2.813629399999627,
+    "(1 row)"
+   ],
+   [
+    2.813640699998359,
+    ""
+   ],
+   [
+    2.8137409999908414,
+    "\\echo @@DONE 2@@"
+   ],
+   [
+    2.8138141999952495,
+    "@@DONE 2@@"
+   ],
+   [
+    3.5904645999980858,
+    "UPDATE r2_jobs SET status = 'done' WHERE id = 1;"
+   ],
+   [
+    3.787776400000439,
+    "UPDATE 1"
+   ],
+   [
+    3.787924899996142,
+    "\\echo @@DONE 7@@"
+   ],
+   [
+    3.787964399991324,
+    "@@DONE 7@@"
+   ],
+   [
+    3.790056799989543,
+    "SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;"
+   ],
+   [
+    3.989542299997993,
+    " id "
+   ],
+   [
+    3.9896535000007134,
+    "----"
+   ],
+   [
+    3.9896790999919176,
+    "  3"
+   ],
+   [
+    3.9897078999929363,
+    "(1 row)"
+   ],
+   [
+    3.9897171999909915,
+    ""
+   ],
+   [
+    3.98974819999421,
+    "\\echo @@DONE 8@@"
+   ],
+   [
+    3.9897713999962434,
+    "@@DONE 8@@"
+   ],
+   [
+    3.9911930999951437,
+    "COMMIT;"
+   ],
+   [
+    4.191581499995664,
+    "COMMIT"
+   ],
+   [
+    4.191785899995011,
+    "\\echo @@DONE 9@@"
+   ],
+   [
+    4.191869299989776,
+    "@@DONE 9@@"
+   ],
+   [
+    4.3884325999970315,
+    "\\q"
+   ]
+  ],
+  "A": [
+   [
+    2.2225531000003684,
+    "SELECT 1 AS ready;"
+   ],
+   [
+    2.41275350000069,
+    " ready "
+   ],
+   [
+    2.4129135999974096,
+    "-------"
+   ],
+   [
+    2.4129372000024887,
+    "     1"
+   ],
+   [
+    2.412982900001225,
+    "(1 row)"
+   ],
+   [
+    2.4129933999938658,
+    ""
+   ],
+   [
+    2.413035299992771,
+    "\\echo @@DONE 0@@"
+   ],
+   [
+    2.413072399998782,
+    "@@DONE 0@@"
+   ],
+   [
+    2.8165236999921035,
+    "BEGIN ISOLATION LEVEL READ COMMITTED;"
+   ],
+   [
+    3.004406399995787,
+    "BEGIN"
+   ],
+   [
+    3.004591699995217,
+    "\\echo @@DONE 3@@"
+   ],
+   [
+    3.004632700001821,
+    "@@DONE 3@@"
+   ],
+   [
+    3.0063325999944936,
+    "SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;"
+   ],
+   [
+    3.2017823999922257,
+    " id "
+   ],
+   [
+    3.201898799990886,
+    "----"
+   ],
+   [
+    3.2021282999921823,
+    "  2"
+   ],
+   [
+    3.202194600002258,
+    "(1 row)"
+   ],
+   [
+    3.2022093999985373,
+    ""
+   ],
+   [
+    3.2022563999926206,
+    "\\echo @@DONE 4@@"
+   ],
+   [
+    3.202288000000408,
+    "@@DONE 4@@"
+   ],
+   [
+    3.2039944999996806,
+    "UPDATE r2_jobs SET status = 'done' WHERE id = 2;"
+   ],
+   [
+    3.392218299995875,
+    "UPDATE 1"
+   ],
+   [
+    3.3923712999967393,
+    "\\echo @@DONE 5@@"
+   ],
+   [
+    3.3924655000009807,
+    "@@DONE 5@@"
+   ],
+   [
+    3.394043899999815,
+    "COMMIT;"
+   ],
+   [
+    3.5883958999911556,
+    "COMMIT"
+   ],
+   [
+    3.5885437999968417,
+    "\\echo @@DONE 6@@"
+   ],
+   [
+    3.5885988999943947,
+    "@@DONE 6@@"
+   ],
+   [
+    4.193902099999832,
+    "SELECT id, status FROM r2_jobs ORDER BY id;"
+   ],
+   [
+    4.385169000001042,
+    " id | status "
+   ],
+   [
+    4.385302800001227,
+    "----+--------"
+   ],
+   [
+    4.38542239999515,
+    "  1 | done"
+   ],
+   [
+    4.385468599997694,
+    "  2 | done"
+   ],
+   [
+    4.385499600000912,
+    "  3 | new"
+   ],
+   [
+    4.385530799991102,
+    "(3 rows)"
+   ],
+   [
+    4.385540000002948,
+    ""
+   ],
+   [
+    4.385574500003713,
+    "\\echo @@DONE 10@@"
+   ],
+   [
+    4.385600499997963,
+    "@@DONE 10@@"
+   ],
+   [
+    4.667765299993334,
+    "\\q"
+   ]
+  ]
+ }
+}

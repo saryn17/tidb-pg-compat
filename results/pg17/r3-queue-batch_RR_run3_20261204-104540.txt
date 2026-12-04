@@ -1,0 +1,64 @@
+# r3-queue-batch REPEATABLE READ run 3/3
+# target: pg17
+# run at: 2026-12-04 10:45:37 JST (2026-12-04T01:45:37Z)
+# server: 170012 | PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r3-queue-batch / REPEATABLE READ  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 B  [sent   0.601s, done   0.603s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   0.603s, done   0.606s]
+        | SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;
+        |  id 
+        | ----
+        |   1
+        | (1 row)
+        | 
+step  3 A  [sent   0.606s, done   0.608s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  4 A  [sent   0.608s, done   0.611s]
+        | SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;
+        |  id 
+        | ----
+        |   2
+        | (1 row)
+        | 
+step  5 A  [sent   0.611s, done   0.613s]
+        | UPDATE r2_jobs SET status = 'done' WHERE id = 2;
+        | UPDATE 1
+step  6 A  [sent   0.613s, done   0.616s]
+        | COMMIT;
+        | COMMIT
+step  7 B  [sent   0.616s, done   0.618s]
+        | UPDATE r2_jobs SET status = 'done' WHERE id = 1;
+        | UPDATE 1
+step  8 B  [sent   0.618s, done   0.621s]
+        | SELECT id FROM r2_jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;
+        | ERROR:  40001: could not serialize access due to concurrent update
+        | LOCATION:  ExecLockRows, nodeLockRows.c:226
+step  9 B  [sent   0.621s, done   0.622s]
+        | ROLLBACK;
+        | ROLLBACK
+step 10 A  [sent   0.623s, done   0.625s]
+        | SELECT id, status FROM r2_jobs ORDER BY id;
+        |  id | status 
+        | ----+--------
+        |   1 | new
+        |   2 | done
+        |   3 | new
+        | (3 rows)
+        | 
+
+## prep
+DROP TABLE IF EXISTS r2_jobs;
+DROP TABLE
+CREATE TABLE r2_jobs (id INT PRIMARY KEY, status TEXT NOT NULL);
+CREATE TABLE
+INSERT INTO r2_jobs VALUES (1, 'new'), (2, 'new'), (3, 'new');
+INSERT 0 3
+
+# psql exit code: 0

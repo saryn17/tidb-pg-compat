@@ -1,0 +1,50 @@
+# r3_ts_psql (sql/r3_ts_psql.sql)
+# target: tidb
+# run at: 2026-12-04 10:47:32 JST (2026-12-04T01:47:32Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 第3ラウンド（監査 M-07 の 3）。タイムゾーンなしの timestamp 列の DEFAULT CURRENT_TIMESTAMP を、psql の Asia/Tokyo のセッションで入れる
+-- 表の定義は java/R3TzJdbc.java の r3_ts と同じ
+-- 現在時刻そのものは実行のたびに変わるので出さない。東京の壁時計との差を分で出す
+-- 東京の壁時計は、now() の絶対時刻（エポック秒）に 32400 秒を足して作る。extract(epoch FROM timestamp) は、タイムゾーンなしの値を UTC の時刻として数える
+DROP TABLE IF EXISTS r3_ts;
+NOTICE:  00000: table "r3_ts" does not exist, skipping
+DROP TABLE
+CREATE TABLE r3_ts (
+  id INT PRIMARY KEY,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ldt TIMESTAMP
+);
+CREATE TABLE
+SHOW TimeZone;
+ timezone 
+----------
+ UTC
+(1 row)
+
+SET TIME ZONE 'Asia/Tokyo';
+SET
+SHOW TimeZone;
+  timezone  
+------------
+ Asia/Tokyo
+(1 row)
+
+INSERT INTO r3_ts (id) VALUES (1);
+INSERT 0 1
+SELECT
+  round((extract(epoch FROM created_at) - (extract(epoch FROM now()) + 32400)) / 60)::int AS created_at_min,
+  round((extract(epoch FROM now()::timestamp) - (extract(epoch FROM now()) + 32400)) / 60)::int AS now_ts_min,
+  round((extract(epoch FROM LOCALTIMESTAMP) - (extract(epoch FROM now()) + 32400)) / 60)::int AS localtimestamp_min,
+  round((extract(epoch FROM (now() AT TIME ZONE 'Asia/Tokyo')) - (extract(epoch FROM now()) + 32400)) / 60)::int AS at_time_zone_min
+FROM r3_ts WHERE id = 1;
+ created_at_min | now_ts_min | localtimestamp_min | at_time_zone_min 
+----------------+------------+--------------------+------------------
+           -540 |       -540 |                  0 |                0
+(1 row)
+
+DROP TABLE r3_ts;
+DROP TABLE
+
+# psql exit code: 0

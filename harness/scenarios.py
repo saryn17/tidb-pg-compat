@@ -395,6 +395,29 @@ def r2_queue_stale(level: str):
     ]
 
 
+def r3_queue_batch(level: str):
+    """Round 3 (audit M-17). Worker B handles two jobs in a row in one transaction. B takes job 1; meanwhile
+    worker A takes the next free job (2, since 1 is locked), finishes it and commits; B marks job 1 done and asks
+    for its next job in the same transaction."""
+    return JOBS_PREP, [
+        (1, "B", f"BEGIN ISOLATION LEVEL {level};"),
+        (2, "B", NEXT_JOB),
+        (3, "A", f"BEGIN ISOLATION LEVEL {level};"),
+        (4, "A", NEXT_JOB),
+        (5, "A", "UPDATE r2_jobs SET status = 'done' WHERE id = 2;"),
+        (6, "A", "COMMIT;"),
+        (7, "B", "UPDATE r2_jobs SET status = 'done' WHERE id = 1;"),
+        (8, "B", NEXT_JOB),
+        (9, "B", COMMIT_OR_ROLLBACK),
+        (10, "A", "SELECT id, status FROM r2_jobs ORDER BY id;"),
+    ]
+
+
+R3_SCENARIOS = {
+    "r3-queue-batch": r3_queue_batch,
+}
+
+
 R2_SCENARIOS = {
     "r2-c7-returning": r2_c7_returning,
     "r2-mr-returning": r2_mr_returning,
@@ -554,5 +577,5 @@ SCENARIOS = {"case5": case5, "case6": case6, "case7-1": case7_1, "case7-2": case
              "mr-forupdate-nowrite": mr_forupdate_nowrite,
              "selftest-prep-error": selftest_prep_error, "selftest-exit": selftest_exit,
              "selftest-timeout": selftest_timeout, "selftest-three": selftest_three,
-             **R2_SCENARIOS, **P1_SCENARIOS}
+             **R2_SCENARIOS, **P1_SCENARIOS, **R3_SCENARIOS}
 LEVELS = {"S": "SERIALIZABLE", "RR": "REPEATABLE READ", "RC": "READ COMMITTED"}

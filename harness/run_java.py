@@ -3,6 +3,7 @@
   python -I harness/run_java.py pg17                      # Case 8: java/IsoWarn.java
   python -I harness/run_java.py tidb ErrFields
   python -I harness/run_java.py pg18 Counter -- 8 200     # arguments after --
+  python -I harness/run_java.py tidb R3TzJdbc --jvm=-Duser.timezone=Asia/Tokyo
 
 The JDK runs in a container so it can reach the local PostgreSQL on the docker network
 without publishing a port. JDBC_URL / DB_USER / DB_PASS reach docker as `-e NAME` (no value
@@ -42,6 +43,8 @@ def main() -> int:
     ap.add_argument("cls", nargs="?", default="IsoWarn", help="java/<cls>.java")
     ap.add_argument("args", nargs="*", help="program arguments (put them after --)")
     ap.add_argument("--label", help="file name prefix (default: case8_isowarn for IsoWarn, else the class name)")
+    ap.add_argument("--jvm", action="append", default=[],
+                    help="a JVM option, repeatable; write it with '=', e.g. --jvm=-Duser.timezone=Asia/Tokyo")
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--no-save", action="store_true")
     a = ap.parse_args()
@@ -66,9 +69,9 @@ def main() -> int:
             DB_USER=t["PGUSER"], DB_PASS=t["PGPASSWORD"],
         )
     cmd += ["-e", "JDBC_URL", "-e", "DB_USER", "-e", "DB_PASS", JDK_IMAGE,
-            "java", "-cp", f"/work/lib/{DRIVER}", f"/work/{a.cls}.java", *a.args]
+            "java", *a.jvm, "-cp", f"/work/lib/{DRIVER}", f"/work/{a.cls}.java", *a.args]
     head = (
-        f"# {label} java/{a.cls}.java {' '.join(a.args)}".rstrip() + "\n"
+        f"# {label} {' '.join(a.jvm)} java/{a.cls}.java {' '.join(a.args)}".replace("  ", " ").rstrip() + "\n"
         f"# target: {target.name}\n"
         f"# run at: {now_stamp()}\n"
         f"# server: {server_line(target)}\n"
