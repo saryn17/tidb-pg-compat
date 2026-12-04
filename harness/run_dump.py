@@ -13,7 +13,9 @@ Steps, all in one saved log:
 pg_dump is the one in the postgres:17.12 image (the same image the harness uses for psql).
 
 The log ends with "# result: ok" or "# result: failed (...)", and the exit code is 1 when a stage failed:
-a nonzero exit code of psql or pg_dump at any stage, or an ERROR line in the output of steps 3a to 3d.
+a nonzero exit code of psql or pg_dump at any stage, or an ERROR line in the output of steps 1, 3a to 3d
+and 4. (DROP ... IF EXISTS on a missing object prints a NOTICE, not an ERROR.)
+--setup replaces the setup file; the self-test uses it to feed a setup that fails.
 """
 from __future__ import annotations
 
@@ -77,9 +79,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("target")
     ap.add_argument("--no-save", action="store_true")
+    ap.add_argument("--setup", default=os.path.join(ROOT, "sql", "r2_p1_dump_setup.sql"), help=argparse.SUPPRESS)
     a = ap.parse_args()
     target = Target(a.target)
-    setup = open(os.path.join(ROOT, "sql", "r2_p1_dump_setup.sql"), encoding="utf-8").read()
+    setup = open(a.setup, encoding="utf-8").read()
     parts = [header(target, "pg_dump of public.r2_dump*, restored into pg17 database r2_restore")]
     failures: list[str] = []
 
@@ -89,7 +92,7 @@ def main() -> int:
             failures.append(why)
 
     code, out = run_sql_code(target, setup)
-    check("1 setup", code, "")  # the setup drops tables that may not exist; only psql's exit code counts
+    check("1 setup", code, out)
     parts.append("## 1. setup on the target (sql/r2_p1_dump_setup.sql)\n" + out)
     code_s, schema = pg_dump(target, "--schema-only")
     check("2a pg_dump --schema-only", code_s, "")
@@ -116,7 +119,7 @@ def main() -> int:
     check("3d check restore", code, out)
     parts.append("## 3d. what arrived in r2_restore\n" + out)
     code, out = run_sql_code(target, CLEANUP)
-    check("4 cleanup", code, "")
+    check("4 cleanup", code, out)
     parts.append("## 4. cleanup on the target\n" + out)
     parts.append("# result: " + ("ok" if not failures else "failed (" + "; ".join(failures) + ")") + "\n")
     text = "\n".join(parts)

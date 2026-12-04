@@ -115,5 +115,20 @@ code, out, err = other("run_dump.py", "pg17", "--no-save")
 check("run_dump pg17 -> exit 0", code == 0, f"exit {code} {err.strip()}")
 check("run_dump pg17 -> result ok", "# result: ok" in out, out[-300:])
 
+# 7. run_dump fails when the setup prints an ERROR. psql runs with ON_ERROR_STOP=0, so its exit code stays 0;
+#    the real setup plus one failing statement, so that the other stages still pass
+import tempfile  # noqa: E402
+
+with tempfile.TemporaryDirectory() as d:
+    bad = os.path.join(d, "setup_with_error.sql")
+    real = open(os.path.join(root, "sql", "r2_p1_dump_setup.sql"), encoding="utf-8").read()
+    with open(bad, "w", encoding="utf-8", newline="\n") as f:
+        f.write(real + "\nSELECT * FROM r2_selftest_no_such_table;\n")
+    code, out, err = other("run_dump.py", "pg17", "--no-save", "--setup", bad)
+check("run_dump setup error -> exit 1", code == 1, f"exit {code}")
+check("run_dump setup error -> reason", "1 setup: an ERROR line in the output" in err, err.strip())
+check("run_dump setup error -> other stages ok", "2a" not in err and "3b" not in err and "4 cleanup" not in err,
+      err.strip())
+
 print(f"\n{len(fails)} failed" + (": " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
