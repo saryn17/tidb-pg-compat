@@ -4,7 +4,7 @@
 
 差分の一覧と危険度は [FINDINGS.md](FINDINGS.md)、アプリから見た影響は [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md)、公式ドキュメントとの照合は [FACTCHECK.md](FACTCHECK.md) の表F、計画は [PLAN.md](PLAN.md) にある。
 
-第2ラウンドの成果物への監査（2026-12-04）を受けて、この文書の一部を直して生成し直した。直した箇所は末尾の「訂正の記録」にある。監査を受けて足した実測は [ROUND3-RESULTS.md](ROUND3-RESULTS.md) にあり、記事と報告に使う主な主張（No. 2、11、12、シナリオ1・3）の期待値（SQLSTATE、行、コマンドタグ、最終状態）も、そこで生成のときに機械で確かめている。
+第2ラウンドの成果物への監査と、その後の第3ラウンドの成果物への監査（どちらも 2026-12-04）を受けて、この文書の一部を直して生成し直した。直した箇所は末尾の「訂正の記録」にある。監査を受けて足した実測は [ROUND3-RESULTS.md](ROUND3-RESULTS.md) と [ROUND4-RESULTS.md](ROUND4-RESULTS.md) にあり、記事と報告に使う主な主張（No. 2、11、12、シナリオ1・3）の期待値（SQLSTATE、行、コマンドタグ、最終状態）も、そこで生成のときに機械で確かめている。
 
 ## 環境
 
@@ -1863,7 +1863,7 @@ TiDB（[r2_probe_tztext_20261204-060253.txt](results/tidb/r2_probe_tztext_202612
 
 JVM の既定のタイムゾーンを Asia/Tokyo にして接続した。接続直後の `SHOW TimeZone` は、PostgreSQL が JVM と同じ `Asia/Tokyo`（サーバーの既定は `Etc/UTC`）、TiDB は `UTC`。東京の 12:00 のつもりの値を5つの方法で timestamptz の列に入れ、もう1行には `LOCALTIMESTAMP` を入れた。
 
-PostgreSQL は `setString` を `42804` で拒否し、残りの4つは 1796266800。TiDB は `setTimestamp` と `setObject(OffsetDateTime)` が 1796266800、`setObject(LocalDateTime)`、`setString`、SQL 文に書いたリテラルの3つが 1796299200（9時間後）で、エラーは出ない。TiDB のセッションは UTC なので、この3つのずれは、オフセットの無い入力の扱い（上の `r2_probe_tz`）が無くても、セッションのタイムゾーンの違いだけで起きる。`LOCALTIMESTAMP` の行は、両方とも `now()` との差が 0 時間。`t::text` は PostgreSQL が `2026-12-03 12:00:00+09`、TiDB は UTC の時刻をオフセット無しで返した。
+PostgreSQL は `setString` を `42804` で拒否し、残りの4つは 1796266800。TiDB は `setTimestamp` と `setObject(OffsetDateTime)` が 1796266800、`setObject(LocalDateTime)`、`setString`、SQL 文に書いたリテラルの3つが 1796299200（9時間後）で、エラーは出ない。TiDB のセッションは UTC だった。この実験だけでは、3つのずれがセッションのタイムゾーンの違いによるのか、オフセットの無い入力の扱い（上の `r2_probe_tz`）によるのかを分けられない。第3ラウンドと第4ラウンドで、セッションを Asia/Tokyo にしても同じ3つが9時間ずれたので（[ROUND3-RESULTS.md](ROUND3-RESULTS.md)、[ROUND4-RESULTS.md](ROUND4-RESULTS.md)）、このずれはセッションのタイムゾーンを合わせても残る。`LOCALTIMESTAMP` の行は、両方とも `now()` との差が 0 時間。`t::text` は PostgreSQL が `2026-12-03 12:00:00+09`、TiDB は UTC の時刻をオフセット無しで返した。
 
 | 項目 | 内容 |
 |---|---|
@@ -2267,3 +2267,7 @@ Case 3 は、`information_schema.check_constraints` の出力が違った。こ�
 - 環境の節に、Spring のログの `Java <ip>` は JDK のバージョンだと足した（M-10）
 - `r2-queue-stale` に、第3ラウンドで手順を変えて流し直したことを足した（M-17）
 - 3回一致の説明の「NOTICE を除く」を「NOTICE 行を除く」にした（生成スクリプトの文言の修正。照合の中身は変えていない）
+
+2026-12-04、第3ラウンドの成果物への監査を受けて、さらに次を直した。
+
+- `r2_tz_jdbc` の「この3つのずれは、オフセットの無い入力の扱いが無くても、セッションのタイムゾーンの違いだけで起きる」を消した。第3ラウンドと第4ラウンドで、セッションを Asia/Tokyo にしてもずれたので、セッションのタイムゾーンの違いだけでは説明できない（F-03）
