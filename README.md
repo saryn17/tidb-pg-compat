@@ -23,7 +23,6 @@ Each TiDB experiment was run 3 times.
 |---|---|
 | [FINDINGS.md](FINDINGS.md) | All differences, with severity, what the official docs say, and a link to the log |
 | [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md) | What changes for an application, scenario by scenario |
-| [FACTCHECK.md](FACTCHECK.md) | The official TiDB docs, quoted and compared with the results |
 | [RESULTS.md](RESULTS.md), [ROUND2](ROUND2-RESULTS.md), [ROUND3](ROUND3-RESULTS.md), [ROUND4](ROUND4-RESULTS.md) | PostgreSQL and TiDB output side by side, one page per round |
 
 ## Main findings
@@ -97,4 +96,4 @@ The pages come out unchanged. The self-test compares bytes, so on Windows clone 
 
 - This is independent testing. It is not affiliated with or reviewed by PingCAP.
 - The results are for one build of a public preview. Later builds may behave differently.
-- Links to `reports/` in FINDINGS.md point to report drafts that are not published.
+- The report drafts (`reports/`), the round 2 plan (PLAN.md) and the notes that compare the official docs with the results (FACTCHECK.md) are not published. Links to them from FINDINGS.md and ROUND2-RESULTS.md do not open.

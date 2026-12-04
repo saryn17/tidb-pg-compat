@@ -21,7 +21,6 @@ TiDB の実験は3回ずつ流しました。
 |---|---|
 | [FINDINGS.md](FINDINGS.md) | 見つけた差分の一覧。危険度、公式ドキュメントの記載、ログへのリンク付き |
 | [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md) | アプリから見て何が変わるか。シナリオごと |
-| [FACTCHECK.md](FACTCHECK.md) | TiDB の公式ドキュメントの引用と、実測との照らし合わせ |
 | [RESULTS.md](RESULTS.md)、[ROUND2](ROUND2-RESULTS.md)、[ROUND3](ROUND3-RESULTS.md)、[ROUND4](ROUND4-RESULTS.md) | PostgreSQL と TiDB の出力を並べたもの。ラウンドごとに1ページ |
 
 ## 主な発見
@@ -95,4 +94,4 @@ python -I -X utf8 tools/selftest_gen.py
 
 - 個人で行った検証です。PingCAP とは関係がなく、PingCAP の確認も受けていません。
 - 結果は、パブリックプレビューの1つのビルドのものです。後のビルドでは挙動が変わっているかもしれません。
-- FINDINGS.md の `reports/` へのリンクは、公開していない報告の下書きを指しています。
+- 報告の下書き（`reports/`）、第2ラウンドの計画（PLAN.md）、公式ドキュメントと実測を照らし合わせたメモ（FACTCHECK.md）は公開していません。FINDINGS.md と ROUND2-RESULTS.md からのリンクは開けません。
