@@ -1,8 +1,9 @@
-"""Fill ROUND2-RESULTS.md, ROUND3-RESULTS.md or a report draft in reports/ from a template, taking every log
-excerpt straight from results/.
+"""Fill ROUND2-RESULTS.md, ROUND3-RESULTS.md, ROUND4-RESULTS.md or a report draft in reports/ from a template,
+taking every log excerpt straight from results/.
 
   python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.md
   python -I -X utf8 tools/gen_r2.py . tools/ROUND3.tpl.md ROUND3-RESULTS.md
+  python -I -X utf8 tools/gen_r2.py . tools/ROUND4.tpl.md ROUND4-RESULTS.md
 
 Placeholders (REL is a path relative to the repo root)
   {{runat:REL}}      the "# run at:" value of a log
