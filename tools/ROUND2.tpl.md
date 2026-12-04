@@ -1,10 +1,10 @@
 # 検証結果（第2ラウンド）: PostgreSQL 17.12・18.7 と PostgreSQL 互換 TiDB Cloud Starter
 
-第2ラウンドの指示書に沿って流した実験の記録。形式は第1ラウンドの [RESULTS.md](RESULTS.md) と同じで、ログの抜粋はすべて `results/` のファイルから機械的に埋め込んでいる。「3回一致」と「PostgreSQL 17 と一致」の判定も、生成のときに機械で照合した。一致しなければ生成が止まるので、この文書に一致と書いてある箇所は照合を通っている。
+第2ラウンドの指示書に沿って流した実験の記録。形式は第1ラウンドの [RESULTS.md](RESULTS.md) と同じで、ログの抜粋はすべて `results/` のファイルから機械的に埋め込んでいる。「3回一致」と「PostgreSQL 17 と一致」の判定も、生成のときに機械で照合した。ログの本数（TiDB は3本）と、ログの末尾の終了コード（失敗することを確かめる実験はその値、ほかは0）も照合する。どれかが成り立たなければ生成が止まるので、この文書に一致と書いてある箇所は照合を通っている。
 
 差分の一覧と危険度は [FINDINGS.md](FINDINGS.md)、アプリから見た影響は [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md)、公式ドキュメントとの照合は [FACTCHECK.md](FACTCHECK.md) の表F、計画は [PLAN.md](PLAN.md) にある。
 
-第2ラウンドの成果物への監査と、その後の第3ラウンドの成果物への監査（どちらも 2026-12-04）を受けて、この文書の一部を直して生成し直した。直した箇所は末尾の「訂正の記録」にある。監査を受けて足した実測は [ROUND3-RESULTS.md](ROUND3-RESULTS.md) と [ROUND4-RESULTS.md](ROUND4-RESULTS.md) にあり、記事と報告に使う主な主張（No. 2、11、12、シナリオ1・3）の期待値（SQLSTATE、行、コマンドタグ、最終状態）も、そこで生成のときに機械で確かめている。
+第2ラウンド、第3ラウンド、第4ラウンドの成果物への監査（どれも 2026-12-04）を受けて、この文書の一部を直して生成し直した。直した箇所は末尾の「訂正の記録」にある。監査を受けて足した実測は [ROUND3-RESULTS.md](ROUND3-RESULTS.md) と [ROUND4-RESULTS.md](ROUND4-RESULTS.md) にあり、記事と報告に使う主な主張（No. 2、11、12、シナリオ1・3）の期待値（SQLSTATE、行、コマンドタグ、最終状態）も、そこで生成のときに機械で確かめている。
 
 ## 環境
 
@@ -91,7 +91,7 @@ PostgreSQL 18.7（[case3_check_20261203-181413.txt](results/pg18/case3_check_202
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/errfields_20261203-181824.txt}} / PostgreSQL 18 {{runat:results/pg18/errfields_20261203-181830.txt}} / TiDB {{runat:results/tidb/errfields_20261203-181908.txt}} |
 | 実行したもの | [java/ErrFields.java](java/ErrFields.java) |
-| TiDB の再現 | {{same:results/tidb/errfields_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/errfields_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 との違いは、ソースの行番号と関数名（NOT NULL の違反で `ExecConstraints` が `ReportNotNullViolationError` になる）、デッドロックの DETAIL のプロセス番号とトランザクション番号だけ（照合はしていない。目で見た）。ログは [errfields_20261203-181830.txt](results/pg18/errfields_20261203-181830.txt) |
 
 PostgreSQL 17（[errfields_20261203-181824.txt](results/pg17/errfields_20261203-181824.txt)）:
@@ -126,7 +126,7 @@ Case 7-2 の UPDATE に `RETURNING` を付け、B の UPDATE の後に B の中�
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-c7-returning_RR_run1_20261203-182328.txt}} / TiDB {{runat:results/tidb/r2-c7-returning_RR_run1_20261203-182844.txt}} |
 | PostgreSQL 17 と TiDB | PostgreSQL は B の UPDATE（手順6）が A を待った後 `40001`。TiDB は手順6が A を待った後 `UPDATE 1` で、`RETURNING` は 80（スナップショットの 100 から 20 を引いた値。A がコミットした 90 ではない）。手順9の SELECT も 80。COMMIT で `40001`。最終値はどちらも 90 |
-| TiDB の再現 | {{same:results/tidb/r2-c7-returning_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-c7-returning_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-c7-returning_RR_run1_20261203-182328.json|results/pg18/r2-c7-returning_RR_run1_20261203-182834.json}} |
 
 PostgreSQL 17（[r2-c7-returning_RR_run1_20261203-182328.txt](results/pg17/r2-c7-returning_RR_run1_20261203-182328.txt)）:
@@ -147,7 +147,7 @@ TiDB（[r2-c7-returning_RR_run1_20261203-182844.txt](results/tidb/r2-c7-returnin
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-c7-returning_RC_run1_20261203-182335.txt}} / TiDB {{runat:results/tidb/r2-c7-returning_RC_run1_20261203-182934.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-c7-returning_RC_run1_20261203-182335.json|results/tidb/r2-c7-returning_RC_run1_20261203-182934.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-c7-returning_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-c7-returning_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-c7-returning_RC_run1_20261203-182335.json|results/pg18/r2-c7-returning_RC_run1_20261203-182842.json}} |
 
 TiDB（[r2-c7-returning_RC_run1_20261203-182934.txt](results/tidb/r2-c7-returning_RC_run1_20261203-182934.txt)。PostgreSQL 17 は [r2-c7-returning_RC_run1_20261203-182335.txt](results/pg17/r2-c7-returning_RC_run1_20261203-182335.txt)）:
@@ -172,7 +172,7 @@ TiDB（[r2-c7-returning_RC_run1_20261203-182934.txt](results/tidb/r2-c7-returnin
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-mr-returning_RR_run1_20261203-182343.txt}} / TiDB {{runat:results/tidb/r2-mr-returning_RR_run1_20261203-183025.txt}} |
 | PostgreSQL 17 と TiDB | PostgreSQL は B の `FOR UPDATE`（手順4）が A を待った後 `40001`。TiDB は手順4が A を待った後 `(1, 0)` を返し、手順7の SELECT も 0、手順8の UPDATE は `UPDATE 1` で `RETURNING` は 10、手順9は 10。COMMIT で `40001`。最終値はどちらも 1 |
-| TiDB の再現 | {{same:results/tidb/r2-mr-returning_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-mr-returning_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-mr-returning_RR_run1_20261203-182343.json|results/pg18/r2-mr-returning_RR_run1_20261203-182851.json}} |
 
 PostgreSQL 17（[r2-mr-returning_RR_run1_20261203-182343.txt](results/pg17/r2-mr-returning_RR_run1_20261203-182343.txt)）:
@@ -193,7 +193,7 @@ TiDB（[r2-mr-returning_RR_run1_20261203-183025.txt](results/tidb/r2-mr-returnin
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-mr-returning_RC_run1_20261203-182351.txt}} / TiDB {{runat:results/tidb/r2-mr-returning_RC_run1_20261203-183117.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-mr-returning_RC_run1_20261203-182351.json|results/tidb/r2-mr-returning_RC_run1_20261203-183117.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-mr-returning_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-mr-returning_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-mr-returning_RC_run1_20261203-182351.json|results/pg18/r2-mr-returning_RC_run1_20261203-182859.json}} |
 
 TiDB（[r2-mr-returning_RC_run1_20261203-183117.txt](results/tidb/r2-mr-returning_RC_run1_20261203-183117.txt)。PostgreSQL 17 は [r2-mr-returning_RC_run1_20261203-182351.txt](results/pg17/r2-mr-returning_RC_run1_20261203-182351.txt)）:
@@ -222,7 +222,7 @@ B が `FOR UPDATE` ではなく普通の SELECT で読み、その後で同じ�
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-plain_RR_run1_20261203-182354.txt}} / TiDB {{runat:results/tidb/r2-cx-plain_RR_run1_20261203-183205.txt}} |
 | PostgreSQL 17 と TiDB | PostgreSQL は手順8の UPDATE で `40001`。TiDB は手順8が `UPDATE 1`（`RETURNING` は 10）、COMMIT で `40001`。最終値はどちらも 1 |
-| TiDB の再現 | {{same:results/tidb/r2-cx-plain_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-plain_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-plain_RR_run1_20261203-182354.json|results/pg18/r2-cx-plain_RR_run1_20261203-182902.json}} |
 
 PostgreSQL 17（[r2-cx-plain_RR_run1_20261203-182354.txt](results/pg17/r2-cx-plain_RR_run1_20261203-182354.txt)）:
@@ -243,7 +243,7 @@ TiDB（[r2-cx-plain_RR_run1_20261203-183205.txt](results/tidb/r2-cx-plain_RR_run
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-plain_RC_run1_20261203-182357.txt}} / TiDB {{runat:results/tidb/r2-cx-plain_RC_run1_20261203-183243.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-cx-plain_RC_run1_20261203-182357.json|results/tidb/r2-cx-plain_RC_run1_20261203-183243.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-cx-plain_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-plain_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-plain_RC_run1_20261203-182357.json|results/pg18/r2-cx-plain_RC_run1_20261203-182905.json}} |
 
 TiDB（[r2-cx-plain_RC_run1_20261203-183243.txt](results/tidb/r2-cx-plain_RC_run1_20261203-183243.txt)。PostgreSQL 17 は [r2-cx-plain_RC_run1_20261203-182357.txt](results/pg17/r2-cx-plain_RC_run1_20261203-182357.txt)）:
@@ -268,7 +268,7 @@ B が普通の SELECT で読み、何も書かずに COMMIT する。
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-plain-nowrite_RR_run1_20261203-182400.txt}} / TiDB {{runat:results/tidb/r2-cx-plain-nowrite_RR_run1_20261203-183318.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-cx-plain-nowrite_RR_run1_20261203-182400.json|results/tidb/r2-cx-plain-nowrite_RR_run1_20261203-183318.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-cx-plain-nowrite_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-plain-nowrite_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-plain-nowrite_RR_run1_20261203-182400.json|results/pg18/r2-cx-plain-nowrite_RR_run1_20261203-182908.json}} |
 
 TiDB（[r2-cx-plain-nowrite_RR_run1_20261203-183318.txt](results/tidb/r2-cx-plain-nowrite_RR_run1_20261203-183318.txt)。PostgreSQL 17 は [r2-cx-plain-nowrite_RR_run1_20261203-182400.txt](results/pg17/r2-cx-plain-nowrite_RR_run1_20261203-182400.txt)）:
@@ -283,7 +283,7 @@ TiDB（[r2-cx-plain-nowrite_RR_run1_20261203-183318.txt](results/tidb/r2-cx-plai
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-plain-nowrite_RC_run1_20261203-182403.txt}} / TiDB {{runat:results/tidb/r2-cx-plain-nowrite_RC_run1_20261203-183351.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-cx-plain-nowrite_RC_run1_20261203-182403.json|results/tidb/r2-cx-plain-nowrite_RC_run1_20261203-183351.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-cx-plain-nowrite_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-plain-nowrite_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-plain-nowrite_RC_run1_20261203-182403.json|results/pg18/r2-cx-plain-nowrite_RC_run1_20261203-182911.json}} |
 
 TiDB（[r2-cx-plain-nowrite_RC_run1_20261203-183351.txt](results/tidb/r2-cx-plain-nowrite_RC_run1_20261203-183351.txt)。PostgreSQL 17 は [r2-cx-plain-nowrite_RC_run1_20261203-182403.txt](results/pg17/r2-cx-plain-nowrite_RC_run1_20261203-182403.txt)）:
@@ -308,7 +308,7 @@ A が COMMIT ではなく ROLLBACK する。
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-rollback_RR_run1_20261203-182411.txt}} / TiDB {{runat:results/tidb/r2-cx-rollback_RR_run1_20261203-183428.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-cx-rollback_RR_run1_20261203-182411.json|results/tidb/r2-cx-rollback_RR_run1_20261203-183428.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-cx-rollback_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-rollback_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-rollback_RR_run1_20261203-182411.json|results/pg18/r2-cx-rollback_RR_run1_20261203-182919.json}} |
 
 TiDB（[r2-cx-rollback_RR_run1_20261203-183428.txt](results/tidb/r2-cx-rollback_RR_run1_20261203-183428.txt)。PostgreSQL 17 は [r2-cx-rollback_RR_run1_20261203-182411.txt](results/pg17/r2-cx-rollback_RR_run1_20261203-182411.txt)）:
@@ -323,7 +323,7 @@ TiDB（[r2-cx-rollback_RR_run1_20261203-183428.txt](results/tidb/r2-cx-rollback_
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-rollback_RC_run1_20261203-182419.txt}} / TiDB {{runat:results/tidb/r2-cx-rollback_RC_run1_20261203-183519.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-cx-rollback_RC_run1_20261203-182419.json|results/tidb/r2-cx-rollback_RC_run1_20261203-183519.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-cx-rollback_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-rollback_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-rollback_RC_run1_20261203-182419.json|results/pg18/r2-cx-rollback_RC_run1_20261203-182928.json}} |
 
 TiDB（[r2-cx-rollback_RC_run1_20261203-183519.txt](results/tidb/r2-cx-rollback_RC_run1_20261203-183519.txt)。PostgreSQL 17 は [r2-cx-rollback_RC_run1_20261203-182419.txt](results/pg17/r2-cx-rollback_RC_run1_20261203-182419.txt)）:
@@ -348,7 +348,7 @@ A は `FOR UPDATE` で行をロックするだけで、変えずに COMMIT す�
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-lockonly_RR_run1_20261203-182427.txt}} / TiDB {{runat:results/tidb/r2-cx-lockonly_RR_run1_20261203-183608.txt}} |
 | PostgreSQL 17 と TiDB | 両方とも B の `FOR UPDATE` は A を待った後 `(1, 0)`、UPDATE は `UPDATE 1`（`RETURNING` 10）。PostgreSQL は COMMIT が成功し最終値 10。TiDB は COMMIT で `40001` になり最終値 0。A は何も書いていないので、PostgreSQL では衝突にならない |
-| TiDB の再現 | {{same:results/tidb/r2-cx-lockonly_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-lockonly_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-lockonly_RR_run1_20261203-182427.json|results/pg18/r2-cx-lockonly_RR_run1_20261203-182936.json}} |
 
 PostgreSQL 17（[r2-cx-lockonly_RR_run1_20261203-182427.txt](results/pg17/r2-cx-lockonly_RR_run1_20261203-182427.txt)）:
@@ -369,7 +369,7 @@ TiDB（[r2-cx-lockonly_RR_run1_20261203-183608.txt](results/tidb/r2-cx-lockonly_
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-lockonly_RC_run1_20261203-182435.txt}} / TiDB {{runat:results/tidb/r2-cx-lockonly_RC_run1_20261203-183655.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-cx-lockonly_RC_run1_20261203-182435.json|results/tidb/r2-cx-lockonly_RC_run1_20261203-183655.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-cx-lockonly_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-lockonly_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-lockonly_RC_run1_20261203-182435.json|results/pg18/r2-cx-lockonly_RC_run1_20261203-182944.json}} |
 
 TiDB（[r2-cx-lockonly_RC_run1_20261203-183655.txt](results/tidb/r2-cx-lockonly_RC_run1_20261203-183655.txt)。PostgreSQL 17 は [r2-cx-lockonly_RC_run1_20261203-182435.txt](results/pg17/r2-cx-lockonly_RC_run1_20261203-182435.txt)）:
@@ -394,7 +394,7 @@ A が、B の BEGIN の後、B の最初の文より前に行を変えてコミ�
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-after-commit_RR_run1_20261203-182438.txt}} / TiDB {{runat:results/tidb/r2-cx-after-commit_RR_run1_20261203-183741.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-cx-after-commit_RR_run1_20261203-182438.json|results/tidb/r2-cx-after-commit_RR_run1_20261203-183741.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-cx-after-commit_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-after-commit_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-after-commit_RR_run1_20261203-182438.json|results/pg18/r2-cx-after-commit_RR_run1_20261203-182947.json}} |
 
 TiDB（[r2-cx-after-commit_RR_run1_20261203-183741.txt](results/tidb/r2-cx-after-commit_RR_run1_20261203-183741.txt)。PostgreSQL 17 は [r2-cx-after-commit_RR_run1_20261203-182438.txt](results/pg17/r2-cx-after-commit_RR_run1_20261203-182438.txt)）:
@@ -409,7 +409,7 @@ TiDB（[r2-cx-after-commit_RR_run1_20261203-183741.txt](results/tidb/r2-cx-after
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-after-commit_RC_run1_20261203-182441.txt}} / TiDB {{runat:results/tidb/r2-cx-after-commit_RC_run1_20261203-183819.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-cx-after-commit_RC_run1_20261203-182441.json|results/tidb/r2-cx-after-commit_RC_run1_20261203-183819.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-cx-after-commit_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-after-commit_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-after-commit_RC_run1_20261203-182441.json|results/pg18/r2-cx-after-commit_RC_run1_20261203-182950.json}} |
 
 TiDB（[r2-cx-after-commit_RC_run1_20261203-183819.txt](results/tidb/r2-cx-after-commit_RC_run1_20261203-183819.txt)。PostgreSQL 17 は [r2-cx-after-commit_RC_run1_20261203-182441.txt](results/pg17/r2-cx-after-commit_RC_run1_20261203-182441.txt)）:
@@ -434,7 +434,7 @@ TiDB（[r2-cx-after-commit_RC_run1_20261203-183819.txt](results/tidb/r2-cx-after
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-after-commit-plain_RR_run1_20261203-182445.txt}} / TiDB {{runat:results/tidb/r2-cx-after-commit-plain_RR_run1_20261203-183849.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-cx-after-commit-plain_RR_run1_20261203-182445.json|results/tidb/r2-cx-after-commit-plain_RR_run1_20261203-183849.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-cx-after-commit-plain_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-after-commit-plain_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-after-commit-plain_RR_run1_20261203-182445.json|results/pg18/r2-cx-after-commit-plain_RR_run1_20261203-182953.json}} |
 
 TiDB（[r2-cx-after-commit-plain_RR_run1_20261203-183849.txt](results/tidb/r2-cx-after-commit-plain_RR_run1_20261203-183849.txt)。PostgreSQL 17 は [r2-cx-after-commit-plain_RR_run1_20261203-182445.txt](results/pg17/r2-cx-after-commit-plain_RR_run1_20261203-182445.txt)）:
@@ -449,7 +449,7 @@ TiDB（[r2-cx-after-commit-plain_RR_run1_20261203-183849.txt](results/tidb/r2-cx
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-after-commit-plain_RC_run1_20261203-182447.txt}} / TiDB {{runat:results/tidb/r2-cx-after-commit-plain_RC_run1_20261203-183919.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-cx-after-commit-plain_RC_run1_20261203-182447.json|results/tidb/r2-cx-after-commit-plain_RC_run1_20261203-183919.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-cx-after-commit-plain_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-after-commit-plain_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-after-commit-plain_RC_run1_20261203-182447.json|results/pg18/r2-cx-after-commit-plain_RC_run1_20261203-182956.json}} |
 
 TiDB（[r2-cx-after-commit-plain_RC_run1_20261203-183919.txt](results/tidb/r2-cx-after-commit-plain_RC_run1_20261203-183919.txt)。PostgreSQL 17 は [r2-cx-after-commit-plain_RC_run1_20261203-182447.txt](results/pg17/r2-cx-after-commit-plain_RC_run1_20261203-182447.txt)）:
@@ -474,7 +474,7 @@ B の `FOR UPDATE` が返った後も B が行ロックを持っているかを�
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-c-lock_RR_run1_20261203-182456.txt}} / TiDB {{runat:results/tidb/r2-cx-c-lock_RR_run1_20261203-183958.txt}} |
 | PostgreSQL 17 と TiDB | PostgreSQL は B の `FOR UPDATE`（手順4）が `40001` なので、C の UPDATE は待たない。TiDB は手順4が `(1, 0)` を返し、C の UPDATE（手順7）は B の COMMIT まで待った。B の COMMIT は `40001`。最終値はどちらも 101 |
-| TiDB の再現 | {{same:results/tidb/r2-cx-c-lock_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-c-lock_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-c-lock_RR_run1_20261203-182456.json|results/pg18/r2-cx-c-lock_RR_run1_20261203-183005.json}} |
 
 PostgreSQL 17（[r2-cx-c-lock_RR_run1_20261203-182456.txt](results/pg17/r2-cx-c-lock_RR_run1_20261203-182456.txt)）:
@@ -495,7 +495,7 @@ TiDB（[r2-cx-c-lock_RR_run1_20261203-183958.txt](results/tidb/r2-cx-c-lock_RR_r
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-c-lock_RC_run1_20261203-182509.txt}} / TiDB {{runat:results/tidb/r2-cx-c-lock_RC_run1_20261203-184100.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-cx-c-lock_RC_run1_20261203-182509.json|results/tidb/r2-cx-c-lock_RC_run1_20261203-184100.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-cx-c-lock_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-c-lock_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-c-lock_RC_run1_20261203-182509.json|results/pg18/r2-cx-c-lock_RC_run1_20261203-183019.json}} |
 
 TiDB（[r2-cx-c-lock_RC_run1_20261203-184100.txt](results/tidb/r2-cx-c-lock_RC_run1_20261203-184100.txt)。PostgreSQL 17 は [r2-cx-c-lock_RC_run1_20261203-182509.txt](results/pg17/r2-cx-c-lock_RC_run1_20261203-182509.txt)）:
@@ -520,7 +520,7 @@ Case 6 の読みの対照。B は bob だけをロックし、A は alice を変
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-lock-other_RR_run1_20261203-182512.txt}} / TiDB {{runat:results/tidb/r2-cx-lock-other_RR_run1_20261203-184151.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-cx-lock-other_RR_run1_20261203-182512.json|results/tidb/r2-cx-lock-other_RR_run1_20261203-184151.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-cx-lock-other_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-lock-other_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-lock-other_RR_run1_20261203-182512.json|results/pg18/r2-cx-lock-other_RR_run1_20261203-183022.json}} |
 
 TiDB（[r2-cx-lock-other_RR_run1_20261203-184151.txt](results/tidb/r2-cx-lock-other_RR_run1_20261203-184151.txt)。PostgreSQL 17 は [r2-cx-lock-other_RR_run1_20261203-182512.txt](results/pg17/r2-cx-lock-other_RR_run1_20261203-182512.txt)）:
@@ -535,7 +535,7 @@ TiDB（[r2-cx-lock-other_RR_run1_20261203-184151.txt](results/tidb/r2-cx-lock-ot
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-lock-other_RC_run1_20261203-182515.txt}} / TiDB {{runat:results/tidb/r2-cx-lock-other_RC_run1_20261203-184224.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-cx-lock-other_RC_run1_20261203-182515.json|results/tidb/r2-cx-lock-other_RC_run1_20261203-184224.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-cx-lock-other_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-lock-other_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-lock-other_RC_run1_20261203-182515.json|results/pg18/r2-cx-lock-other_RC_run1_20261203-183025.json}} |
 
 TiDB（[r2-cx-lock-other_RC_run1_20261203-184224.txt](results/tidb/r2-cx-lock-other_RC_run1_20261203-184224.txt)。PostgreSQL 17 は [r2-cx-lock-other_RC_run1_20261203-182515.txt](results/pg17/r2-cx-lock-other_RC_run1_20261203-182515.txt)）:
@@ -560,7 +560,7 @@ Case 6 の読み。A が alice を変えてコミットした後で、B が alic
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-lock-changed_RR_run1_20261203-182518.txt}} / TiDB {{runat:results/tidb/r2-cx-lock-changed_RR_run1_20261203-184258.txt}} |
 | PostgreSQL 17 と TiDB | PostgreSQL は手順6の `FOR UPDATE` で `40001`。TiDB は手順6が alice の古い値（`t`）を返し、COMMIT で `40001` |
-| TiDB の再現 | {{same:results/tidb/r2-cx-lock-changed_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-lock-changed_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-lock-changed_RR_run1_20261203-182518.json|results/pg18/r2-cx-lock-changed_RR_run1_20261203-183028.json}} |
 
 PostgreSQL 17（[r2-cx-lock-changed_RR_run1_20261203-182518.txt](results/pg17/r2-cx-lock-changed_RR_run1_20261203-182518.txt)）:
@@ -581,7 +581,7 @@ TiDB（[r2-cx-lock-changed_RR_run1_20261203-184258.txt](results/tidb/r2-cx-lock-
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-cx-lock-changed_RC_run1_20261203-182522.txt}} / TiDB {{runat:results/tidb/r2-cx-lock-changed_RC_run1_20261203-184331.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-cx-lock-changed_RC_run1_20261203-182522.json|results/tidb/r2-cx-lock-changed_RC_run1_20261203-184331.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-cx-lock-changed_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-cx-lock-changed_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-cx-lock-changed_RC_run1_20261203-182522.json|results/pg18/r2-cx-lock-changed_RC_run1_20261203-183031.json}} |
 
 TiDB（[r2-cx-lock-changed_RC_run1_20261203-184331.txt](results/tidb/r2-cx-lock-changed_RC_run1_20261203-184331.txt)。PostgreSQL 17 は [r2-cx-lock-changed_RC_run1_20261203-182522.txt](results/pg17/r2-cx-lock-changed_RC_run1_20261203-182522.txt)）:
@@ -610,7 +610,7 @@ B は `FOR UPDATE`。
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockwait-update_RR_run1_20261203-182529.txt}} / TiDB {{runat:results/tidb/r2-lockwait-update_RR_run1_20261203-184410.txt}} |
 | PostgreSQL 17 と TiDB | PostgreSQL は手順4が A を待った後 `40001`。TiDB は手順4が A を待った後 `(1, 0)` を返し、手順8の UPDATE は `UPDATE 1`、COMMIT で `40001` |
-| TiDB の再現 | {{same:results/tidb/r2-lockwait-update_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockwait-update_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockwait-update_RR_run1_20261203-182529.json|results/pg18/r2-lockwait-update_RR_run1_20261203-183040.json}} |
 
 PostgreSQL 17（[r2-lockwait-update_RR_run1_20261203-182529.txt](results/pg17/r2-lockwait-update_RR_run1_20261203-182529.txt)）:
@@ -631,7 +631,7 @@ TiDB（[r2-lockwait-update_RR_run1_20261203-184410.txt](results/tidb/r2-lockwait
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockwait-update_RC_run1_20261203-182538.txt}} / TiDB {{runat:results/tidb/r2-lockwait-update_RC_run1_20261203-184458.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-lockwait-update_RC_run1_20261203-182538.json|results/tidb/r2-lockwait-update_RC_run1_20261203-184458.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-lockwait-update_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockwait-update_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockwait-update_RC_run1_20261203-182538.json|results/pg18/r2-lockwait-update_RC_run1_20261203-183048.json}} |
 
 TiDB（[r2-lockwait-update_RC_run1_20261203-184458.txt](results/tidb/r2-lockwait-update_RC_run1_20261203-184458.txt)。PostgreSQL 17 は [r2-lockwait-update_RC_run1_20261203-182538.txt](results/pg17/r2-lockwait-update_RC_run1_20261203-182538.txt)）:
@@ -656,7 +656,7 @@ B は `FOR NO KEY UPDATE`。
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockwait-nokey_RR_run1_20261203-182546.txt}} / TiDB {{runat:results/tidb/r2-lockwait-nokey_RR_run1_20261203-184545.txt}} |
 | PostgreSQL 17 と TiDB | `r2-lockwait-update` と同じ違い。PostgreSQL は手順4で `40001`、TiDB は手順4が `(1, 0)`、COMMIT で `40001` |
-| TiDB の再現 | {{same:results/tidb/r2-lockwait-nokey_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockwait-nokey_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockwait-nokey_RR_run1_20261203-182546.json|results/pg18/r2-lockwait-nokey_RR_run1_20261203-183056.json}} |
 
 PostgreSQL 17（[r2-lockwait-nokey_RR_run1_20261203-182546.txt](results/pg17/r2-lockwait-nokey_RR_run1_20261203-182546.txt)）:
@@ -677,7 +677,7 @@ TiDB（[r2-lockwait-nokey_RR_run1_20261203-184545.txt](results/tidb/r2-lockwait-
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockwait-nokey_RC_run1_20261203-182554.txt}} / TiDB {{runat:results/tidb/r2-lockwait-nokey_RC_run1_20261203-184633.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-lockwait-nokey_RC_run1_20261203-182554.json|results/tidb/r2-lockwait-nokey_RC_run1_20261203-184633.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-lockwait-nokey_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockwait-nokey_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockwait-nokey_RC_run1_20261203-182554.json|results/pg18/r2-lockwait-nokey_RC_run1_20261203-183104.json}} |
 
 TiDB（[r2-lockwait-nokey_RC_run1_20261203-184633.txt](results/tidb/r2-lockwait-nokey_RC_run1_20261203-184633.txt)。PostgreSQL 17 は [r2-lockwait-nokey_RC_run1_20261203-182554.txt](results/pg17/r2-lockwait-nokey_RC_run1_20261203-182554.txt)）:
@@ -702,7 +702,7 @@ B は `FOR SHARE`。
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockwait-share_RR_run1_20261203-182602.txt}} / TiDB {{runat:results/tidb/r2-lockwait-share_RR_run1_20261203-184721.txt}} |
 | PostgreSQL 17 と TiDB | `r2-lockwait-update` と同じ違い。PostgreSQL は手順4で `40001`、TiDB は手順4が `(1, 0)`、COMMIT で `40001` |
-| TiDB の再現 | {{same:results/tidb/r2-lockwait-share_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockwait-share_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockwait-share_RR_run1_20261203-182602.json|results/pg18/r2-lockwait-share_RR_run1_20261203-183112.json}} |
 
 PostgreSQL 17（[r2-lockwait-share_RR_run1_20261203-182602.txt](results/pg17/r2-lockwait-share_RR_run1_20261203-182602.txt)）:
@@ -723,7 +723,7 @@ TiDB（[r2-lockwait-share_RR_run1_20261203-184721.txt](results/tidb/r2-lockwait-
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockwait-share_RC_run1_20261203-182610.txt}} / TiDB {{runat:results/tidb/r2-lockwait-share_RC_run1_20261203-184809.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-lockwait-share_RC_run1_20261203-182610.json|results/tidb/r2-lockwait-share_RC_run1_20261203-184809.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-lockwait-share_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockwait-share_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockwait-share_RC_run1_20261203-182610.json|results/pg18/r2-lockwait-share_RC_run1_20261203-183120.json}} |
 
 TiDB（[r2-lockwait-share_RC_run1_20261203-184809.txt](results/tidb/r2-lockwait-share_RC_run1_20261203-184809.txt)。PostgreSQL 17 は [r2-lockwait-share_RC_run1_20261203-182610.txt](results/pg17/r2-lockwait-share_RC_run1_20261203-182610.txt)）:
@@ -748,7 +748,7 @@ B は `FOR KEY SHARE`。PostgreSQL では、非キー列の UPDATE と `FOR KEY 
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockwait-keyshare_RR_run1_20261203-182613.txt}} / TiDB {{runat:results/tidb/r2-lockwait-keyshare_RR_run1_20261203-184900.txt}} |
 | PostgreSQL 17 と TiDB | PostgreSQL は手順4が待たずに `(1, 0)` を返し、手順8の UPDATE で `40001`。TiDB は手順4が A を待った後 `(1, 0)` を返し、手順8は `UPDATE 1`、COMMIT で `40001` |
-| TiDB の再現 | {{same:results/tidb/r2-lockwait-keyshare_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockwait-keyshare_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockwait-keyshare_RR_run1_20261203-182613.json|results/pg18/r2-lockwait-keyshare_RR_run1_20261203-183123.json}} |
 
 PostgreSQL 17（[r2-lockwait-keyshare_RR_run1_20261203-182613.txt](results/pg17/r2-lockwait-keyshare_RR_run1_20261203-182613.txt)）:
@@ -769,7 +769,7 @@ TiDB（[r2-lockwait-keyshare_RR_run1_20261203-184900.txt](results/tidb/r2-lockwa
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockwait-keyshare_RC_run1_20261203-182616.txt}} / TiDB {{runat:results/tidb/r2-lockwait-keyshare_RC_run1_20261203-184949.txt}} |
 | PostgreSQL 17 と TiDB | PostgreSQL は手順4が待たずに `(1, 0)` を返す。TiDB は手順4が A を待ち、A の COMMIT の後に新しい値で WHERE を判定して0行を返す。最終値はどちらも 11 |
-| TiDB の再現 | {{same:results/tidb/r2-lockwait-keyshare_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockwait-keyshare_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockwait-keyshare_RC_run1_20261203-182616.json|results/pg18/r2-lockwait-keyshare_RC_run1_20261203-183126.json}} |
 
 PostgreSQL 17（[r2-lockwait-keyshare_RC_run1_20261203-182616.txt](results/pg17/r2-lockwait-keyshare_RC_run1_20261203-182616.txt)）:
@@ -800,7 +800,7 @@ B は `FOR UPDATE`。
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockchanged-update_RR_run1_20261203-182619.txt}} / TiDB {{runat:results/tidb/r2-lockchanged-update_RR_run1_20261203-185031.txt}} |
 | PostgreSQL 17 と TiDB | PostgreSQL は手順4で `40001`。TiDB は手順4が古い値 `(1, 0)` を返し、COMMIT（手順6）で `40001` |
-| TiDB の再現 | {{same:results/tidb/r2-lockchanged-update_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockchanged-update_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockchanged-update_RR_run1_20261203-182619.json|results/pg18/r2-lockchanged-update_RR_run1_20261203-183130.json}} |
 
 PostgreSQL 17（[r2-lockchanged-update_RR_run1_20261203-182619.txt](results/pg17/r2-lockchanged-update_RR_run1_20261203-182619.txt)）:
@@ -821,7 +821,7 @@ TiDB（[r2-lockchanged-update_RR_run1_20261203-185031.txt](results/tidb/r2-lockc
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockchanged-update_RC_run1_20261203-182622.txt}} / TiDB {{runat:results/tidb/r2-lockchanged-update_RC_run1_20261203-185104.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-lockchanged-update_RC_run1_20261203-182622.json|results/tidb/r2-lockchanged-update_RC_run1_20261203-185104.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-lockchanged-update_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockchanged-update_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockchanged-update_RC_run1_20261203-182622.json|results/pg18/r2-lockchanged-update_RC_run1_20261203-183133.json}} |
 
 TiDB（[r2-lockchanged-update_RC_run1_20261203-185104.txt](results/tidb/r2-lockchanged-update_RC_run1_20261203-185104.txt)。PostgreSQL 17 は [r2-lockchanged-update_RC_run1_20261203-182622.txt](results/pg17/r2-lockchanged-update_RC_run1_20261203-182622.txt)）:
@@ -846,7 +846,7 @@ B は `FOR NO KEY UPDATE`。
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockchanged-nokey_RR_run1_20261203-182626.txt}} / TiDB {{runat:results/tidb/r2-lockchanged-nokey_RR_run1_20261203-185138.txt}} |
 | PostgreSQL 17 と TiDB | `r2-lockchanged-update` と同じ違い |
-| TiDB の再現 | {{same:results/tidb/r2-lockchanged-nokey_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockchanged-nokey_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockchanged-nokey_RR_run1_20261203-182626.json|results/pg18/r2-lockchanged-nokey_RR_run1_20261203-183136.json}} |
 
 PostgreSQL 17（[r2-lockchanged-nokey_RR_run1_20261203-182626.txt](results/pg17/r2-lockchanged-nokey_RR_run1_20261203-182626.txt)）:
@@ -867,7 +867,7 @@ TiDB（[r2-lockchanged-nokey_RR_run1_20261203-185138.txt](results/tidb/r2-lockch
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockchanged-nokey_RC_run1_20261203-182629.txt}} / TiDB {{runat:results/tidb/r2-lockchanged-nokey_RC_run1_20261203-185212.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-lockchanged-nokey_RC_run1_20261203-182629.json|results/tidb/r2-lockchanged-nokey_RC_run1_20261203-185212.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-lockchanged-nokey_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockchanged-nokey_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockchanged-nokey_RC_run1_20261203-182629.json|results/pg18/r2-lockchanged-nokey_RC_run1_20261203-183139.json}} |
 
 TiDB（[r2-lockchanged-nokey_RC_run1_20261203-185212.txt](results/tidb/r2-lockchanged-nokey_RC_run1_20261203-185212.txt)。PostgreSQL 17 は [r2-lockchanged-nokey_RC_run1_20261203-182629.txt](results/pg17/r2-lockchanged-nokey_RC_run1_20261203-182629.txt)）:
@@ -892,7 +892,7 @@ B は `FOR SHARE`。
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockchanged-share_RR_run1_20261203-182632.txt}} / TiDB {{runat:results/tidb/r2-lockchanged-share_RR_run1_20261203-185245.txt}} |
 | PostgreSQL 17 と TiDB | `r2-lockchanged-update` と同じ違い |
-| TiDB の再現 | {{same:results/tidb/r2-lockchanged-share_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockchanged-share_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockchanged-share_RR_run1_20261203-182632.json|results/pg18/r2-lockchanged-share_RR_run1_20261203-183142.json}} |
 
 PostgreSQL 17（[r2-lockchanged-share_RR_run1_20261203-182632.txt](results/pg17/r2-lockchanged-share_RR_run1_20261203-182632.txt)）:
@@ -913,7 +913,7 @@ TiDB（[r2-lockchanged-share_RR_run1_20261203-185245.txt](results/tidb/r2-lockch
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockchanged-share_RC_run1_20261203-182635.txt}} / TiDB {{runat:results/tidb/r2-lockchanged-share_RC_run1_20261203-185317.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-lockchanged-share_RC_run1_20261203-182635.json|results/tidb/r2-lockchanged-share_RC_run1_20261203-185317.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-lockchanged-share_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockchanged-share_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockchanged-share_RC_run1_20261203-182635.json|results/pg18/r2-lockchanged-share_RC_run1_20261203-183145.json}} |
 
 TiDB（[r2-lockchanged-share_RC_run1_20261203-185317.txt](results/tidb/r2-lockchanged-share_RC_run1_20261203-185317.txt)。PostgreSQL 17 は [r2-lockchanged-share_RC_run1_20261203-182635.txt](results/pg17/r2-lockchanged-share_RC_run1_20261203-182635.txt)）:
@@ -938,7 +938,7 @@ B は `FOR KEY SHARE`。
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockchanged-keyshare_RR_run1_20261203-182638.txt}} / TiDB {{runat:results/tidb/r2-lockchanged-keyshare_RR_run1_20261203-185350.txt}} |
 | PostgreSQL 17 と TiDB | 両方とも手順4は `(1, 0)` を返す。PostgreSQL は COMMIT が成功する。TiDB は COMMIT で `40001` |
-| TiDB の再現 | {{same:results/tidb/r2-lockchanged-keyshare_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockchanged-keyshare_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockchanged-keyshare_RR_run1_20261203-182638.json|results/pg18/r2-lockchanged-keyshare_RR_run1_20261203-183148.json}} |
 
 PostgreSQL 17（[r2-lockchanged-keyshare_RR_run1_20261203-182638.txt](results/pg17/r2-lockchanged-keyshare_RR_run1_20261203-182638.txt)）:
@@ -959,7 +959,7 @@ TiDB（[r2-lockchanged-keyshare_RR_run1_20261203-185350.txt](results/tidb/r2-loc
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockchanged-keyshare_RC_run1_20261203-182641.txt}} / TiDB {{runat:results/tidb/r2-lockchanged-keyshare_RC_run1_20261203-185422.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-lockchanged-keyshare_RC_run1_20261203-182641.json|results/tidb/r2-lockchanged-keyshare_RC_run1_20261203-185422.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-lockchanged-keyshare_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockchanged-keyshare_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockchanged-keyshare_RC_run1_20261203-182641.json|results/pg18/r2-lockchanged-keyshare_RC_run1_20261203-183151.json}} |
 
 TiDB（[r2-lockchanged-keyshare_RC_run1_20261203-185422.txt](results/tidb/r2-lockchanged-keyshare_RC_run1_20261203-185422.txt)。PostgreSQL 17 は [r2-lockchanged-keyshare_RC_run1_20261203-182641.txt](results/pg17/r2-lockchanged-keyshare_RC_run1_20261203-182641.txt)）:
@@ -984,7 +984,7 @@ B は `FOR UPDATE NOWAIT`。A はコミット済みなので、ロックの待�
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockchanged-nowait_RR_run1_20261203-182644.txt}} / TiDB {{runat:results/tidb/r2-lockchanged-nowait_RR_run1_20261203-185455.txt}} |
 | PostgreSQL 17 と TiDB | `r2-lockchanged-update` と同じ違い。PostgreSQL は `55P03` ではなく `40001` |
-| TiDB の再現 | {{same:results/tidb/r2-lockchanged-nowait_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockchanged-nowait_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockchanged-nowait_RR_run1_20261203-182644.json|results/pg18/r2-lockchanged-nowait_RR_run1_20261203-183154.json}} |
 
 PostgreSQL 17（[r2-lockchanged-nowait_RR_run1_20261203-182644.txt](results/pg17/r2-lockchanged-nowait_RR_run1_20261203-182644.txt)）:
@@ -1005,7 +1005,7 @@ TiDB（[r2-lockchanged-nowait_RR_run1_20261203-185455.txt](results/tidb/r2-lockc
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockchanged-nowait_RC_run1_20261203-182647.txt}} / TiDB {{runat:results/tidb/r2-lockchanged-nowait_RC_run1_20261203-185527.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-lockchanged-nowait_RC_run1_20261203-182647.json|results/tidb/r2-lockchanged-nowait_RC_run1_20261203-185527.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-lockchanged-nowait_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockchanged-nowait_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockchanged-nowait_RC_run1_20261203-182647.json|results/pg18/r2-lockchanged-nowait_RC_run1_20261203-183157.json}} |
 
 TiDB（[r2-lockchanged-nowait_RC_run1_20261203-185527.txt](results/tidb/r2-lockchanged-nowait_RC_run1_20261203-185527.txt)。PostgreSQL 17 は [r2-lockchanged-nowait_RC_run1_20261203-182647.txt](results/pg17/r2-lockchanged-nowait_RC_run1_20261203-182647.txt)）:
@@ -1030,7 +1030,7 @@ B は `FOR UPDATE SKIP LOCKED`。
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockchanged-skip_RR_run1_20261203-182650.txt}} / TiDB {{runat:results/tidb/r2-lockchanged-skip_RR_run1_20261203-185559.txt}} |
 | PostgreSQL 17 と TiDB | `r2-lockchanged-update` と同じ違い。TiDB は変わった行を飛ばさず、古い値で返す |
-| TiDB の再現 | {{same:results/tidb/r2-lockchanged-skip_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockchanged-skip_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockchanged-skip_RR_run1_20261203-182650.json|results/pg18/r2-lockchanged-skip_RR_run1_20261203-183201.json}} |
 
 PostgreSQL 17（[r2-lockchanged-skip_RR_run1_20261203-182650.txt](results/pg17/r2-lockchanged-skip_RR_run1_20261203-182650.txt)）:
@@ -1051,7 +1051,7 @@ TiDB（[r2-lockchanged-skip_RR_run1_20261203-185559.txt](results/tidb/r2-lockcha
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-lockchanged-skip_RC_run1_20261203-182653.txt}} / TiDB {{runat:results/tidb/r2-lockchanged-skip_RC_run1_20261203-185631.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-lockchanged-skip_RC_run1_20261203-182653.json|results/tidb/r2-lockchanged-skip_RC_run1_20261203-185631.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-lockchanged-skip_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-lockchanged-skip_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-lockchanged-skip_RC_run1_20261203-182653.json|results/pg18/r2-lockchanged-skip_RC_run1_20261203-183203.json}} |
 
 TiDB（[r2-lockchanged-skip_RC_run1_20261203-185631.txt](results/tidb/r2-lockchanged-skip_RC_run1_20261203-185631.txt)。PostgreSQL 17 は [r2-lockchanged-skip_RC_run1_20261203-182653.txt](results/pg17/r2-lockchanged-skip_RC_run1_20261203-182653.txt)）:
@@ -1080,7 +1080,7 @@ TiDB（[r2-lockchanged-skip_RC_run1_20261203-185631.txt](results/tidb/r2-lockcha
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-stock_RR_run1_20261203-182701.txt}} / TiDB {{runat:results/tidb/r2-stock_RR_run1_20261203-185710.txt}} |
 | PostgreSQL 17 と TiDB | PostgreSQL は B の UPDATE が A を待った後 `40001`。TiDB は B の UPDATE が A を待った後 `UPDATE 1`、`RETURNING` は 0、その後の SELECT も 0、COMMIT で `40001`。最終の在庫はどちらも 0 |
-| TiDB の再現 | {{same:results/tidb/r2-stock_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-stock_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-stock_RR_run1_20261203-182701.json|results/pg18/r2-stock_RR_run1_20261203-183212.json}} |
 
 PostgreSQL 17（[r2-stock_RR_run1_20261203-182701.txt](results/pg17/r2-stock_RR_run1_20261203-182701.txt)）:
@@ -1101,7 +1101,7 @@ TiDB（[r2-stock_RR_run1_20261203-185710.txt](results/tidb/r2-stock_RR_run1_2026
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-stock_RC_run1_20261203-182709.txt}} / TiDB {{runat:results/tidb/r2-stock_RC_run1_20261203-185758.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-stock_RC_run1_20261203-182709.json|results/tidb/r2-stock_RC_run1_20261203-185758.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-stock_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-stock_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-stock_RC_run1_20261203-182709.json|results/pg18/r2-stock_RC_run1_20261203-183220.json}} |
 
 TiDB（[r2-stock_RC_run1_20261203-185758.txt](results/tidb/r2-stock_RC_run1_20261203-185758.txt)。PostgreSQL 17 は [r2-stock_RC_run1_20261203-182709.txt](results/pg17/r2-stock_RC_run1_20261203-182709.txt)）:
@@ -1126,7 +1126,7 @@ TiDB（[r2-stock_RC_run1_20261203-185758.txt](results/tidb/r2-stock_RC_run1_2026
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-stock-read_RR_run1_20261203-182712.txt}} / TiDB {{runat:results/tidb/r2-stock-read_RR_run1_20261203-185843.txt}} |
 | PostgreSQL 17 と TiDB | PostgreSQL は B の UPDATE で `40001`。TiDB は B の UPDATE が `UPDATE 1`、`RETURNING` は 0、COMMIT で `40001`。最終の在庫はどちらも 0 |
-| TiDB の再現 | {{same:results/tidb/r2-stock-read_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-stock-read_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-stock-read_RR_run1_20261203-182712.json|results/pg18/r2-stock-read_RR_run1_20261203-183223.json}} |
 
 PostgreSQL 17（[r2-stock-read_RR_run1_20261203-182712.txt](results/pg17/r2-stock-read_RR_run1_20261203-182712.txt)）:
@@ -1147,7 +1147,7 @@ TiDB（[r2-stock-read_RR_run1_20261203-185843.txt](results/tidb/r2-stock-read_RR
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-stock-read_RC_run1_20261203-182715.txt}} / TiDB {{runat:results/tidb/r2-stock-read_RC_run1_20261203-185919.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-stock-read_RC_run1_20261203-182715.json|results/tidb/r2-stock-read_RC_run1_20261203-185919.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-stock-read_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-stock-read_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-stock-read_RC_run1_20261203-182715.json|results/pg18/r2-stock-read_RC_run1_20261203-183226.json}} |
 
 TiDB（[r2-stock-read_RC_run1_20261203-185919.txt](results/tidb/r2-stock-read_RC_run1_20261203-185919.txt)。PostgreSQL 17 は [r2-stock-read_RC_run1_20261203-182715.txt](results/pg17/r2-stock-read_RC_run1_20261203-182715.txt)）:
@@ -1172,7 +1172,7 @@ TiDB（[r2-stock-read_RC_run1_20261203-185919.txt](results/tidb/r2-stock-read_RC
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-version_RR_run1_20261203-182718.txt}} / TiDB {{runat:results/tidb/r2-version_RR_run1_20261203-185954.txt}} |
 | PostgreSQL 17 と TiDB | PostgreSQL は B の `UPDATE ... WHERE version = 0` で `40001`。TiDB は `UPDATE 1`（PostgreSQL の READ COMMITTED なら `UPDATE 0`）、COMMIT で `40001`。最終値はどちらも A の更新 |
-| TiDB の再現 | {{same:results/tidb/r2-version_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-version_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-version_RR_run1_20261203-182718.json|results/pg18/r2-version_RR_run1_20261203-183229.json}} |
 
 PostgreSQL 17（[r2-version_RR_run1_20261203-182718.txt](results/pg17/r2-version_RR_run1_20261203-182718.txt)）:
@@ -1193,7 +1193,7 @@ TiDB（[r2-version_RR_run1_20261203-185954.txt](results/tidb/r2-version_RR_run1_
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-version_RC_run1_20261203-182721.txt}} / TiDB {{runat:results/tidb/r2-version_RC_run1_20261203-190029.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-version_RC_run1_20261203-182721.json|results/tidb/r2-version_RC_run1_20261203-190029.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-version_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-version_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-version_RC_run1_20261203-182721.json|results/pg18/r2-version_RC_run1_20261203-183232.json}} |
 
 TiDB（[r2-version_RC_run1_20261203-190029.txt](results/tidb/r2-version_RC_run1_20261203-190029.txt)。PostgreSQL 17 は [r2-version_RC_run1_20261203-182721.txt](results/pg17/r2-version_RC_run1_20261203-182721.txt)）:
@@ -1218,7 +1218,7 @@ TiDB（[r2-version_RC_run1_20261203-190029.txt](results/tidb/r2-version_RC_run1_
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-upsert-update_RR_run1_20261203-182729.txt}} / TiDB {{runat:results/tidb/r2-upsert-update_RR_run1_20261203-190109.txt}} |
 | PostgreSQL 17 と TiDB | PostgreSQL は B の文が A を待った後 `40001`。TiDB は B の文が A を待った後 `INSERT 0 1`、`RETURNING` は `a+b`（A がコミットした `a` から更新した値）、COMMIT で `40001`。最終値はどちらも `a` |
-| TiDB の再現 | {{same:results/tidb/r2-upsert-update_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-upsert-update_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-upsert-update_RR_run1_20261203-182729.json|results/pg18/r2-upsert-update_RR_run1_20261203-183240.json}} |
 
 PostgreSQL 17（[r2-upsert-update_RR_run1_20261203-182729.txt](results/pg17/r2-upsert-update_RR_run1_20261203-182729.txt)）:
@@ -1239,7 +1239,7 @@ TiDB（[r2-upsert-update_RR_run1_20261203-190109.txt](results/tidb/r2-upsert-upd
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-upsert-update_RC_run1_20261203-182737.txt}} / TiDB {{runat:results/tidb/r2-upsert-update_RC_run1_20261203-190156.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-upsert-update_RC_run1_20261203-182737.json|results/tidb/r2-upsert-update_RC_run1_20261203-190156.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-upsert-update_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-upsert-update_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-upsert-update_RC_run1_20261203-182737.json|results/pg18/r2-upsert-update_RC_run1_20261203-183248.json}} |
 
 TiDB（[r2-upsert-update_RC_run1_20261203-190156.txt](results/tidb/r2-upsert-update_RC_run1_20261203-190156.txt)。PostgreSQL 17 は [r2-upsert-update_RC_run1_20261203-182737.txt](results/pg17/r2-upsert-update_RC_run1_20261203-182737.txt)）:
@@ -1264,7 +1264,7 @@ TiDB（[r2-upsert-update_RC_run1_20261203-190156.txt](results/tidb/r2-upsert-upd
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-upsert-nothing_RR_run1_20261203-182745.txt}} / TiDB {{runat:results/tidb/r2-upsert-nothing_RR_run1_20261203-190243.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-upsert-nothing_RR_run1_20261203-182745.json|results/tidb/r2-upsert-nothing_RR_run1_20261203-190243.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-upsert-nothing_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-upsert-nothing_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-upsert-nothing_RR_run1_20261203-182745.json|results/pg18/r2-upsert-nothing_RR_run1_20261203-183256.json}} |
 
 TiDB（[r2-upsert-nothing_RR_run1_20261203-190243.txt](results/tidb/r2-upsert-nothing_RR_run1_20261203-190243.txt)。PostgreSQL 17 は [r2-upsert-nothing_RR_run1_20261203-182745.txt](results/pg17/r2-upsert-nothing_RR_run1_20261203-182745.txt)）:
@@ -1279,7 +1279,7 @@ TiDB（[r2-upsert-nothing_RR_run1_20261203-190243.txt](results/tidb/r2-upsert-no
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-upsert-nothing_RC_run1_20261203-182753.txt}} / TiDB {{runat:results/tidb/r2-upsert-nothing_RC_run1_20261203-190332.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-upsert-nothing_RC_run1_20261203-182753.json|results/tidb/r2-upsert-nothing_RC_run1_20261203-190332.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-upsert-nothing_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-upsert-nothing_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-upsert-nothing_RC_run1_20261203-182753.json|results/pg18/r2-upsert-nothing_RC_run1_20261203-183304.json}} |
 
 TiDB（[r2-upsert-nothing_RC_run1_20261203-190332.txt](results/tidb/r2-upsert-nothing_RC_run1_20261203-190332.txt)。PostgreSQL 17 は [r2-upsert-nothing_RC_run1_20261203-182753.txt](results/pg17/r2-upsert-nothing_RC_run1_20261203-182753.txt)）:
@@ -1304,7 +1304,7 @@ TiDB（[r2-upsert-nothing_RC_run1_20261203-190332.txt](results/tidb/r2-upsert-no
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-queue_RR_run1_20261203-182757.txt}} / TiDB {{runat:results/tidb/r2-queue_RR_run1_20261203-190415.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-queue_RR_run1_20261203-182757.json|results/tidb/r2-queue_RR_run1_20261203-190415.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-queue_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-queue_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-queue_RR_run1_20261203-182757.json|results/pg18/r2-queue_RR_run1_20261203-183308.json}} |
 
 TiDB（[r2-queue_RR_run1_20261203-190415.txt](results/tidb/r2-queue_RR_run1_20261203-190415.txt)。PostgreSQL 17 は [r2-queue_RR_run1_20261203-182757.txt](results/pg17/r2-queue_RR_run1_20261203-182757.txt)）:
@@ -1319,7 +1319,7 @@ TiDB（[r2-queue_RR_run1_20261203-190415.txt](results/tidb/r2-queue_RR_run1_2026
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-queue_RC_run1_20261203-182800.txt}} / TiDB {{runat:results/tidb/r2-queue_RC_run1_20261203-190455.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-queue_RC_run1_20261203-182800.json|results/tidb/r2-queue_RC_run1_20261203-190455.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-queue_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-queue_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-queue_RC_run1_20261203-182800.json|results/pg18/r2-queue_RC_run1_20261203-183311.json}} |
 
 TiDB（[r2-queue_RC_run1_20261203-190455.txt](results/tidb/r2-queue_RC_run1_20261203-190455.txt)。PostgreSQL 17 は [r2-queue_RC_run1_20261203-182800.txt](results/pg17/r2-queue_RC_run1_20261203-182800.txt)）:
@@ -1344,7 +1344,7 @@ TiDB（[r2-queue_RC_run1_20261203-190455.txt](results/tidb/r2-queue_RC_run1_2026
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-queue-stale_RR_run1_20261203-182803.txt}} / TiDB {{runat:results/tidb/r2-queue-stale_RR_run1_20261203-190530.txt}} |
 | PostgreSQL 17 と TiDB | PostgreSQL は B の `SKIP LOCKED` の読み取りで `40001`。TiDB は終わったジョブ1を返し、COMMIT で `40001`。監査で、B がジョブを取る前に件数を読む前提がやや作為的だと指摘を受け、第3ラウンドで、1つのトランザクションで2件を続けて処理する形（`r3-queue-batch`）に変えて流し直した。同じ違いが出た（[ROUND3-RESULTS.md](ROUND3-RESULTS.md)） |
-| TiDB の再現 | {{same:results/tidb/r2-queue-stale_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-queue-stale_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-queue-stale_RR_run1_20261203-182803.json|results/pg18/r2-queue-stale_RR_run1_20261203-183314.json}} |
 
 PostgreSQL 17（[r2-queue-stale_RR_run1_20261203-182803.txt](results/pg17/r2-queue-stale_RR_run1_20261203-182803.txt)）:
@@ -1365,7 +1365,7 @@ TiDB（[r2-queue-stale_RR_run1_20261203-190530.txt](results/tidb/r2-queue-stale_
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2-queue-stale_RC_run1_20261203-182806.txt}} / TiDB {{runat:results/tidb/r2-queue-stale_RC_run1_20261203-190603.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/r2-queue-stale_RC_run1_20261203-182806.json|results/tidb/r2-queue-stale_RC_run1_20261203-190603.json}} |
-| TiDB の再現 | {{same:results/tidb/r2-queue-stale_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/r2-queue-stale_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2-queue-stale_RC_run1_20261203-182806.json|results/pg18/r2-queue-stale_RC_run1_20261203-183317.json}} |
 
 TiDB（[r2-queue-stale_RC_run1_20261203-190603.txt](results/tidb/r2-queue-stale_RC_run1_20261203-190603.txt)。PostgreSQL 17 は [r2-queue-stale_RC_run1_20261203-182806.txt](results/pg17/r2-queue-stale_RC_run1_20261203-182806.txt)）:
@@ -1450,7 +1450,7 @@ TiDB の `stock` の1回目は、途中で接続が切れた（2026-12-03 22:34�
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_txerror_20261203-183445.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_txerror_20261203-183553.txt}} / TiDB {{runat:results/tidb/r2_txerror_20261203-214918.txt}} |
 | 実行したもの | [sql/r2_txerror.sql](sql/r2_txerror.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_txerror_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_txerror_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_txerror_20261203-183445.txt|results/pg18/r2_txerror_20261203-183553.txt}}。ログは [r2_txerror_20261203-183553.txt](results/pg18/r2_txerror_20261203-183553.txt) |
 
 PostgreSQL 17（[r2_txerror_20261203-183445.txt](results/pg17/r2_txerror_20261203-183445.txt)）:
@@ -1473,7 +1473,7 @@ pgJDBC で、トランザクションの中のエラーを catch して握りつ
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_txerror_jdbc_20261203-183544.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_txerror_jdbc_20261203-183551.txt}} / TiDB {{runat:results/tidb/r2_txerror_jdbc_20261203-215040.txt}} |
 | 実行したもの | [java/TxError.java](java/TxError.java) |
-| TiDB の再現 | {{same:results/tidb/r2_txerror_jdbc_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_txerror_jdbc_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_txerror_jdbc_20261203-183544.txt|results/pg18/r2_txerror_jdbc_20261203-183551.txt}}。ログは [r2_txerror_jdbc_20261203-183551.txt](results/pg18/r2_txerror_jdbc_20261203-183551.txt) |
 
 PostgreSQL 17（[r2_txerror_jdbc_20261203-183544.txt](results/pg17/r2_txerror_jdbc_20261203-183544.txt)）:
@@ -1500,7 +1500,7 @@ TiDB（[r2_txerror_jdbc_20261203-215040.txt](results/tidb/r2_txerror_jdbc_202612
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_ddl_20261203-183541.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_ddl_20261203-183547.txt}} / TiDB {{runat:results/tidb/r2_ddl_20261203-215005.txt}} |
 | 実行したもの | [sql/r2_ddl.sql](sql/r2_ddl.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_ddl_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_ddl_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_ddl_20261203-183541.txt|results/pg18/r2_ddl_20261203-183547.txt}}。ログは [r2_ddl_20261203-183547.txt](results/pg18/r2_ddl_20261203-183547.txt) |
 
 PostgreSQL 17（[r2_ddl_20261203-183541.txt](results/pg17/r2_ddl_20261203-183541.txt)）:
@@ -1523,7 +1523,7 @@ TiDB（[r2_ddl_20261203-215005.txt](results/tidb/r2_ddl_20261203-215005.txt)）:
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_probe_fk_20261203-215620.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_probe_fk_20261203-215623.txt}} / TiDB {{runat:results/tidb/r2_probe_fk_20261203-215649.txt}} |
 | 実行したもの | [sql/r2_probe_fk.sql](sql/r2_probe_fk.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_probe_fk_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_probe_fk_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_probe_fk_20261203-215620.txt|results/pg18/r2_probe_fk_20261203-215623.txt}}。ログは [r2_probe_fk_20261203-215623.txt](results/pg18/r2_probe_fk_20261203-215623.txt) |
 
 PostgreSQL 17（[r2_probe_fk_20261203-215620.txt](results/pg17/r2_probe_fk_20261203-215620.txt)）:
@@ -1546,7 +1546,7 @@ TiDB（[r2_probe_fk_20261203-215649.txt](results/tidb/r2_probe_fk_20261203-21564
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_probe_trigger_20261203-221204.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_probe_trigger_20261203-221206.txt}} / TiDB {{runat:results/tidb/r2_probe_trigger_20261203-221411.txt}} |
 | 実行したもの | [sql/r2_probe_trigger.sql](sql/r2_probe_trigger.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_probe_trigger_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_probe_trigger_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_probe_trigger_20261203-221204.txt|results/pg18/r2_probe_trigger_20261203-221206.txt}}。ログは [r2_probe_trigger_20261203-221206.txt](results/pg18/r2_probe_trigger_20261203-221206.txt) |
 
 PostgreSQL 17（[r2_probe_trigger_20261203-221204.txt](results/pg17/r2_probe_trigger_20261203-221204.txt)）:
@@ -1569,7 +1569,7 @@ TiDB（[r2_probe_trigger_20261203-221411.txt](results/tidb/r2_probe_trigger_2026
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_rls_20261203-220809.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_rls_20261203-220816.txt}} / TiDB {{runat:results/tidb/r2_rls_20261203-222859.txt}} |
 | 実行したもの | [sql/r2_rls.sql](sql/r2_rls.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_rls_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_rls_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_rls_20261203-220809.txt|results/pg18/r2_rls_20261203-220816.txt}}。ログは [r2_rls_20261203-220816.txt](results/pg18/r2_rls_20261203-220816.txt) |
 
 PostgreSQL 17（[r2_rls_20261203-220809.txt](results/pg17/r2_rls_20261203-220809.txt)）:
@@ -1592,7 +1592,7 @@ SQL 標準の、括弧なしで呼べる関数。Flyway 12.11.0 が起動時に 
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_probe_sqlfuncs_20261203-221656.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_probe_sqlfuncs_20261203-221659.txt}} / TiDB {{runat:results/tidb/r2_probe_sqlfuncs_20261203-221713.txt}} |
 | 実行したもの | [sql/r2_probe_sqlfuncs.sql](sql/r2_probe_sqlfuncs.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_probe_sqlfuncs_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_probe_sqlfuncs_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_probe_sqlfuncs_20261203-221656.txt|results/pg18/r2_probe_sqlfuncs_20261203-221659.txt}}。ログは [r2_probe_sqlfuncs_20261203-221659.txt](results/pg18/r2_probe_sqlfuncs_20261203-221659.txt) |
 
 PostgreSQL 17（[r2_probe_sqlfuncs_20261203-221656.txt](results/pg17/r2_probe_sqlfuncs_20261203-221656.txt)）:
@@ -1620,7 +1620,7 @@ TiDB（[r2_probe_sqlfuncs_20261203-221713.txt](results/tidb/r2_probe_sqlfuncs_20
 | 項目 | 内容 |
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/spring_all_20261203-222702.txt}} / PostgreSQL 18 {{runat:results/pg18/spring_all_20261203-222719.txt}} / TiDB {{runat:results/tidb/spring_all_20261203-221515.txt}} |
-| TiDB の再現 | {{ssame:results/tidb/spring_all_2*.txt}} |
+| TiDB の再現 | {{ssame:results/tidb/spring_all_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{seq:results/pg17/spring_all_20261203-222702.txt|results/pg18/spring_all_20261203-222719.txt}}。ログは [spring_all_20261203-222719.txt](results/pg18/spring_all_20261203-222719.txt) |
 
 PostgreSQL 17（[spring_all_20261203-222702.txt](results/pg17/spring_all_20261203-222702.txt)。時刻、起動時間、スタックトレースの行を除いて載せた）:
@@ -1642,7 +1642,7 @@ TiDB（[spring_all_20261203-221515.txt](results/tidb/spring_all_20261203-221515.
 | 項目 | 内容 |
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/spring_all_defaultschema_20261203-221930.txt}} / PostgreSQL 18 {{runat:results/pg18/spring_all_defaultschema_20261203-222735.txt}} / TiDB {{runat:results/tidb/spring_all_defaultschema_20261203-222146.txt}} |
-| TiDB の再現 | {{ssame:results/tidb/spring_all_defaultschema_2*.txt}} |
+| TiDB の再現 | {{ssame:results/tidb/spring_all_defaultschema_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{seq:results/pg17/spring_all_defaultschema_20261203-221930.txt|results/pg18/spring_all_defaultschema_20261203-222735.txt}}。ログは [spring_all_defaultschema_20261203-222735.txt](results/pg18/spring_all_defaultschema_20261203-222735.txt) |
 
 PostgreSQL 17（[spring_all_defaultschema_20261203-221930.txt](results/pg17/spring_all_defaultschema_20261203-221930.txt)。時刻、起動時間、スタックトレースの行を除いて載せた）:
@@ -1664,7 +1664,7 @@ Hibernate の `ddl-auto=validate` で、マイグレーションの後にエン�
 | 項目 | 内容 |
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/spring_migrate_validate_20261203-230023.txt}} / PostgreSQL 18 {{runat:results/pg18/spring_migrate_validate_20261203-230035.txt}} / TiDB {{runat:results/tidb/spring_migrate_validate_20261204-054041.txt}} |
-| TiDB の再現 | {{ssame:results/tidb/spring_migrate_validate_2*.txt}} |
+| TiDB の再現 | {{ssame:results/tidb/spring_migrate_validate_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{seq:results/pg17/spring_migrate_validate_20261203-230023.txt|results/pg18/spring_migrate_validate_20261203-230035.txt}}。ログは [spring_migrate_validate_20261203-230035.txt](results/pg18/spring_migrate_validate_20261203-230035.txt) |
 
 PostgreSQL 17（[spring_migrate_validate_20261203-230023.txt](results/pg17/spring_migrate_validate_20261203-230023.txt)。時刻、起動時間、スタックトレースの行を除いて載せた）:
@@ -1693,7 +1693,7 @@ TiDB（[spring_migrate_validate_20261204-054041.txt](results/tidb/spring_migrate
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_p1_enum_20261203-225149.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_p1_enum_20261203-225208.txt}} / TiDB {{runat:results/tidb/r2_p1_enum_20261204-053724.txt}} |
 | 実行したもの | [sql/r2_p1_enum.sql](sql/r2_p1_enum.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_p1_enum_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_p1_enum_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_p1_enum_20261203-225149.txt|results/pg18/r2_p1_enum_20261203-225208.txt}}。ログは [r2_p1_enum_20261203-225208.txt](results/pg18/r2_p1_enum_20261203-225208.txt) |
 
 PostgreSQL 17（[r2_p1_enum_20261203-225149.txt](results/pg17/r2_p1_enum_20261203-225149.txt)）:
@@ -1718,7 +1718,7 @@ CHAR(3) は `character varying` になり、空白で埋めない。`'a'::char(3
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_p1_types_20261203-225151.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_p1_types_20261203-225210.txt}} / TiDB {{runat:results/tidb/r2_p1_types_20261204-053736.txt}} |
 | 実行したもの | [sql/r2_p1_types.sql](sql/r2_p1_types.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_p1_types_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_p1_types_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_p1_types_20261203-225151.txt|results/pg18/r2_p1_types_20261203-225210.txt}}。ログは [r2_p1_types_20261203-225210.txt](results/pg18/r2_p1_types_20261203-225210.txt) |
 
 PostgreSQL 17（[r2_p1_types_20261203-225151.txt](results/pg17/r2_p1_types_20261203-225151.txt)）:
@@ -1741,7 +1741,7 @@ TiDB（[r2_p1_types_20261204-053736.txt](results/tidb/r2_p1_types_20261204-05373
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_p1_numeric_20261203-225153.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_p1_numeric_20261203-225212.txt}} / TiDB {{runat:results/tidb/r2_p1_numeric_20261204-053746.txt}} |
 | 実行したもの | [sql/r2_p1_numeric.sql](sql/r2_p1_numeric.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_p1_numeric_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_p1_numeric_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_p1_numeric_20261203-225153.txt|results/pg18/r2_p1_numeric_20261203-225212.txt}}。ログは [r2_p1_numeric_20261203-225212.txt](results/pg18/r2_p1_numeric_20261203-225212.txt) |
 
 PostgreSQL 17（[r2_p1_numeric_20261203-225153.txt](results/pg17/r2_p1_numeric_20261203-225153.txt)）:
@@ -1766,7 +1766,7 @@ TiDB（[r2_p1_numeric_20261204-053746.txt](results/tidb/r2_p1_numeric_20261204-0
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_probe_numlit_20261204-055836.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_probe_numlit_20261204-055838.txt}} / TiDB {{runat:results/tidb/r2_probe_numlit_20261204-055854.txt}} |
 | 実行したもの | [sql/r2_probe_numlit.sql](sql/r2_probe_numlit.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_probe_numlit_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_probe_numlit_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_probe_numlit_20261204-055836.txt|results/pg18/r2_probe_numlit_20261204-055838.txt}}。ログは [r2_probe_numlit_20261204-055838.txt](results/pg18/r2_probe_numlit_20261204-055838.txt) |
 
 PostgreSQL 17（[r2_probe_numlit_20261204-055836.txt](results/pg17/r2_probe_numlit_20261204-055836.txt)）:
@@ -1796,7 +1796,7 @@ TiDB（[r2_probe_numlit_20261204-055854.txt](results/tidb/r2_probe_numlit_202612
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_p1_datetime_20261203-225156.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_p1_datetime_20261203-225216.txt}} / TiDB {{runat:results/tidb/r2_p1_datetime_20261204-053800.txt}} |
 | 実行したもの | [sql/r2_p1_datetime.sql](sql/r2_p1_datetime.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_p1_datetime_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_p1_datetime_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_p1_datetime_20261203-225156.txt|results/pg18/r2_p1_datetime_20261203-225216.txt}}。ログは [r2_p1_datetime_20261203-225216.txt](results/pg18/r2_p1_datetime_20261203-225216.txt) |
 
 PostgreSQL 17（[r2_p1_datetime_20261203-225156.txt](results/pg17/r2_p1_datetime_20261203-225156.txt)）:
@@ -1815,13 +1815,13 @@ TiDB（[r2_p1_datetime_20261204-053800.txt](results/tidb/r2_p1_datetime_20261204
 
 `r2_p1_datetime` の結果を見て足した確認。セッションを Asia/Tokyo にして、東京の正午のつもりの `'2026-12-03 12:00:00'` を timestamptz の列に5つの経路で入れ、入った時刻を UTC のエポック秒で比べた。PostgreSQL は5つとも 1796266800（東京の 12:00）。TiDB はオフセット付き（`+09`）だけが 1796266800 で、リテラル、`::timestamp` を経たもの、timestamp の列からの代入、PREPARE の引数の4つは 1796299200（UTC の 12:00、東京の 21:00）になった。エラーは出ない。
 
-同じセッションで `WHERE t = '2026-12-03 12:00:00'` と探すと、PostgreSQL は5行、TiDB はずれた4行を返し、正しく入った行を返さない。`WHERE t = '2026-12-03 12:00:00+09'` では TiDB は正しく入った1行だけを返す。America/New_York では `'2026-12-03 12:00:00'::timestamptz` が `07:00:00-05` になり（PostgreSQL は `12:00:00-05`）、ずれ幅はオフセットと同じ。`date` から timestamptz への変換は両方とも東京の 0 時。見た公式のページ（互換性、型、FAQ）には、オフセットの無い入力の解釈とセッションのタイムゾーンについての記載が無い。
+同じセッションで `WHERE t = '2026-12-03 12:00:00'` と探すと、PostgreSQL は5行、TiDB はずれた4行を返し、正しく入った行を返さない。`WHERE t = '2026-12-03 12:00:00+09'` では TiDB は正しく入った1行だけを返す。America/New_York では `'2026-12-03 12:00:00'::timestamptz` が `07:00:00-05` になり（PostgreSQL は `12:00:00-05`）、ずれ幅はオフセットと同じ。`date` から timestamptz への変換は両方とも東京の 0 時。見た公式のページ（互換性、型、FAQ）には、オフセットの無い入力の解釈とセッションのタイムゾーンについての記載が無い。第3ラウンドの監査の後に取った Session Parameters のページ（https://docs.pingcap.com/tidbcloud/pg-session-parameters/ ）は "The session time zone affects display and interpretation of `TIMESTAMPTZ` values." と書き、`timezone` の既定値を `UTC` とする。この実測は、この記載とも合わない（FINDINGS.md の No. 2）。
 
 | 項目 | 内容 |
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_probe_tz_20261204-054605.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_probe_tz_20261204-054651.txt}} / TiDB {{runat:results/tidb/r2_probe_tz_20261204-054619.txt}} |
 | 実行したもの | [sql/r2_probe_tz.sql](sql/r2_probe_tz.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_probe_tz_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_probe_tz_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_probe_tz_20261204-054605.txt|results/pg18/r2_probe_tz_20261204-054651.txt}}。ログは [r2_probe_tz_20261204-054651.txt](results/pg18/r2_probe_tz_20261204-054651.txt) |
 
 PostgreSQL 17（[r2_probe_tz_20261204-054605.txt](results/pg17/r2_probe_tz_20261204-054605.txt)）:
@@ -1844,7 +1844,7 @@ JDBC の確認（下の `P1Jdbc` の 6）で、Asia/Tokyo のセッションの 
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_probe_tztext_20261204-060243.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_probe_tztext_20261204-060245.txt}} / TiDB {{runat:results/tidb/r2_probe_tztext_20261204-060253.txt}} |
 | 実行したもの | [sql/r2_probe_tztext.sql](sql/r2_probe_tztext.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_probe_tztext_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_probe_tztext_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_probe_tztext_20261204-060243.txt|results/pg18/r2_probe_tztext_20261204-060245.txt}}。ログは [r2_probe_tztext_20261204-060245.txt](results/pg18/r2_probe_tztext_20261204-060245.txt) |
 
 PostgreSQL 17（[r2_probe_tztext_20261204-060243.txt](results/pg17/r2_probe_tztext_20261204-060243.txt)）:
@@ -1869,7 +1869,7 @@ PostgreSQL は `setString` を `42804` で拒否し、残りの4つは 179626680
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_tz_jdbc_20261204-054749.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_tz_jdbc_20261204-054839.txt}} / TiDB {{runat:results/tidb/r2_tz_jdbc_20261204-054802.txt}} |
 | 実行したもの | [java/TzJdbc.java](java/TzJdbc.java) |
-| TiDB の再現 | {{same:results/tidb/r2_tz_jdbc_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_tz_jdbc_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_tz_jdbc_20261204-054749.txt|results/pg18/r2_tz_jdbc_20261204-054839.txt}}。ログは [r2_tz_jdbc_20261204-054839.txt](results/pg18/r2_tz_jdbc_20261204-054839.txt) |
 
 PostgreSQL 17（[r2_tz_jdbc_20261204-054749.txt](results/pg17/r2_tz_jdbc_20261204-054749.txt)）:
@@ -1895,7 +1895,7 @@ TiDB（[r2_tz_jdbc_20261204-054802.txt](results/tidb/r2_tz_jdbc_20261204-054802.
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_p1_ident_20261203-225158.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_p1_ident_20261203-225218.txt}} / TiDB {{runat:results/tidb/r2_p1_ident_20261204-053820.txt}} |
 | 実行したもの | [sql/r2_p1_ident.sql](sql/r2_p1_ident.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_p1_ident_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_p1_ident_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_p1_ident_20261203-225158.txt|results/pg18/r2_p1_ident_20261203-225218.txt}}。ログは [r2_p1_ident_20261203-225218.txt](results/pg18/r2_p1_ident_20261203-225218.txt) |
 
 PostgreSQL 17（[r2_p1_ident_20261203-225158.txt](results/pg17/r2_p1_ident_20261203-225158.txt)）:
@@ -1915,7 +1915,7 @@ TiDB（[r2_p1_ident_20261204-053820.txt](results/tidb/r2_p1_ident_20261204-05382
 アドバイザリーロックの関数、同じセッションでの LISTEN／NOTIFY（通知を受け取る）、READ ONLY のトランザクションと `default_transaction_read_only`、`statement_timeout` を 1 秒にしたときの `57014`、`idle_in_transaction_session_timeout` を 1 秒にしたときに接続が切られること（`25P03`）は同じ。違ったもの:
 
 - 持っていないアドバイザリーロックを外したときの WARNING が無い
-- 既定の `statement_timeout` が `43200000ms`（12時間）、`idle_in_transaction_session_timeout` が `300000ms`（5分）。PostgreSQL の既定はどちらも 0（無制限）。既定のままなら、トランザクションを開いたまま5分何もしない接続は切られるはず（5分待つ実験はしていない）。見た公式のページ（互換性、型、FAQ）には、この既定値の記載が無い
+- 既定の `statement_timeout` が `43200000ms`（12時間）、`idle_in_transaction_session_timeout` が `300000ms`（5分）。PostgreSQL の既定はどちらも 0（無制限）。既定のままなら、トランザクションを開いたまま5分何もしない接続は切られるはず（5分待つ実験はしていない）。見た公式のページ（互換性、型、FAQ）には、この既定値の記載が無い。第3ラウンドの監査の後に取った2つのページは既定値を書いていて、このインスタンスで観測した値と違う。Session Parameters のページ（https://docs.pingcap.com/tidbcloud/pg-session-parameters/ ）は `statement_timeout` の既定値を `60000ms`、Limits and Constraints のページ（https://docs.pingcap.com/tidbcloud/pg-limits-constraints/ ）は表の "Statement timeout" の行に "60 seconds by default"、"Idle transaction timeout" の行に "600 seconds (10 minutes) by default" と書く。インスタンスごとの設定で上書きされている可能性があり、どちらが本来の既定値かは確かめていない（FINDINGS.md の No. 30）
 - 接続が切られたときの psql の表示が `SSL connection has been closed unexpectedly`（TLS で接続しているため）
 
 LISTEN／NOTIFY は、別のセッションへの通知を確かめていない。
@@ -1924,7 +1924,7 @@ LISTEN／NOTIFY は、別のセッションへの通知を確かめていない�
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_p1_session_20261203-225513.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_p1_session_20261203-225552.txt}} / TiDB {{runat:results/tidb/r2_p1_session_20261204-053840.txt}} |
 | 実行したもの | [sql/r2_p1_session.sql](sql/r2_p1_session.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_p1_session_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_p1_session_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_p1_session_20261203-225513.txt|results/pg18/r2_p1_session_20261203-225552.txt}}。ログは [r2_p1_session_20261203-225552.txt](results/pg18/r2_p1_session_20261203-225552.txt) |
 
 PostgreSQL 17（[r2_p1_session_20261203-225513.txt](results/pg17/r2_p1_session_20261203-225513.txt)）:
@@ -1951,7 +1951,7 @@ TiDB（[r2_p1_session_20261204-053840.txt](results/tidb/r2_p1_session_20261204-0
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_p1_meta_20261203-225716.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_p1_meta_20261203-225718.txt}} / TiDB {{runat:results/tidb/r2_p1_meta_20261204-053852.txt}} |
 | 実行したもの | [sql/r2_p1_meta.sql](sql/r2_p1_meta.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | {{same:results/tidb/r2_p1_meta_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_p1_meta_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_p1_meta_20261203-225716.txt|results/pg18/r2_p1_meta_20261203-225718.txt}}。ログは [r2_p1_meta_20261203-225718.txt](results/pg18/r2_p1_meta_20261203-225718.txt) |
 
 PostgreSQL 17（[r2_p1_meta_20261203-225716.txt](results/pg17/r2_p1_meta_20261203-225716.txt)）:
@@ -1981,7 +1981,7 @@ pgJDBC から見たもの。部分ごとに、ドライバーが返したもの�
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/p1jdbc_20261203-225902.txt}} / PostgreSQL 18 {{runat:results/pg18/p1jdbc_20261203-225908.txt}} / TiDB {{runat:results/tidb/p1jdbc_20261204-053912.txt}} |
 | 実行したもの | [java/P1Jdbc.java](java/P1Jdbc.java) |
-| TiDB の再現 | {{same:results/tidb/p1jdbc_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/p1jdbc_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 との違いは `getDatabaseMajorVersion.Minor` が `18.7` になることだけ（差分を取って確かめた。生成のときの照合はしていない）。ログは [p1jdbc_20261203-225908.txt](results/pg18/p1jdbc_20261203-225908.txt) |
 
 PostgreSQL 17（[p1jdbc_20261203-225902.txt](results/pg17/p1jdbc_20261203-225902.txt)）:
@@ -2004,7 +2004,7 @@ TiDB（[p1jdbc_20261204-053912.txt](results/tidb/p1jdbc_20261204-053912.txt)）:
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_meta_jdbc_20261204-055402.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_meta_jdbc_20261204-055406.txt}} / TiDB {{runat:results/tidb/r2_meta_jdbc_20261204-055422.txt}} |
 | 実行したもの | [java/MetaJdbc.java](java/MetaJdbc.java) |
-| TiDB の再現 | {{same:results/tidb/r2_meta_jdbc_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_meta_jdbc_2*.txt :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/r2_meta_jdbc_20261204-055402.txt|results/pg18/r2_meta_jdbc_20261204-055406.txt}}。ログは [r2_meta_jdbc_20261204-055406.txt](results/pg18/r2_meta_jdbc_20261204-055406.txt) |
 
 PostgreSQL 17（[r2_meta_jdbc_20261204-055402.txt](results/pg17/r2_meta_jdbc_20261204-055402.txt)）:
@@ -2027,7 +2027,7 @@ pg_dump 17.12 で `public.r2_dump*` だけをスキーマとデータに分け�
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/r2_p1_dump_20261203-225955.txt}} / PostgreSQL 18 {{runat:results/pg18/r2_p1_dump_20261203-230204.txt}} / TiDB {{runat:results/tidb/r2_p1_dump_20261204-053956.txt}} |
 | 実行したもの | [harness/run_dump.py](harness/run_dump.py) |
-| TiDB の再現 | {{same:results/tidb/r2_p1_dump_2*.txt}} |
+| TiDB の再現 | {{same:results/tidb/r2_p1_dump_2*.txt :: 3}} |
 | PostgreSQL 18 | pg_dump 17.12 は PostgreSQL 18 を `server version mismatch` で扱わないので、ダンプが取れない。ログは [r2_p1_dump_20261203-230204.txt](results/pg18/r2_p1_dump_20261203-230204.txt) |
 
 PostgreSQL 17（[r2_p1_dump_20261203-225955.txt](results/pg17/r2_p1_dump_20261203-225955.txt)）:
@@ -2052,7 +2052,7 @@ TiDB（[r2_p1_dump_20261204-053956.txt](results/tidb/r2_p1_dump_20261204-053956.
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/p1-adv-session_RR_run1_20261203-225530.txt}} / TiDB {{runat:results/tidb/p1-adv-session_RR_run1_20261204-054841.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/p1-adv-session_RR_run1_20261203-225530.json|results/tidb/p1-adv-session_RR_run1_20261204-054841.json}} |
-| TiDB の再現 | {{same:results/tidb/p1-adv-session_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/p1-adv-session_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/p1-adv-session_RR_run1_20261203-225530.json|results/pg18/p1-adv-session_RR_run1_20261203-225608.json}} |
 
 TiDB（[p1-adv-session_RR_run1_20261204-054841.txt](results/tidb/p1-adv-session_RR_run1_20261204-054841.txt)。PostgreSQL 17 は [p1-adv-session_RR_run1_20261203-225530.txt](results/pg17/p1-adv-session_RR_run1_20261203-225530.txt)）:
@@ -2067,7 +2067,7 @@ TiDB（[p1-adv-session_RR_run1_20261204-054841.txt](results/tidb/p1-adv-session_
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/p1-adv-session_RC_run1_20261203-225521.txt}} / TiDB {{runat:results/tidb/p1-adv-session_RC_run1_20261204-054801.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/p1-adv-session_RC_run1_20261203-225521.json|results/tidb/p1-adv-session_RC_run1_20261204-054801.json}} |
-| TiDB の再現 | {{same:results/tidb/p1-adv-session_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/p1-adv-session_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/p1-adv-session_RC_run1_20261203-225521.json|results/pg18/p1-adv-session_RC_run1_20261203-225600.json}} |
 
 TiDB（[p1-adv-session_RC_run1_20261204-054801.txt](results/tidb/p1-adv-session_RC_run1_20261204-054801.txt)。PostgreSQL 17 は [p1-adv-session_RC_run1_20261203-225521.txt](results/pg17/p1-adv-session_RC_run1_20261203-225521.txt)）:
@@ -2092,7 +2092,7 @@ TiDB（[p1-adv-session_RC_run1_20261204-054801.txt](results/tidb/p1-adv-session_
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/p1-adv-xact_RR_run1_20261203-225546.txt}} / TiDB {{runat:results/tidb/p1-adv-xact_RR_run1_20261204-055004.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/p1-adv-xact_RR_run1_20261203-225546.json|results/tidb/p1-adv-xact_RR_run1_20261204-055004.json}} |
-| TiDB の再現 | {{same:results/tidb/p1-adv-xact_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/p1-adv-xact_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/p1-adv-xact_RR_run1_20261203-225546.json|results/pg18/p1-adv-xact_RR_run1_20261203-225624.json}} |
 
 TiDB（[p1-adv-xact_RR_run1_20261204-055004.txt](results/tidb/p1-adv-xact_RR_run1_20261204-055004.txt)。PostgreSQL 17 は [p1-adv-xact_RR_run1_20261203-225546.txt](results/pg17/p1-adv-xact_RR_run1_20261203-225546.txt)）:
@@ -2107,7 +2107,7 @@ TiDB（[p1-adv-xact_RR_run1_20261204-055004.txt](results/tidb/p1-adv-xact_RR_run
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/p1-adv-xact_RC_run1_20261203-225538.txt}} / TiDB {{runat:results/tidb/p1-adv-xact_RC_run1_20261204-054922.txt}} |
 | PostgreSQL 17 と TiDB | {{eq:results/pg17/p1-adv-xact_RC_run1_20261203-225538.json|results/tidb/p1-adv-xact_RC_run1_20261204-054922.json}} |
-| TiDB の再現 | {{same:results/tidb/p1-adv-xact_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/p1-adv-xact_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/p1-adv-xact_RC_run1_20261203-225538.json|results/pg18/p1-adv-xact_RC_run1_20261203-225616.json}} |
 
 TiDB（[p1-adv-xact_RC_run1_20261204-054922.txt](results/tidb/p1-adv-xact_RC_run1_20261204-054922.txt)。PostgreSQL 17 は [p1-adv-xact_RC_run1_20261203-225538.txt](results/pg17/p1-adv-xact_RC_run1_20261203-225538.txt)）:
@@ -2132,7 +2132,7 @@ B が `lock_timeout = '1s'` にして、A が更新中の行を更新する。
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/p1-lock-timeout_RR_run1_20261203-225437.txt}} / TiDB {{runat:results/tidb/p1-lock-timeout_RR_run1_20261204-055114.txt}} |
 | PostgreSQL 17 と TiDB | 両方とも B の UPDATE（手順5）が約1秒で `55P03`。PostgreSQL のエラーにある `CONTEXT:  while updating tuple (0,1) in relation "r2_items"` の行が、TiDB には無い。最終値はどちらも 5 |
-| TiDB の再現 | {{same:results/tidb/p1-lock-timeout_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/p1-lock-timeout_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/p1-lock-timeout_RR_run1_20261203-225437.json|results/pg18/p1-lock-timeout_RR_run1_20261203-225632.json}} |
 
 PostgreSQL 17（[p1-lock-timeout_RR_run1_20261203-225437.txt](results/pg17/p1-lock-timeout_RR_run1_20261203-225437.txt)）:
@@ -2153,7 +2153,7 @@ TiDB（[p1-lock-timeout_RR_run1_20261204-055114.txt](results/tidb/p1-lock-timeou
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/p1-lock-timeout_RC_run1_20261203-225433.txt}} / TiDB {{runat:results/tidb/p1-lock-timeout_RC_run1_20261204-055042.txt}} |
 | PostgreSQL 17 と TiDB | REPEATABLE READ と同じ。違いは `CONTEXT` の行だけ |
-| TiDB の再現 | {{same:results/tidb/p1-lock-timeout_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/p1-lock-timeout_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/p1-lock-timeout_RC_run1_20261203-225433.json|results/pg18/p1-lock-timeout_RC_run1_20261203-225628.json}} |
 
 PostgreSQL 17（[p1-lock-timeout_RC_run1_20261203-225433.txt](results/pg17/p1-lock-timeout_RC_run1_20261203-225433.txt)）:
@@ -2184,7 +2184,7 @@ TiDB（[p1-lock-timeout_RC_run1_20261204-055042.txt](results/tidb/p1-lock-timeou
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/p1-seq_RR_run1_20261203-225443.txt}} / TiDB {{runat:results/tidb/p1-seq_RR_run1_20261204-055230.txt}} |
 | PostgreSQL 17 と TiDB | 2セッションで数回交互に取った範囲では、番号は両方とも同じ（SERIAL は 1〜4 の後、ロールバックした 5 と失敗した 6 が抜けて 7、8。IDENTITY は 1〜3、シーケンスは 1〜3）。違いは、NOT NULL の違反（手順10）のエラーに `SCHEMA NAME`、`TABLE NAME`、`COLUMN NAME` の欄が無いことだけ。分散 DB で問題になりやすい、複数のノードが番号の範囲をまとめて確保する状況は試していない |
-| TiDB の再現 | {{same:results/tidb/p1-seq_RR_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/p1-seq_RR_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/p1-seq_RR_run1_20261203-225443.json|results/pg18/p1-seq_RR_run1_20261203-225638.json}} |
 
 PostgreSQL 17（[p1-seq_RR_run1_20261203-225443.txt](results/pg17/p1-seq_RR_run1_20261203-225443.txt)）:
@@ -2205,7 +2205,7 @@ TiDB（[p1-seq_RR_run1_20261204-055230.txt](results/tidb/p1-seq_RR_run1_20261204
 |---|---|
 | 実行日時 | PostgreSQL 17 {{runat:results/pg17/p1-seq_RC_run1_20261203-225440.txt}} / TiDB {{runat:results/tidb/p1-seq_RC_run1_20261204-055148.txt}} |
 | PostgreSQL 17 と TiDB | REPEATABLE READ と同じ |
-| TiDB の再現 | {{same:results/tidb/p1-seq_RC_run*.json}} |
+| TiDB の再現 | {{same:results/tidb/p1-seq_RC_run*.json :: 3}} |
 | PostgreSQL 18 | PostgreSQL 17 と{{eq:results/pg17/p1-seq_RC_run1_20261203-225440.json|results/pg18/p1-seq_RC_run1_20261203-225635.json}} |
 
 PostgreSQL 17（[p1-seq_RC_run1_20261203-225440.txt](results/pg17/p1-seq_RC_run1_20261203-225440.txt)）:
@@ -2271,3 +2271,9 @@ Case 3 は、`information_schema.check_constraints` の出力が違った。こ�
 2026-12-04、第3ラウンドの成果物への監査を受けて、さらに次を直した。
 
 - `r2_tz_jdbc` の「この3つのずれは、オフセットの無い入力の扱いが無くても、セッションのタイムゾーンの違いだけで起きる」を消した。第3ラウンドと第4ラウンドで、セッションを Asia/Tokyo にしてもずれたので、セッションのタイムゾーンの違いだけでは説明できない（F-03）
+
+2026-12-04、第4ラウンドの成果物への監査を受けて、さらに次を直した。
+
+- `r2_probe_tz` の「見た公式のページには、オフセットの無い入力の解釈とセッションのタイムゾーンについての記載が無い」に、Session Parameters のページの記載（タイムゾーンは TIMESTAMPTZ の値の表示と解釈に影響する。既定値は `UTC`）と、実測がその記載とも合わないことを足した。第3ラウンドの監査の後に FINDINGS.md の分類はこのページに合わせて直したが、この文書は直していなかった（G-02）
+- `r2_p1_session` の「見た公式のページには、この既定値の記載が無い」に、Session Parameters と Limits and Constraints のページの既定値（60 秒、600 秒）と、観測した値と違うことを足した。理由は上と同じ（G-02）
+- 生成のときに、ログの本数（TiDB は3本）と、ログの末尾の終了コードも照合するようにした（G-06、G-07）。この文書の照合の結果は変わらない

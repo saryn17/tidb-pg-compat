@@ -11,8 +11,8 @@ Placeholders (REL is a path relative to the repo root)
   {{body:REL}}       a single-session log without its header block
   {{steps:REL}}      a two-session log's step trace (from "## <scenario>" up to "## prep")
   {{prep:REL}}       a two-session log's prep output
-  {{same:GLOB}}      every run matching GLOB gave the same output (two-session: also status ok);
-                     names the files. Stops with an error when they differ.
+  {{same:GLOB :: N}} GLOB matches exactly N runs and every run gave the same output (two-session: also status
+                     ok); names the files. Stops with an error when the count is wrong or they differ.
   {{eq:RELA|RELB}}   two logs of different targets gave the same output apart from LOCATION lines.
                      Stops with an error when they differ, so the page never claims it wrongly.
   {{par:REL,REL,...}} a table of parallel-run logs: target, file, the counted outcomes, the check line.
@@ -22,12 +22,20 @@ Placeholders (REL is a path relative to the repo root)
                      Three identical runs show the result is reproducible, not that it is the one meant;
                      this checks the SQLSTATE, rows and tags the page's claims rest on. Stops when not met.
   {{expectl:GLOB :: WANT...}}  the same for single-session logs (whole output, header dropped).
+                     expect and expectl look at whether a line is there and how many there are. They do not check
+                     which condition (connection mode, session, step block) a line belongs to.
+  {{expectb:GLOB :: BLOCK :: WANT...}}  as expectl, within the block headed "== BLOCK" only. Used for the JDBC
+                     logs of rounds 3 and 4, whose blocks are the connection modes (i), (ii), ...
   {{build:GLOB}}     the TiDB build in the headers of the logs; stops when one lacks it or they differ.
+Every log a placeholder reads is checked first (tools/logcheck.py): a text log must end with its exit-code line and
+every exit code must be the experiment's expected value (0 unless logcheck.EXPECTED_EXIT says otherwise); a
+two-session log must have status ok (round 1 logs, which have no status, must have no incomplete step).
 For the report drafts in reports/ (tools/run_reports.sh), which are written in Japanese and in English:
   {{part:REL :: START :: END}}  the lines of a log from the line containing START up to the line containing END.
-  {{buildid:GLOB}} {{nsame:GLOB}} {{nssame:GLOB}}  the build name only; the number of identical runs only
-                     (nssame for Spring logs, as ssame).
-  {{check:...}} {{checkl:...}} {{checkeq:...}}  as expect, expectl and eq, but they write nothing.
+  {{buildid:GLOB}} {{nsame:GLOB :: N}} {{nssame:GLOB :: N}}  the build name only; the number of identical runs
+                     only (nssame for Spring logs, as ssame).
+  {{check:...}} {{checkl:...}} {{checkeq:...}}  as expect, expectl and eq, but they write nothing. Like expect and
+                     expectl, check and checkl look at whether a line is there and how many, not at its condition.
   {{checkparteq:RELA|RELB :: START :: END}}  the same part of two logs is identical apart from LOCATION lines and
                      psql's error-field NAME lines; writes nothing.
 Normalisation for same/eq: the header block, "does not exist, skipping" notices, server PIDs, and the random
@@ -39,12 +47,18 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import logcheck  # noqa: E402
+
 root, template, output = sys.argv[1:4]
 
 
 def read(rel):
+    """A file's text. A log in results/ is checked first (logcheck.check: exit code, or the two-session status)."""
     with open(os.path.join(root, rel), encoding="utf-8") as f:
-        return f.read()
+        text = f.read()
+    logcheck.check(rel, text)
+    return text
 
 
 def strip_header(text):
@@ -103,10 +117,12 @@ def norm_two(rel, drop_location=False):
                               s.get("waited"), s.get("completed")) for s in d["steps"]]
 
 
-def same(pattern):
+def same(arg):
+    pattern, n = logcheck.split_count(arg, "same")
     files = sorted(glob.glob(os.path.join(root, pattern)))
-    if len(files) < 2:
-        raise SystemExit(f"same: fewer than 2 files for {pattern}")
+    logcheck.check_count(files, n, pattern, "same")
+    if n < 2:
+        raise SystemExit(f"same: {pattern}: comparing needs at least 2 runs")
     rels = [os.path.relpath(f, root).replace(os.sep, "/") for f in files]
     if pattern.endswith(".json"):
         vals = [norm_two(r) for r in rels]
@@ -114,6 +130,8 @@ def same(pattern):
             raise SystemExit(f"same: a run of {pattern} is not ok")
         what = "各手順の SQL・出力・待ちの有無"
         names = [r[:-5] + ".txt" for r in rels]
+        for t in names:
+            read(t)  # the text log: its prep's psql exit code
     else:
         vals = [norm_single(r) for r in rels]
         body_lines = [l for r in rels for l in strip_header(read(r))]
@@ -197,10 +215,12 @@ def sbody(rel):
     return "\n".join(spring_norm(rel)) + "\n"
 
 
-def ssame(pattern):
+def ssame(arg):
+    pattern, n = logcheck.split_count(arg, "ssame")
     files = sorted(glob.glob(os.path.join(root, pattern)))
-    if len(files) < 2:
-        raise SystemExit(f"ssame: fewer than 2 files for {pattern}")
+    logcheck.check_count(files, n, pattern, "ssame")
+    if n < 2:
+        raise SystemExit(f"ssame: {pattern}: comparing needs at least 2 runs")
     rels = [os.path.relpath(f, root).replace(os.sep, "/") for f in files]
     vals = [spring_norm(r) for r in rels]
     bad = [r for r, v in zip(rels[1:], vals[1:]) if v != vals[0]]
@@ -279,6 +299,31 @@ def expectl(arg):
     return "、".join(_want_text(w) for w in wants) + f"（ログ{len(rels)}本で確認）"
 
 
+def _block(lines, label, rel):
+    """The lines of the block headed '== LABEL ...' (a JDBC log's connection mode), up to the next '== ' or '# ' line.
+    Stops unless the log has exactly one such block."""
+    starts = [i for i, l in enumerate(lines) if l.startswith(f"== {label} ")]
+    if len(starts) != 1:
+        raise SystemExit(f"expectb: {rel} has {len(starts)} blocks headed '== {label}'")
+    i = starts[0]
+    j = next((k for k in range(i + 1, len(lines)) if lines[k].startswith(("== ", "# "))), len(lines))
+    return lines[i:j]
+
+
+def expectb(arg):
+    """{{expectb:GLOB :: BLOCK :: WANT [:: WANT ...]}}: as expectl, but only the lines of the block headed
+    '== BLOCK' (for example '(ii)') count, so a value is checked against the connection mode it was measured in.
+    Used for the JDBC logs of rounds 3 and 4. Stops when a log lacks the block or a WANT is not met."""
+    parts = [p.strip() for p in arg.split(" :: ")]
+    rels, label, wants = _files(parts[0], "expectb"), parts[1], parts[2:]
+    for rel in rels:
+        block = _block(strip_header(read(rel)), label, rel)
+        for w in wants:
+            if not _want(block, w):
+                raise SystemExit(f"expectb: {rel} block {label}: not as expected: {w!r}")
+    return f"{label} のブロックに、" + "、".join(_want_text(w) for w in wants) + f"（ログ{len(rels)}本で確認）"
+
+
 def _build(pattern):
     rels = _files(pattern, "build")
     builds = set()
@@ -337,16 +382,16 @@ def checkparteq(arg):
     return ""
 
 
-def nsame(pattern):
-    """{{nsame:GLOB}}: as same, but gives only the number of runs (for pages in other languages)."""
-    same(pattern)
-    return str(len(glob.glob(os.path.join(root, pattern))))
+def nsame(arg):
+    """{{nsame:GLOB :: N}}: as same, but gives only the number of runs (for pages in other languages)."""
+    same(arg)
+    return str(logcheck.split_count(arg, "nsame")[1])
 
 
-def nssame(pattern):
-    """{{nssame:GLOB}}: as ssame (Spring logs), but gives only the number of runs."""
-    ssame(pattern)
-    return str(len(glob.glob(os.path.join(root, pattern))))
+def nssame(arg):
+    """{{nssame:GLOB :: N}}: as ssame (Spring logs), but gives only the number of runs."""
+    ssame(arg)
+    return str(logcheck.split_count(arg, "nssame")[1])
 
 
 def check(arg):
@@ -368,7 +413,8 @@ def checkeq(arg):
 
 
 FUNCS = {"runat": runat, "sql": read, "body": body, "steps": steps, "prep": prep, "same": same, "eq": eq, "par": par,
-         "sbody": sbody, "ssame": ssame, "seq": seq, "eqj": eqj, "expect": expect, "expectl": expectl, "build": build,
+         "sbody": sbody, "ssame": ssame, "seq": seq, "eqj": eqj, "expect": expect, "expectl": expectl,
+         "expectb": expectb, "build": build,
          "buildid": buildid, "part": part, "nsame": nsame, "nssame": nssame, "check": check, "checkl": checkl,
          "checkeq": checkeq, "checkparteq": checkparteq}
 

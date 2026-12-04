@@ -1,10 +1,10 @@
 # 検証結果（第2ラウンド）: PostgreSQL 17.12・18.7 と PostgreSQL 互換 TiDB Cloud Starter
 
-第2ラウンドの指示書に沿って流した実験の記録。形式は第1ラウンドの [RESULTS.md](RESULTS.md) と同じで、ログの抜粋はすべて `results/` のファイルから機械的に埋め込んでいる。「3回一致」と「PostgreSQL 17 と一致」の判定も、生成のときに機械で照合した。一致しなければ生成が止まるので、この文書に一致と書いてある箇所は照合を通っている。
+第2ラウンドの指示書に沿って流した実験の記録。形式は第1ラウンドの [RESULTS.md](RESULTS.md) と同じで、ログの抜粋はすべて `results/` のファイルから機械的に埋め込んでいる。「3回一致」と「PostgreSQL 17 と一致」の判定も、生成のときに機械で照合した。ログの本数（TiDB は3本）と、ログの末尾の終了コード（失敗することを確かめる実験はその値、ほかは0）も照合する。どれかが成り立たなければ生成が止まるので、この文書に一致と書いてある箇所は照合を通っている。
 
 差分の一覧と危険度は [FINDINGS.md](FINDINGS.md)、アプリから見た影響は [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md)、公式ドキュメントとの照合は [FACTCHECK.md](FACTCHECK.md) の表F、計画は [PLAN.md](PLAN.md) にある。
 
-第2ラウンドの成果物への監査と、その後の第3ラウンドの成果物への監査（どちらも 2026-12-04）を受けて、この文書の一部を直して生成し直した。直した箇所は末尾の「訂正の記録」にある。監査を受けて足した実測は [ROUND3-RESULTS.md](ROUND3-RESULTS.md) と [ROUND4-RESULTS.md](ROUND4-RESULTS.md) にあり、記事と報告に使う主な主張（No. 2、11、12、シナリオ1・3）の期待値（SQLSTATE、行、コマンドタグ、最終状態）も、そこで生成のときに機械で確かめている。
+第2ラウンド、第3ラウンド、第4ラウンドの成果物への監査（どれも 2026-12-04）を受けて、この文書の一部を直して生成し直した。直した箇所は末尾の「訂正の記録」にある。監査を受けて足した実測は [ROUND3-RESULTS.md](ROUND3-RESULTS.md) と [ROUND4-RESULTS.md](ROUND4-RESULTS.md) にあり、記事と報告に使う主な主張（No. 2、11、12、シナリオ1・3）の期待値（SQLSTATE、行、コマンドタグ、最終状態）も、そこで生成のときに機械で確かめている。
 
 ## 環境
 
@@ -11053,7 +11053,7 @@ DROP TABLE
 
 `r2_p1_datetime` の結果を見て足した確認。セッションを Asia/Tokyo にして、東京の正午のつもりの `'2026-12-03 12:00:00'` を timestamptz の列に5つの経路で入れ、入った時刻を UTC のエポック秒で比べた。PostgreSQL は5つとも 1796266800（東京の 12:00）。TiDB はオフセット付き（`+09`）だけが 1796266800 で、リテラル、`::timestamp` を経たもの、timestamp の列からの代入、PREPARE の引数の4つは 1796299200（UTC の 12:00、東京の 21:00）になった。エラーは出ない。
 
-同じセッションで `WHERE t = '2026-12-03 12:00:00'` と探すと、PostgreSQL は5行、TiDB はずれた4行を返し、正しく入った行を返さない。`WHERE t = '2026-12-03 12:00:00+09'` では TiDB は正しく入った1行だけを返す。America/New_York では `'2026-12-03 12:00:00'::timestamptz` が `07:00:00-05` になり（PostgreSQL は `12:00:00-05`）、ずれ幅はオフセットと同じ。`date` から timestamptz への変換は両方とも東京の 0 時。見た公式のページ（互換性、型、FAQ）には、オフセットの無い入力の解釈とセッションのタイムゾーンについての記載が無い。
+同じセッションで `WHERE t = '2026-12-03 12:00:00'` と探すと、PostgreSQL は5行、TiDB はずれた4行を返し、正しく入った行を返さない。`WHERE t = '2026-12-03 12:00:00+09'` では TiDB は正しく入った1行だけを返す。America/New_York では `'2026-12-03 12:00:00'::timestamptz` が `07:00:00-05` になり（PostgreSQL は `12:00:00-05`）、ずれ幅はオフセットと同じ。`date` から timestamptz への変換は両方とも東京の 0 時。見た公式のページ（互換性、型、FAQ）には、オフセットの無い入力の解釈とセッションのタイムゾーンについての記載が無い。第3ラウンドの監査の後に取った Session Parameters のページ（https://docs.pingcap.com/tidbcloud/pg-session-parameters/ ）は "The session time zone affects display and interpretation of `TIMESTAMPTZ` values." と書き、`timezone` の既定値を `UTC` とする。この実測は、この記載とも合わない（FINDINGS.md の No. 2）。
 
 | 項目 | 内容 |
 |---|---|
@@ -12187,7 +12187,7 @@ DROP TABLE
 アドバイザリーロックの関数、同じセッションでの LISTEN／NOTIFY（通知を受け取る）、READ ONLY のトランザクションと `default_transaction_read_only`、`statement_timeout` を 1 秒にしたときの `57014`、`idle_in_transaction_session_timeout` を 1 秒にしたときに接続が切られること（`25P03`）は同じ。違ったもの:
 
 - 持っていないアドバイザリーロックを外したときの WARNING が無い
-- 既定の `statement_timeout` が `43200000ms`（12時間）、`idle_in_transaction_session_timeout` が `300000ms`（5分）。PostgreSQL の既定はどちらも 0（無制限）。既定のままなら、トランザクションを開いたまま5分何もしない接続は切られるはず（5分待つ実験はしていない）。見た公式のページ（互換性、型、FAQ）には、この既定値の記載が無い
+- 既定の `statement_timeout` が `43200000ms`（12時間）、`idle_in_transaction_session_timeout` が `300000ms`（5分）。PostgreSQL の既定はどちらも 0（無制限）。既定のままなら、トランザクションを開いたまま5分何もしない接続は切られるはず（5分待つ実験はしていない）。見た公式のページ（互換性、型、FAQ）には、この既定値の記載が無い。第3ラウンドの監査の後に取った2つのページは既定値を書いていて、このインスタンスで観測した値と違う。Session Parameters のページ（https://docs.pingcap.com/tidbcloud/pg-session-parameters/ ）は `statement_timeout` の既定値を `60000ms`、Limits and Constraints のページ（https://docs.pingcap.com/tidbcloud/pg-limits-constraints/ ）は表の "Statement timeout" の行に "60 seconds by default"、"Idle transaction timeout" の行に "600 seconds (10 minutes) by default" と書く。インスタンスごとの設定で上書きされている可能性があり、どちらが本来の既定値かは確かめていない（FINDINGS.md の No. 30）
 - 接続が切られたときの psql の表示が `SSL connection has been closed unexpectedly`（TLS で接続しているため）
 
 LISTEN／NOTIFY は、別のセッションへの通知を確かめていない。
@@ -15213,3 +15213,9 @@ ORDER BY constraint_name;
 2026-12-04、第3ラウンドの成果物への監査を受けて、さらに次を直した。
 
 - `r2_tz_jdbc` の「この3つのずれは、オフセットの無い入力の扱いが無くても、セッションのタイムゾーンの違いだけで起きる」を消した。第3ラウンドと第4ラウンドで、セッションを Asia/Tokyo にしてもずれたので、セッションのタイムゾーンの違いだけでは説明できない（F-03）
+
+2026-12-04、第4ラウンドの成果物への監査を受けて、さらに次を直した。
+
+- `r2_probe_tz` の「見た公式のページには、オフセットの無い入力の解釈とセッションのタイムゾーンについての記載が無い」に、Session Parameters のページの記載（タイムゾーンは TIMESTAMPTZ の値の表示と解釈に影響する。既定値は `UTC`）と、実測がその記載とも合わないことを足した。第3ラウンドの監査の後に FINDINGS.md の分類はこのページに合わせて直したが、この文書は直していなかった（G-02）
+- `r2_p1_session` の「見た公式のページには、この既定値の記載が無い」に、Session Parameters と Limits and Constraints のページの既定値（60 秒、600 秒）と、観測した値と違うことを足した。理由は上と同じ（G-02）
+- 生成のときに、ログの本数（TiDB は3本）と、ログの末尾の終了コードも照合するようにした（G-06、G-07）。この文書の照合の結果は変わらない

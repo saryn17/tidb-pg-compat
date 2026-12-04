@@ -1,6 +1,6 @@
 # 検証結果（第3ラウンド）: 第2ラウンドの監査で足した実測
 
-第2ラウンドの成果物への監査（統合監査指摘書、2026-12-04）を受けて足した実測の記録。指摘書の M-06、M-07（タイムゾーンの主張がどのアプリに当たるか）、M-17（ジョブキューのシナリオの書き直し）、M-30（期待値の機械確認）に当たる。形式は [ROUND2-RESULTS.md](ROUND2-RESULTS.md) と同じで、ログの抜粋は `results/` のファイルから機械的に埋め込んだ。3回一致、PostgreSQL 17 との一致、期待値の確認は、生成のときに機械で照合した。どれかが成り立たなければ生成が止まる。
+第2ラウンドの成果物への監査（統合監査指摘書、2026-12-04）を受けて足した実測の記録。指摘書の M-06、M-07（タイムゾーンの主張がどのアプリに当たるか）、M-17（ジョブキューのシナリオの書き直し）、M-30（期待値の機械確認）に当たる。形式は [ROUND2-RESULTS.md](ROUND2-RESULTS.md) と同じで、ログの抜粋は `results/` のファイルから機械的に埋め込んだ。3回一致、PostgreSQL 17 との一致、期待値の確認は、生成のときに機械で照合した。どれかが成り立たなければ生成が止まる。期待値の確認は、決めた行があるか、無いか、何行あるかを見る。JDBC のログでは、接続方式（(i)〜(iii)）のブロックごとに照合した。ほかのログ（psql、2セッションの実験）では、どの条件の行かまでは見ていない。ログの本数（3本）と、ログの末尾の終了コード（0）も照合する。第4ラウンドの監査（2026-12-04）を受けて、JDBC の期待値をブロックごとの照合に変え、本数と終了コードの照合を足し、`DEFAULT CURRENT_TIMESTAMP` の差の書き方を「約9時間前（分単位に丸めた差が -32400 秒）」に直した。
 
 監査の指摘ごとの対応は [FINDINGS.md](FINDINGS.md) の「第2ラウンド監査への対応」にある。
 
@@ -15,7 +15,7 @@
 | 実験 | PostgreSQL 17 | TiDB |
 |---|---|---|
 | M-06 JDBC で timestamptz の列に「東京の 2026-12-03 12:00」を入れる。接続は (i) そのまま、(ii) URL に `options=-c%20TimeZone=Asia/Tokyo`、(iii) 接続後に `SET TIME ZONE 'Asia/Tokyo'` | 3通りとも、`setString` が `42804` で拒否され、残りの4通りは正しい時刻 | (i) のセッションは UTC、(ii) と (iii) は Asia/Tokyo。3通りとも、`setObject(LocalDateTime)`、`setString`、SQL 文中のリテラルが +32400 秒（9時間後）。`setTimestamp` と `setObject(OffsetDateTime)` は正しい時刻 |
-| M-07 timestamp（タイムゾーンなし）の列の `DEFAULT CURRENT_TIMESTAMP` | (i) と (iii) で、JVM の `LocalDateTime.now()` と同じ壁時計 | (i) と (iii) で、`LocalDateTime.now()` より 32400 秒前（UTC の壁時計） |
+| M-07 timestamp（タイムゾーンなし）の列の `DEFAULT CURRENT_TIMESTAMP` | (i) と (iii) で、JVM の `LocalDateTime.now()` と同じ壁時計 | (i) と (iii) で、`LocalDateTime.now()` より約9時間前（分単位に丸めた差が -32400 秒。UTC の壁時計） |
 | M-07 `LocalDateTime` を timestamp の列に入れて読み戻す | `2026-12-03T12:00` のまま | 同じ |
 | M-07 psql で `SET TIME ZONE 'Asia/Tokyo'` の後に東京の壁時計と比べる | `DEFAULT CURRENT_TIMESTAMP`、`now()::timestamp`、`LOCALTIMESTAMP`、`now() AT TIME ZONE 'Asia/Tokyo'` がどれも差0分 | `DEFAULT CURRENT_TIMESTAMP` と `now()::timestamp` が -540 分。`LOCALTIMESTAMP` と `now() AT TIME ZONE 'Asia/Tokyo'` は差0分 |
 | M-17 ジョブキュー。1つのトランザクションで2件を続けて処理する（REPEATABLE READ） | B の2件目の取り出しが `40001` | B の2件目の取り出しが、A が終えたジョブ2を返す。B の COMMIT で `40001` |
@@ -33,10 +33,16 @@
 
 プログラムは [java/R3TzJdbc.java](java/R3TzJdbc.java)。3通りの接続のそれぞれで、timestamptz の列に5通りで入れ、保存されたエポック秒と 1796266800（東京の 12:00）との差を秒で出す。(i) と (iii) では、続けて timestamp の列を試す。
 
-- PostgreSQL 17: {{same:results/pg17/r3_tz_jdbc_*.txt}}
-- TiDB: {{same:results/tidb/r3_tz_jdbc_*.txt}}
-- PostgreSQL 17 の期待値（機械で確認）: {{expectl:results/pg17/r3_tz_jdbc_*.txt :: #12 difference 0 s (as meant) :: #3 error 42804 :: !difference 32400 :: #2 rounded to the minute: 0 s :: #2 getObject(LocalDateTime) 2026-12-03T12:00, ldt::text 2026-12-03 12:00:00}}
-- TiDB の期待値（機械で確認）: {{expectl:results/tidb/r3_tz_jdbc_*.txt :: #2 SHOW TimeZone right after connecting: UTC :: #1 SHOW TimeZone right after connecting: Asia/Tokyo :: #1 SHOW TimeZone after SET TIME ZONE: Asia/Tokyo :: #3 setObject(LocalDateTime 2026-12-03T12:00): epoch 1796299200, difference 32400 s :: #3 setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s :: #3 in the SQL text: epoch 1796299200, difference 32400 s :: #3 setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: #3 setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: #2 rounded to the minute: -32400 s :: #2 getObject(LocalDateTime) 2026-12-03T12:00, ldt::text 2026-12-03 12:00:00 :: !error}}
+- PostgreSQL 17: {{same:results/pg17/r3_tz_jdbc_*.txt :: 3}}
+- TiDB: {{same:results/tidb/r3_tz_jdbc_*.txt :: 3}}
+- PostgreSQL 17 の期待値（接続方式のブロックごとに機械で確認）:
+  - {{expectb:results/pg17/r3_tz_jdbc_*.txt :: (i) :: =SHOW TimeZone right after connecting: Asia/Tokyo :: !SHOW TimeZone after SET TIME ZONE :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796266800, difference 0 s :: insert b setString("2026-12-03 12:00:00"): error 42804 :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796266800, difference 0 s :: 1. DEFAULT CURRENT_TIMESTAMP: created_at minus the JVM's LocalDateTime.now(), rounded to the minute: 0 s (the same wall clock) :: 2. setObject(LocalDateTime 2026-12-03T12:00): getObject(LocalDateTime) 2026-12-03T12:00, ldt::text 2026-12-03 12:00:00}}
+  - {{expectb:results/pg17/r3_tz_jdbc_*.txt :: (ii) :: =SHOW TimeZone right after connecting: Asia/Tokyo :: !SHOW TimeZone after SET TIME ZONE :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796266800, difference 0 s :: insert b setString("2026-12-03 12:00:00"): error 42804 :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796266800, difference 0 s :: !M-07}}
+  - {{expectb:results/pg17/r3_tz_jdbc_*.txt :: (iii) :: =SHOW TimeZone right after connecting: Asia/Tokyo :: =SHOW TimeZone after SET TIME ZONE: Asia/Tokyo :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796266800, difference 0 s :: insert b setString("2026-12-03 12:00:00"): error 42804 :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796266800, difference 0 s :: 1. DEFAULT CURRENT_TIMESTAMP: created_at minus the JVM's LocalDateTime.now(), rounded to the minute: 0 s (the same wall clock) :: 2. setObject(LocalDateTime 2026-12-03T12:00): getObject(LocalDateTime) 2026-12-03T12:00, ldt::text 2026-12-03 12:00:00}}
+- TiDB の期待値（接続方式のブロックごとに機械で確認）:
+  - {{expectb:results/tidb/r3_tz_jdbc_*.txt :: (i) :: =SHOW TimeZone right after connecting: UTC :: !SHOW TimeZone after SET TIME ZONE :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796299200, difference 32400 s :: b setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796299200, difference 32400 s :: 1. DEFAULT CURRENT_TIMESTAMP: created_at minus the JVM's LocalDateTime.now(), rounded to the minute: -32400 s :: 2. setObject(LocalDateTime 2026-12-03T12:00): getObject(LocalDateTime) 2026-12-03T12:00, ldt::text 2026-12-03 12:00:00 :: !error}}
+  - {{expectb:results/tidb/r3_tz_jdbc_*.txt :: (ii) :: =SHOW TimeZone right after connecting: Asia/Tokyo :: !SHOW TimeZone after SET TIME ZONE :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796299200, difference 32400 s :: b setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796299200, difference 32400 s :: !M-07 :: !error}}
+  - {{expectb:results/tidb/r3_tz_jdbc_*.txt :: (iii) :: =SHOW TimeZone right after connecting: UTC :: =SHOW TimeZone after SET TIME ZONE: Asia/Tokyo :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796299200, difference 32400 s :: b setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796299200, difference 32400 s :: 1. DEFAULT CURRENT_TIMESTAMP: created_at minus the JVM's LocalDateTime.now(), rounded to the minute: -32400 s :: 2. setObject(LocalDateTime 2026-12-03T12:00): getObject(LocalDateTime) 2026-12-03T12:00, ldt::text 2026-12-03 12:00:00 :: !error}}
 
 TiDB の1回目（`results/tidb/r3_tz_jdbc_20261204-104618.txt`）:
 
@@ -54,8 +60,8 @@ PostgreSQL 17 の1回目（`results/pg17/r3_tz_jdbc_20261204-104510.txt`）:
 
 SQL は [sql/r3_ts_psql.sql](sql/r3_ts_psql.sql)。表の定義は Java の `r3_ts` と同じ。現在時刻そのものは実行のたびに変わるので、東京の壁時計（`now()` のエポック秒に 32400 秒を足したもの）との差を分で出した。`extract(epoch FROM timestamp)` は、タイムゾーンなしの値を UTC の時刻として数える。
 
-- PostgreSQL 17: {{same:results/pg17/r3_ts_psql_*.txt}}
-- TiDB: {{same:results/tidb/r3_ts_psql_*.txt}}
+- PostgreSQL 17: {{same:results/pg17/r3_ts_psql_*.txt :: 3}}
+- TiDB: {{same:results/tidb/r3_ts_psql_*.txt :: 3}}
 - PostgreSQL 17 の期待値（機械で確認）: {{expectl:results/pg17/r3_ts_psql_*.txt :: =0 |          0 |                  0 |                0}}
 - TiDB の期待値（機械で確認）: {{expectl:results/tidb/r3_ts_psql_*.txt :: =-540 |       -540 |                  0 |                0}}
 
@@ -71,10 +77,10 @@ PostgreSQL 17 の結果の行は、4つとも `0` だった（上の期待値の
 
 第2ラウンドの `r2-queue-stale` は、ワーカー B がジョブを取る前に `count(*)` を読む手順で、作為的だという指摘を受けた。ここでは、ワーカー B が1つのトランザクションでジョブを2件続けて処理する形にした。B がジョブ1を取って処理している間に、ワーカー A が次の空きのジョブ2を取り、終えてコミットする。その後で B がジョブ1を終え、同じトランザクションで次のジョブを取りにいく。定義は [harness/scenarios.py](harness/scenarios.py) の `r3_queue_batch`。表は `r2-queue-stale` と同じ `r2_jobs`（ジョブ1〜3が `new`）。
 
-- PostgreSQL 17、REPEATABLE READ: {{same:results/pg17/r3-queue-batch_RR_run*.json}}
-- TiDB、REPEATABLE READ: {{same:results/tidb/r3-queue-batch_RR_run*.json}}
-- PostgreSQL 17、READ COMMITTED: {{same:results/pg17/r3-queue-batch_RC_run*.json}}
-- TiDB、READ COMMITTED: {{same:results/tidb/r3-queue-batch_RC_run*.json}}
+- PostgreSQL 17、REPEATABLE READ: {{same:results/pg17/r3-queue-batch_RR_run*.json :: 3}}
+- TiDB、REPEATABLE READ: {{same:results/tidb/r3-queue-batch_RR_run*.json :: 3}}
+- PostgreSQL 17、READ COMMITTED: {{same:results/pg17/r3-queue-batch_RC_run*.json :: 3}}
+- TiDB、READ COMMITTED: {{same:results/tidb/r3-queue-batch_RC_run*.json :: 3}}
 - READ COMMITTED の PostgreSQL 17 と TiDB: {{eq:results/pg17/r3-queue-batch_RC_run1_20261204-104543.json|results/tidb/r3-queue-batch_RC_run1_20261204-104825.json}}
 - PostgreSQL 17、REPEATABLE READ の期待値（機械で確認）: {{expect:results/pg17/r3-queue-batch_RR_run*.json :: 8 :: 40001}}。{{expect:results/pg17/r3-queue-batch_RR_run*.json :: 10 :: =1 | new :: =2 | done :: =3 | new}}
 - TiDB、REPEATABLE READ の期待値（機械で確認）: {{expect:results/tidb/r3-queue-batch_RR_run*.json :: 8 :: !ERROR :: #1 =2}}。{{expect:results/tidb/r3-queue-batch_RR_run*.json :: 9 :: 40001}}。{{expect:results/tidb/r3-queue-batch_RR_run*.json :: 10 :: =1 | new :: =2 | done :: =3 | new}}

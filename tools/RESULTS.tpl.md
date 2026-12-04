@@ -2,7 +2,7 @@
 
 同じ SQL を psql で両方に流し、出力を並べた記録。ログの抜粋はすべて `results/` のファイルから機械的に埋め込んでいる。手順番号はブリーフの表の番号（ブリーフに無い追加シナリオは `harness/scenarios.py` の番号）。
 
-第2ラウンドの開始時（2026-12-03）に、外部レビューの指摘をログと公式ドキュメントで確かめ、本文を直した。直した箇所は末尾の「訂正の記録」にある。ログは変えていない。
+第2ラウンドの開始時（2026-12-03）に、外部レビューの指摘をログと公式ドキュメントで確かめ、本文を直した。第4ラウンドの監査の後（2026-12-04）にも、ENUM の公式記載を直した。直した箇所は末尾の「訂正の記録」にある。ログは変えていない。
 
 ## 環境
 
@@ -34,7 +34,7 @@ TiDB で楽観的／悲観的トランザクションモードの設定を探し
 | 1 SMALLINT の範囲外を列に入れる | 3 | 32768、-32769 とも `22003 smallint out of range`。型表示は smallint | 同じ | なし | 個別記載あり。ただし記載は「範囲は強制されない」で、実測と合わない |
 | 1 追加 SMALLINT の範囲外を式で作る | 3 | `32768::smallint` などは `22003` | 32768 を返す。`pg_typeof` は integer | あり | 個別記載あり（範囲は強制されない。明示的キャストは代入より緩い）。`pg_typeof` が integer を返すことは記載なし |
 | 2 ENUM の ORDER BY | 3 | low → medium → high | high → low → medium | あり | 個別記載あり |
-| 2 ENUM の比較演算子、MIN/MAX | 3 | `p > 'low'` は id 1, 3。MIN low、MAX high | id 3 だけ。MIN high、MAX medium | あり | 一般的な記載のみ（並び順の1文。比較と MIN/MAX は書かれていない） |
+| 2 ENUM の比較演算子、MIN/MAX | 3 | `p > 'low'` は id 1, 3。MIN low、MAX high | id 3 だけ。MIN high、MAX medium | あり | 個別記載あり（Limits and Constraints のページ: 比較と順序付けは宣言順ではなくラベルの文字列。MIN/MAX は名指ししていない。互換性ページは並び順の1文だけ） |
 | 2 追加 無い型への `DROP TYPE IF EXISTS` | 2 | NOTICE が出る | NOTICE が出ない | あり | 記載なし |
 | 3 CHECK 制約の効き方と自動命名 | 4 | 2件とも `23514`。無名制約は `products_stock_check` | 同じ | なし | 対象外 |
 | 3 エラーの詳細欄 | 4 | `SCHEMA NAME`、`TABLE NAME`、`CONSTRAINT NAME` が付く | 付かない | あり | 記載なし |
@@ -50,7 +50,7 @@ TiDB で楽観的／悲観的トランザクションモードの設定を探し
 | 7 同一行の同時更新（READ COMMITTED） | 5 | 7-1 は 80、7-2 は 70 | 同じ | なし | 対象外 |
 | 8 JDBC で SERIALIZABLE を指定 | 5 | 警告なし。`serializable`、`getTransactionIsolation()` は 8 | `setTransactionIsolation` の後に Connection の警告 `[01000]`。`repeatable read`、4 | あり | 個別記載あり（警告が返る）。JDBC のどこに載るかは記載なし |
 
-「公式記載」は PostgreSQL 互換ページ（英語版 https://docs.pingcap.com/tidbcloud/postgresql-compatibility/ 、日本語版 https://docs.pingcap.com/ja/tidbcloud/postgresql-compatibility/ ）、FAQ、拡張機能ページ、クイックスタートを読んだ結果。詳細と引用は `FACTCHECK.md` の表D。SMALLINT、ENUM、FOR UPDATE、40001、CHECK、NOT NULL の記載の有無は 2026-12-03 に英語版の互換性ページを取り直して確かめた（日本語版は SMALLINT の行だけ取り直した）。第2ラウンドの開始時（同日）に、型のページ（https://docs.pingcap.com/tidbcloud/pg-data-types/ ）とトランザクションのページ（https://docs.pingcap.com/tidbcloud/pg-transactions-copy/ ）も読み、分類を次の4つに分け直した。
+「公式記載」は PostgreSQL 互換ページ（英語版 https://docs.pingcap.com/tidbcloud/postgresql-compatibility/ 、日本語版 https://docs.pingcap.com/ja/tidbcloud/postgresql-compatibility/ ）、FAQ、拡張機能ページ、クイックスタートを読んだ結果。詳細と引用は `FACTCHECK.md` の表D。SMALLINT、ENUM、FOR UPDATE、40001、CHECK、NOT NULL の記載の有無は 2026-12-03 に英語版の互換性ページを取り直して確かめた（日本語版は SMALLINT の行だけ取り直した）。第2ラウンドの開始時（同日）に、型のページ（https://docs.pingcap.com/tidbcloud/pg-data-types/ ）とトランザクションのページ（https://docs.pingcap.com/tidbcloud/pg-transactions-copy/ ）も読み、分類を次の4つに分け直した。第4ラウンドの監査の後（2026-12-04）に、ENUM の比較演算子と MIN/MAX の行を、Limits and Constraints のページ（https://docs.pingcap.com/tidbcloud/pg-limits-constraints/ ）の記載に合わせて直した。
 
 - 個別記載あり: その挙動が名指しで書かれている
 - 一般的な記載のみ: 挙動そのものは書かれていないが、それを含む節の記載がある
@@ -71,7 +71,7 @@ TiDB で楽観的／悲観的トランザクションモードの設定を探し
 | 差分の有無 | なし |
 | 公式記載 | 個別記載あり。互換性ページの「データ型」の表の `SMALLINT` / `INT2` の行: "Accepted and stored internally as a 32-bit integer. The PostgreSQL `SMALLINT` range (-32768 to 32767) is not enforced." 型のページも "stored internally as `INTEGER`. The PostgreSQL `SMALLINT` range is not enforced." と書く |
 | メモ | ブリーフの予想（TiDB ではどちらも INSERT が通る）と違い、TiDB も `22003` で拒否した。公式の記載と実測が合わない。式では範囲外が通る（下の追加確認） |
-| 再現 | {{same:results/tidb/case1_smallint_*.txt}} |
+| 再現 | {{same:results/tidb/case1_smallint_*.txt :: 3}} |
 
 実行した SQL（`sql/case1_smallint.sql`）:
 
@@ -101,7 +101,7 @@ TiDB:
 | 差分の有無 | あり |
 | 公式記載 | 個別記載あり。「範囲は強制されない」に加え、型のページの「Type casts」の節に "Explicit casts are more permissive than assignment and implicit casts. For example, explicit casts can perform some conversions that an `INSERT` or `UPDATE` assignment rejects." がある。代入が拒否して明示的キャストが通す変換がある、という一般的な書き方で、SMALLINT の範囲がその例に当たるとは書いていない。`pg_typeof` が integer を返すことは記載なし |
 | メモ | 列へ入る経路（UPDATE の演算、INT 型と BIGINT 型の式、INSERT ... SELECT、文字列リテラル、COPY）は TiDB でもすべて `22003`。エラー文は一部違う（文字列リテラルと COPY は PostgreSQL が `value "32768" is out of range for type smallint`、TiDB は `smallint out of range`。BIGINT の 2147483648 は TiDB が `integer out of range`）。列を通らない `32768::smallint`、`CAST(-32769 AS smallint)`、`32767::smallint + 1::smallint` は TiDB では範囲外の値を返す |
-| 再現 | {{same:results/tidb/probe_smallint_*.txt}} |
+| 再現 | {{same:results/tidb/probe_smallint_*.txt :: 3}} |
 
 実行した SQL（`sql/probe_smallint.sql`）:
 
@@ -135,7 +135,7 @@ TiDB:
 {{body:results/tidb/probe_smallint2_20261203-173056.txt}}
 ```
 
-TiDB の再現: {{same:results/tidb/probe_smallint2_*.txt}}
+TiDB の再現: {{same:results/tidb/probe_smallint2_*.txt :: 3}}
 
 ---
 
@@ -147,9 +147,9 @@ TiDB の再現: {{same:results/tidb/probe_smallint2_*.txt}}
 | 実行日時 | PostgreSQL {{runat:results/pg17/case2_enum_20261203-165932.txt}} / TiDB {{runat:results/tidb/case2_enum_20261203-171601.txt}} |
 | バージョン | 環境の節のとおり |
 | 差分の有無 | あり |
-| 公式記載 | ORDER BY は個別記載あり。「DDL とスキーマの動作」: "Enum types are supported, but enum values sort by label text rather than declaration order." 比較演算子と MIN/MAX は一般的な記載のみ（この並び順の1文から推せるが、書かれてはいない。enum の記載はこの1文だけ）。`DROP TYPE IF EXISTS` の NOTICE は記載なし |
+| 公式記載 | ORDER BY は個別記載あり。「DDL とスキーマの動作」: "Enum types are supported, but enum values sort by label text rather than declaration order." 互換性ページの enum の記載はこの1文だけ。比較演算子は個別記載あり。Limits and Constraints のページ（https://docs.pingcap.com/tidbcloud/pg-limits-constraints/ 、2026-12-04 に取得）: "For enum types, comparison and ordering use label text rather than declaration order." MIN/MAX は名指ししていない（結果は比較の順と合う）。`DROP TYPE IF EXISTS` の NOTICE は記載なし |
 | メモ | 比較演算子と MIN/MAX も文字列順で動く。`p > 'low'` は id 3 だけ、MIN は high、MAX は medium。もう1点、TiDB は無い型への `DROP TYPE IF EXISTS priority` で NOTICE を出さない（下の追加確認） |
-| 再現 | {{same:results/tidb/case2_enum_*.txt}} |
+| 再現 | {{same:results/tidb/case2_enum_*.txt :: 3}} |
 
 実行した SQL（`sql/case2_enum.sql`）:
 
@@ -185,7 +185,7 @@ TiDB:
 {{body:results/tidb/probe_droptype_20261203-173242.txt}}
 ```
 
-TiDB の再現: {{same:results/tidb/probe_droptype_*.txt}}
+TiDB の再現: {{same:results/tidb/probe_droptype_*.txt :: 3}}
 
 ---
 
@@ -199,7 +199,7 @@ TiDB の再現: {{same:results/tidb/probe_droptype_*.txt}}
 | 差分の有無 | あり（制約の効き方と自動命名は同じ。メタデータとエラーの詳細欄が違う） |
 | 公式記載 | 制約定義の文字列と NOT NULL の見え方は一般的な記載のみ。「System catalogs and tooling」の節に "The catalog surface is not identical to PostgreSQL." がある。エラーの詳細欄は記載なし。CHECK 制約、`pg_get_constraintdef`、`table_constraints`、`check_constraints`、`\d` を名指しした記載は無い。`pg_constraint` は外部キーの孤立制約でクエリが失敗しうるという文脈でだけ出る |
 | メモ | (1) エラーに `SCHEMA NAME`、`TABLE NAME`、`CONSTRAINT NAME`、`LOCATION` の欄が付かない。(2) `pg_get_constraintdef`、`\d`、`check_clause` のどれにも `::numeric` のキャストが付かない。`pg_get_constraintdef` と `check_clause` では、PostgreSQL が付ける外側の括弧も付かない。(3) `pg_constraint` に NOT NULL の行（contype `n`、名前 `products_id_not_null`）がある。PostgreSQL 17 には無い。PostgreSQL 18 のリリースノートには NOT NULL 制約を `pg_constraint` に記録する変更がある。(4) `table_constraints` と `check_constraints` に NOT NULL の行が無い。PostgreSQL 17 は `2200_16404_1_not_null` を CHECK として出し、`check_constraints` には別表 tasks の `2200_16399_1_not_null` も出る。`'products'::regclass` と `pg_get_constraintdef` は TiDB でも通ったので、`pg_class` との JOIN への書き換えはしていない。(5) 確かめた範囲: INSERT は2件で、違反させたのは `price_positive`（id 1）と無名の `stock >= 0`（id 2）だけ。複合制約 `price_or_stock`、UPDATE での違反、NULL の扱いは試していない。`check_constraints` の問い合わせは products に絞らずスキーマ全体を見ているので、PostgreSQL の出力には別表 tasks の行が混ざる。TiDB は NOT NULL をここに出さないので、products の3行だけになった |
-| 再現 | {{same:results/tidb/case3_check_*.txt}} |
+| 再現 | {{same:results/tidb/case3_check_*.txt :: 3}} |
 
 実行した SQL（`sql/case3_check.sql`）:
 
@@ -231,7 +231,7 @@ TiDB:
 | 差分の有無 | あり |
 | 公式記載 | 個別記載あり（格下げと警告）: "If you request `SERIALIZABLE` over the PostgreSQL wire protocol, the transaction is downgraded to `REPEATABLE READ` and a warning is returned." トランザクションのページも格下げを書く（警告には触れない）。警告の文言、出る文、`SET SESSION CHARACTERISTICS` での扱いは記載なし |
 | メモ | 警告は `BEGIN ISOLATION LEVEL SERIALIZABLE` と `SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE` の両方で出る。SET の後の `BEGIN` では出ない。`default_transaction_isolation` も `repeatable read` になる |
-| 再現 | {{same:results/tidb/case4_serializable_*.txt}} |
+| 再現 | {{same:results/tidb/case4_serializable_*.txt :: 3}} |
 
 実行した SQL（`sql/case4_serializable.sql`）:
 
@@ -270,7 +270,7 @@ TiDB:
 | 差分の有無 | あり |
 | 公式記載 | 個別記載あり。SSI は提供されず、SERIALIZABLE は REPEATABLE READ に格下げされると書かれている。Write Skew の語と、それが起きることの明記は無い |
 | メモ | TiDB は各 BEGIN で警告を出し、両方コミットされて当直が0人になった。PostgreSQL は B の COMMIT が `40001` |
-| 再現 | {{same:results/tidb/case5_S_run*.json}} |
+| 再現 | {{same:results/tidb/case5_S_run*.json :: 3}} |
 
 PostgreSQL:
 
@@ -293,7 +293,7 @@ TiDB:
 | 差分の有無 | なし（両方コミット、当直0人） |
 | 公式記載 | 対象外 |
 | メモ | なし |
-| 再現 | {{same:results/tidb/case5_RR_run*.json}} |
+| 再現 | {{same:results/tidb/case5_RR_run*.json :: 3}} |
 
 PostgreSQL:
 
@@ -322,7 +322,7 @@ TiDB:
 | 差分の有無 | あり |
 | 公式記載 | 一般的な記載のみ。互換性ページの「Transaction isolation」の節に "Explicit row locking or database constraints can protect specific invariants, but they do not provide PostgreSQL Serializable Snapshot Isolation (SSI) semantics." がある。`FOR UPDATE` の語、ロック待ちの後に何を返すか、どこで `40001` になるかは、互換性ページ、トランザクションのページ、FAQ、拡張機能ページ、クイックスタートのどこにも書かれていない |
 | メモ | PostgreSQL の `40001` とも、ブリーフが MySQL 互換版から予想した「最新データを読んで bob だけ返す」とも違った。TiDB の手順4は A の COMMIT まで待たされた後、エラーなしで alice と bob の2行を返した。alice は A が on_call を false にしてコミットした行。最小再現の節で詳しく見た |
-| 再現 | {{same:results/tidb/case6_RR_run*.json}} |
+| 再現 | {{same:results/tidb/case6_RR_run*.json :: 3}} |
 
 PostgreSQL:
 
@@ -345,7 +345,7 @@ TiDB:
 | 差分の有無 | なし（手順4は待たされた後、bob の1行） |
 | 公式記載 | 対象外 |
 | メモ | なし |
-| 再現 | {{same:results/tidb/case6_RC_run*.json}} |
+| 再現 | {{same:results/tidb/case6_RC_run*.json :: 3}} |
 
 PostgreSQL:
 
@@ -380,7 +380,7 @@ TiDB:
 | 差分の有無 | あり（最終値は同じ 90。エラーの出る文が違う） |
 | 公式記載 | 記載なし。`40001`、競合、再試行、同時更新の挙動は、互換性ページにもトランザクションのページにも書かれていない |
 | メモ | SQLSTATE は両方 `40001`、文言も同じ `could not serialize access due to concurrent update`。PostgreSQL は手順6の UPDATE で返し、TiDB は手順6を `UPDATE 1` で通して手順8の COMMIT で返す。B の更新は COMMIT の失敗で反映されず、Lost Update は起きなかった |
-| 再現 | 7-1: {{same:results/tidb/case7-1_RR_run*.json}}。7-2: {{same:results/tidb/case7-2_RR_run*.json}} |
+| 再現 | 7-1: {{same:results/tidb/case7-1_RR_run*.json :: 3}}。7-2: {{same:results/tidb/case7-2_RR_run*.json :: 3}} |
 
 7-1 PostgreSQL:
 
@@ -415,7 +415,7 @@ TiDB:
 | 差分の有無 | なし（7-1 は 80、7-2 は 70） |
 | 公式記載 | 対象外 |
 | メモ | なし |
-| 再現 | 7-1: {{same:results/tidb/case7-1_RC_run*.json}}。7-2: {{same:results/tidb/case7-2_RC_run*.json}} |
+| 再現 | 7-1: {{same:results/tidb/case7-1_RC_run*.json :: 3}}。7-2: {{same:results/tidb/case7-2_RC_run*.json :: 3}} |
 
 7-1 PostgreSQL:
 
@@ -453,7 +453,7 @@ TiDB:
 | 差分の有無 | あり |
 | 公式記載 | 個別記載あり（警告が返る）。JDBC、`SQLWarning` の記載は無い |
 | メモ | 警告は `setTransactionIsolation` の直後に Connection に載る。Statement には載らない。`SHOW transaction_isolation` と `getTransactionIsolation()` はどちらも REPEATABLE READ を返し、ドライバの値は SERIALIZABLE のまま残らない。アプリが `getWarnings()` か `getTransactionIsolation()` を見れば格下げに気づける |
-| 再現 | {{same:results/tidb/case8_isowarn_*.txt}} |
+| 再現 | {{same:results/tidb/case8_isowarn_*.txt :: 3}} |
 
 実行したコード: `java/IsoWarn.java`（ブリーフのまま）
 
@@ -514,9 +514,9 @@ INSERT INTO t_lock VALUES (1, 0);
 
 READ COMMITTED では両方とも、手順4が待った後0行を返し、B の COMMIT が通って最終値は 11 になった。
 
-TiDB の再現: {{same:results/tidb/mr-forupdate_RR_run*.json}}
+TiDB の再現: {{same:results/tidb/mr-forupdate_RR_run*.json :: 3}}
 
-PostgreSQL の再現: {{same:results/pg17/mr-forupdate_RR_run*.json}}
+PostgreSQL の再現: {{same:results/pg17/mr-forupdate_RR_run*.json :: 3}}
 
 PostgreSQL（REPEATABLE READ）:
 
@@ -542,7 +542,7 @@ TiDB（READ COMMITTED）:
 {{steps:results/tidb/mr-forupdate_RC_run1_20261203-172722.txt}}
 ```
 
-TiDB（READ COMMITTED）の再現: {{same:results/tidb/mr-forupdate_RC_run*.json}}
+TiDB（READ COMMITTED）の再現: {{same:results/tidb/mr-forupdate_RC_run*.json :: 3}}
 
 ### B が何も書かずに COMMIT した場合（`mr-forupdate-nowrite`）
 
@@ -560,7 +560,7 @@ TiDB:
 {{steps:results/tidb/mr-forupdate-nowrite_RR_run1_20261203-172902.txt}}
 ```
 
-TiDB の再現: {{same:results/tidb/mr-forupdate-nowrite_RR_run*.json}}
+TiDB の再現: {{same:results/tidb/mr-forupdate-nowrite_RR_run*.json :: 3}}
 
 ### Case 6 の形で、B が、A の更新していない行だけを更新した場合（`case6-detail`）
 
@@ -580,7 +580,7 @@ TiDB（REPEATABLE READ）:
 {{steps:results/tidb/case6-detail_RR_run1_20261203-172518.txt}}
 ```
 
-TiDB の再現: {{same:results/tidb/case6-detail_RR_run*.json}}
+TiDB の再現: {{same:results/tidb/case6-detail_RR_run*.json :: 3}}
 
 READ COMMITTED は両方とも、手順4が待った後 bob だけを返し、手順8では alice が f になっているのも見えた。このシナリオの手順9は、B が読んだ結果を見ずに bob を外す無条件の UPDATE なので、B の COMMIT が通って両方 false（当直0人）になった。この0人はシナリオの書き方による結果で、両 DB で同じ。読んだ人数で判断するアプリなら、手順4の結果（1人）を見て bob を外さない。第2ラウンドでは、読んだ結果で分岐する形に作り直す。
 
@@ -621,3 +621,11 @@ TiDB（READ COMMITTED）:
 | Case 6・7 の公式記載 | 互換性ページ、FAQ、拡張機能ページ、クイックスタートを見た判定 | トランザクションのページも読んだうえでの判定にした。Case 6 RR は一般的な記載のみに直した | トランザクションのページ、互換性ページの「Transaction isolation」の節 |
 
 ハーネスについての指摘（準備 SQL のエラーで止まらない、psql の終了を完了として扱う、回収のタイムアウト後も次へ進む）は、コード上はその通りだった。第1ラウンドの2セッションのログ 62 件（PostgreSQL 23、TiDB 39）を調べ、準備 SQL の ERROR、`<psql exited>`、NOT COMPLETED が1件も無いことを確かめた。このため上の結果は変わらない。ハーネスは第2ラウンドの実験の前に直す。
+
+第4ラウンドの成果物への監査（2026-12-04）を受けて、次を直した。ログは変えていない。
+
+| 箇所 | 直す前 | 直した後 | 根拠 |
+|---|---|---|---|
+| 一覧の「2 ENUM の比較演算子、MIN/MAX」の公式記載 | 一般的な記載のみ（並び順の1文。比較と MIN/MAX は書かれていない） | 個別記載あり（比較）。MIN/MAX は名指ししていない | 第3ラウンドの監査の後に取った Limits and Constraints のページの "For enum types, comparison and ordering use label text rather than declaration order."。この文書の分類を、そのページに合わせて直していなかった |
+| Case 2 の公式記載 | 比較演算子と MIN/MAX は一般的な記載のみ | 比較演算子は個別記載あり。引用とページの URL を足した | 同上 |
+| 「公式記載」の説明 | 読んだページの一覧だけ | ENUM の行を Limits and Constraints のページに合わせて直したことを足した | 同上 |

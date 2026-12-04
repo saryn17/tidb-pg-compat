@@ -8,8 +8,12 @@ Placeholders
   {{body:REL}}    a single-session log without its header block
   {{steps:REL}}   a two-session log's step trace (from "## <scenario>" up to "## prep")
   {{prep:REL}}    a two-session log's prep output
-  {{same:GLOB}}   checks that every run matching GLOB gave the same output, and names the files.
-                  Stops with an error when they differ, so the page never claims it wrongly.
+  {{same:GLOB :: N}}  checks that GLOB matches exactly N runs and that every run gave the same output, and names
+                  the files. Stops with an error when the count is wrong or they differ, so the page never claims it
+                  wrongly.
+Every log a placeholder reads is checked first (tools/logcheck.py): a text log must end with its exit-code line and
+every exit code must be 0; a two-session log (round 1 has no status field) must have no incomplete step and no
+exited psql.
 """
 import glob
 import json
@@ -17,12 +21,17 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import logcheck  # noqa: E402
+
 root, template, output = sys.argv[1:4]
 
 
 def read(rel):
     with open(os.path.join(root, rel), encoding="utf-8") as f:
-        return f.read()
+        text = f.read()
+    logcheck.check(rel, text)
+    return text
 
 
 def body(rel):
@@ -68,16 +77,20 @@ def norm_two(rel):
             for s in d["steps"]]
 
 
-def same(pattern):
+def same(arg):
+    pattern, n = logcheck.split_count(arg, "same")
     files = sorted(glob.glob(os.path.join(root, pattern)))
-    if len(files) < 2:
-        raise SystemExit(f"same: fewer than 2 files for {pattern}")
+    logcheck.check_count(files, n, pattern, "same")
+    if n < 2:
+        raise SystemExit(f"same: {pattern}: comparing needs at least 2 runs")
     rels = [os.path.relpath(f, root).replace(os.sep, "/") for f in files]
     if pattern.endswith(".json"):
         ref = norm_two(rels[0])
         bad = [r for r in rels[1:] if norm_two(r) != ref]
         what = "各手順の SQL・出力・待ちの有無"
         names = [r[:-5] + ".txt" for r in rels]
+        for t in names:
+            read(t)  # the text log: its prep's psql exit code
     else:
         ref = norm_single(rels[0])
         bad = [r for r in rels[1:] if norm_single(r) != ref]

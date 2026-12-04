@@ -2,7 +2,7 @@
 
 同じ SQL を psql で両方に流し、出力を並べた記録。ログの抜粋はすべて `results/` のファイルから機械的に埋め込んでいる。手順番号はブリーフの表の番号（ブリーフに無い追加シナリオは `harness/scenarios.py` の番号）。
 
-第2ラウンドの開始時（2026-12-03）に、外部レビューの指摘をログと公式ドキュメントで確かめ、本文を直した。直した箇所は末尾の「訂正の記録」にある。ログは変えていない。
+第2ラウンドの開始時（2026-12-03）に、外部レビューの指摘をログと公式ドキュメントで確かめ、本文を直した。第4ラウンドの監査の後（2026-12-04）にも、ENUM の公式記載を直した。直した箇所は末尾の「訂正の記録」にある。ログは変えていない。
 
 ## 環境
 
@@ -42,7 +42,7 @@ ERROR:  42704: unrecognized configuration parameter "tidb_txn_mode"
 | 1 SMALLINT の範囲外を列に入れる | 3 | 32768、-32769 とも `22003 smallint out of range`。型表示は smallint | 同じ | なし | 個別記載あり。ただし記載は「範囲は強制されない」で、実測と合わない |
 | 1 追加 SMALLINT の範囲外を式で作る | 3 | `32768::smallint` などは `22003` | 32768 を返す。`pg_typeof` は integer | あり | 個別記載あり（範囲は強制されない。明示的キャストは代入より緩い）。`pg_typeof` が integer を返すことは記載なし |
 | 2 ENUM の ORDER BY | 3 | low → medium → high | high → low → medium | あり | 個別記載あり |
-| 2 ENUM の比較演算子、MIN/MAX | 3 | `p > 'low'` は id 1, 3。MIN low、MAX high | id 3 だけ。MIN high、MAX medium | あり | 一般的な記載のみ（並び順の1文。比較と MIN/MAX は書かれていない） |
+| 2 ENUM の比較演算子、MIN/MAX | 3 | `p > 'low'` は id 1, 3。MIN low、MAX high | id 3 だけ。MIN high、MAX medium | あり | 個別記載あり（Limits and Constraints のページ: 比較と順序付けは宣言順ではなくラベルの文字列。MIN/MAX は名指ししていない。互換性ページは並び順の1文だけ） |
 | 2 追加 無い型への `DROP TYPE IF EXISTS` | 2 | NOTICE が出る | NOTICE が出ない | あり | 記載なし |
 | 3 CHECK 制約の効き方と自動命名 | 4 | 2件とも `23514`。無名制約は `products_stock_check` | 同じ | なし | 対象外 |
 | 3 エラーの詳細欄 | 4 | `SCHEMA NAME`、`TABLE NAME`、`CONSTRAINT NAME` が付く | 付かない | あり | 記載なし |
@@ -58,7 +58,7 @@ ERROR:  42704: unrecognized configuration parameter "tidb_txn_mode"
 | 7 同一行の同時更新（READ COMMITTED） | 5 | 7-1 は 80、7-2 は 70 | 同じ | なし | 対象外 |
 | 8 JDBC で SERIALIZABLE を指定 | 5 | 警告なし。`serializable`、`getTransactionIsolation()` は 8 | `setTransactionIsolation` の後に Connection の警告 `[01000]`。`repeatable read`、4 | あり | 個別記載あり（警告が返る）。JDBC のどこに載るかは記載なし |
 
-「公式記載」は PostgreSQL 互換ページ（英語版 https://docs.pingcap.com/tidbcloud/postgresql-compatibility/ 、日本語版 https://docs.pingcap.com/ja/tidbcloud/postgresql-compatibility/ ）、FAQ、拡張機能ページ、クイックスタートを読んだ結果。詳細と引用は `FACTCHECK.md` の表D。SMALLINT、ENUM、FOR UPDATE、40001、CHECK、NOT NULL の記載の有無は 2026-12-03 に英語版の互換性ページを取り直して確かめた（日本語版は SMALLINT の行だけ取り直した）。第2ラウンドの開始時（同日）に、型のページ（https://docs.pingcap.com/tidbcloud/pg-data-types/ ）とトランザクションのページ（https://docs.pingcap.com/tidbcloud/pg-transactions-copy/ ）も読み、分類を次の4つに分け直した。
+「公式記載」は PostgreSQL 互換ページ（英語版 https://docs.pingcap.com/tidbcloud/postgresql-compatibility/ 、日本語版 https://docs.pingcap.com/ja/tidbcloud/postgresql-compatibility/ ）、FAQ、拡張機能ページ、クイックスタートを読んだ結果。詳細と引用は `FACTCHECK.md` の表D。SMALLINT、ENUM、FOR UPDATE、40001、CHECK、NOT NULL の記載の有無は 2026-12-03 に英語版の互換性ページを取り直して確かめた（日本語版は SMALLINT の行だけ取り直した）。第2ラウンドの開始時（同日）に、型のページ（https://docs.pingcap.com/tidbcloud/pg-data-types/ ）とトランザクションのページ（https://docs.pingcap.com/tidbcloud/pg-transactions-copy/ ）も読み、分類を次の4つに分け直した。第4ラウンドの監査の後（2026-12-04）に、ENUM の比較演算子と MIN/MAX の行を、Limits and Constraints のページ（https://docs.pingcap.com/tidbcloud/pg-limits-constraints/ ）の記載に合わせて直した。
 
 - 個別記載あり: その挙動が名指しで書かれている
 - 一般的な記載のみ: 挙動そのものは書かれていないが、それを含む節の記載がある
@@ -394,7 +394,7 @@ TiDB の再現: 3回の出力が一致: `results/tidb/probe_smallint2_20261203-1
 | 実行日時 | PostgreSQL 2026-12-03 16:59:31 JST (2026-12-03T07:59:31Z) / TiDB 2026-12-03 17:15:56 JST (2026-12-03T08:15:56Z) |
 | バージョン | 環境の節のとおり |
 | 差分の有無 | あり |
-| 公式記載 | ORDER BY は個別記載あり。「DDL とスキーマの動作」: "Enum types are supported, but enum values sort by label text rather than declaration order." 比較演算子と MIN/MAX は一般的な記載のみ（この並び順の1文から推せるが、書かれてはいない。enum の記載はこの1文だけ）。`DROP TYPE IF EXISTS` の NOTICE は記載なし |
+| 公式記載 | ORDER BY は個別記載あり。「DDL とスキーマの動作」: "Enum types are supported, but enum values sort by label text rather than declaration order." 互換性ページの enum の記載はこの1文だけ。比較演算子は個別記載あり。Limits and Constraints のページ（https://docs.pingcap.com/tidbcloud/pg-limits-constraints/ 、2026-12-04 に取得）: "For enum types, comparison and ordering use label text rather than declaration order." MIN/MAX は名指ししていない（結果は比較の順と合う）。`DROP TYPE IF EXISTS` の NOTICE は記載なし |
 | メモ | 比較演算子と MIN/MAX も文字列順で動く。`p > 'low'` は id 3 だけ、MIN は high、MAX は medium。もう1点、TiDB は無い型への `DROP TYPE IF EXISTS priority` で NOTICE を出さない（下の追加確認） |
 | 再現 | 3回の出力（「存在しないので飛ばす」の NOTICE を除く）が一致: `results/tidb/case2_enum_20261203-171601.txt`、`results/tidb/case2_enum_20261203-173117.txt`、`results/tidb/case2_enum_20261203-173156.txt` |
 
@@ -2341,3 +2341,11 @@ step 11 A  [sent   9.394s, done   9.719s]
 | Case 6・7 の公式記載 | 互換性ページ、FAQ、拡張機能ページ、クイックスタートを見た判定 | トランザクションのページも読んだうえでの判定にした。Case 6 RR は一般的な記載のみに直した | トランザクションのページ、互換性ページの「Transaction isolation」の節 |
 
 ハーネスについての指摘（準備 SQL のエラーで止まらない、psql の終了を完了として扱う、回収のタイムアウト後も次へ進む）は、コード上はその通りだった。第1ラウンドの2セッションのログ 62 件（PostgreSQL 23、TiDB 39）を調べ、準備 SQL の ERROR、`<psql exited>`、NOT COMPLETED が1件も無いことを確かめた。このため上の結果は変わらない。ハーネスは第2ラウンドの実験の前に直す。
+
+第4ラウンドの成果物への監査（2026-12-04）を受けて、次を直した。ログは変えていない。
+
+| 箇所 | 直す前 | 直した後 | 根拠 |
+|---|---|---|---|
+| 一覧の「2 ENUM の比較演算子、MIN/MAX」の公式記載 | 一般的な記載のみ（並び順の1文。比較と MIN/MAX は書かれていない） | 個別記載あり（比較）。MIN/MAX は名指ししていない | 第3ラウンドの監査の後に取った Limits and Constraints のページの "For enum types, comparison and ordering use label text rather than declaration order."。この文書の分類を、そのページに合わせて直していなかった |
+| Case 2 の公式記載 | 比較演算子と MIN/MAX は一般的な記載のみ | 比較演算子は個別記載あり。引用とページの URL を足した | 同上 |
+| 「公式記載」の説明 | 読んだページの一覧だけ | ENUM の行を Limits and Constraints のページに合わせて直したことを足した | 同上 |
