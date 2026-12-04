@@ -4,6 +4,8 @@
 
 差分の一覧と危険度は [FINDINGS.md](FINDINGS.md)、アプリから見た影響は [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md)、公式ドキュメントとの照合は [FACTCHECK.md](FACTCHECK.md) の表F、計画は [PLAN.md](PLAN.md) にある。
 
+第2ラウンドの成果物への監査（2026-12-04）を受けて、この文書の一部を直して生成し直した。直した箇所は末尾の「訂正の記録」にある。監査を受けて足した実測は [ROUND3-RESULTS.md](ROUND3-RESULTS.md) にあり、記事と報告に使う主な主張（No. 2、11、12、シナリオ1・3）の期待値（SQLSTATE、行、コマンドタグ、最終状態）も、そこで生成のときに機械で確かめている。
+
 ## 環境
 
 | 項目 | PostgreSQL 17 | PostgreSQL 18 | TiDB |
@@ -16,7 +18,7 @@
 - 各ログの先頭に、そのときの `server_version_num` と `version()` を記録した。TiDB のビルドは、第2ラウンドのすべてのログで `20261201-0dbe462` だった
 - psql と pg_dump は `postgres:17.12` イメージのもの。2セッションの実験は psql を2つ（または3つ）立て、1文ずつ送った。5秒以内に返らない文は「WAITED」と記録して次の手順へ進み、結果は後で回収した
 - Java は `eclipse-temurin:21-jdk`（OpenJDK 21.0.13.1）と pgJDBC 42.7.15。アプリは Spring Boot 4.2.0、Hibernate 7.4.15、Flyway 12.11.0
-- TiDB のログでは、接続先のホスト名・ユーザー名・パスワードと IPv4 形式の文字列を `<redacted>` / `<ip>` に置き換えている
+- TiDB のログでは、接続先のホスト名・ユーザー名・パスワードと IPv4 形式の文字列を `<redacted>` / `<ip>` に置き換えている。Spring のログの `Java <ip>` は、JDK のバージョン `21.0.13.1` に伏せ字が掛かったもの。監査を受けて伏せ字の規則を直したが、既存のログは書き換えていない
 
 PostgreSQL 18.7 の環境（`results/pg18/env_20261203-181402.txt`）:
 
@@ -49,11 +51,11 @@ SELECT version(); SHOW server_version; SHOW default_transaction_isolation;
 | P0-2 | エラーの全欄（23505、23503、23502、23514、22001、22003、55P03、40001、40P01） | テーブル制約の違反で SCHEMA、TABLE、COLUMN、CONSTRAINT の欄が空。LOCATION の欄が無い。一部の DETAIL が無い。40001 は COMMIT で出る。40P01 を受けるセッションが違う | No. 12、16、34、35、37 |
 | P0-3 | COMMIT の前にアプリに見えるもの | REPEATABLE READ で、UPDATE と `FOR UPDATE` が古い値を返して成功し、COMMIT で 40001 | No. 11、12 |
 | 3.2 | 対照実験、ロックの種類、業務の形 | REPEATABLE READ で、ロックを取る読み取りと UPDATE がスナップショットの値で成功し、ON CONFLICT DO UPDATE はコミット済みの行の値で成功し、どれも COMMIT で 40001。PostgreSQL では成功する組み合わせが TiDB で失敗するものがある。`FOR KEY SHARE` が非キー列の更新を待つ。READ COMMITTED は `FOR KEY SHARE` 以外は同じ | No. 10〜14 |
-| 3.2 | 並列実験 | 自動コミットと READ COMMITTED は同じ。REPEATABLE READ は 40001 が COMMIT で出る。最終値は成功件数と一致 | No. 12 |
+| 3.2 | 並列実験 | 自動コミットと READ COMMITTED は同じ。REPEATABLE READ は 40001 が COMMIT で出る。最終値は成功件数と一致。回数は PostgreSQL と比べる数字ではない（並列実験の節） | No. 12 |
 | 5.1 | トランザクション中のエラー | 失敗状態、SAVEPOINT、JDBC の commit() は同じ。トランザクション外の COMMIT で WARNING が出ない | No. 38 |
-| 5.2 | 受け付けるが効かない DDL | DEFERRABLE UNIQUE が1行ごとに検査。EXCLUDE と OVERRIDING SYSTEM VALUE が構文エラー。遅延外部キーと文単位トリガーは PostgreSQL と同じ（公式の記載とは違う）。行レベルセキュリティは効く | No. 17、22、23、33、34、40 |
+| 5.2 | 受け付けるが効かない DDL | DEFERRABLE UNIQUE が、文の終わりや COMMIT まで検査を遅らせない。EXCLUDE と OVERRIDING SYSTEM VALUE が構文エラー。遅延外部キーと文単位トリガーは PostgreSQL と同じ（公式の記載とは違う）。行レベルセキュリティは PostgreSQL と同じ結果 | No. 17、22、23、33、34、40 |
 | ② | Spring Boot のアプリ | 設定なしでは Flyway が止まる。COMMIT 時の 40001 が DataSourceTransactionManager で再試行されない。pgJDBC の制約名が null | No. 15、16、21 |
-| P1 | ENUM、型、数値、日時、識別子、セッション、メタデータ、JDBC、pg_dump、採番、アドバイザリーロック | オフセットの無い日時を UTC として読み、timestamptz の文字列化も UTC でオフセット無し。JDBC の接続のセッションが UTC。NUMERIC は有効桁が約29桁で、超えると丸めるか `22P02`。ENUM の比較と関数、`to_char` の日時の書式、`to_date`、CHAR の空白、照合順序 `C`、既定のタイムアウト、JDBC の `getPrimaryKeys` などが違う。アドバイザリーロック、LISTEN／NOTIFY（同じセッション）、採番、`lock_timeout`、pg_dump から PostgreSQL への戻し、`ddl-auto=validate` は同じ | No. 2〜9、18〜20、24、26〜30、35、41〜44 |
+| P1 | ENUM、型、数値、日時、識別子、セッション、メタデータ、JDBC、pg_dump、採番、アドバイザリーロック | オフセットの無い日時を UTC として読み、timestamptz の文字列化も UTC でオフセット無し。JDBC の接続のセッションが UTC。NUMERIC は有効桁が約29桁で、超えると丸めるか `22P02`。ENUM の比較と関数、`to_char` の日時の書式、`to_date`、CHAR の空白、照合順序 `C`、既定のタイムアウト、JDBC の `getPrimaryKeys` などが違う。アドバイザリーロック、LISTEN／NOTIFY（同じセッション）、採番（2セッション・少数回の範囲）、`lock_timeout`、pg_dump から PostgreSQL への戻し、`ddl-auto=validate` は同じ | No. 2〜9、18〜20、24、26〜30、35、41〜44 |
 | 段階5 | 第1ラウンドの Case 1〜7 の流し直し | 第1ラウンドと同じ。Case 3 は、残したテーブルの CHECK 制約の分だけ `check_constraints` の行が増えた | なし |
 
 ---
@@ -5772,7 +5774,7 @@ INSERT 0 3
 | 項目 | 内容 |
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 18:28:00 JST (2026-12-03T09:28:00Z) / TiDB 2026-12-03 19:05:19 JST (2026-12-03T10:05:19Z) |
-| PostgreSQL 17 と TiDB | PostgreSQL は B の `SKIP LOCKED` の読み取りで `40001`。TiDB は終わったジョブ1を返し、COMMIT で `40001` |
+| PostgreSQL 17 と TiDB | PostgreSQL は B の `SKIP LOCKED` の読み取りで `40001`。TiDB は終わったジョブ1を返し、COMMIT で `40001`。監査で、B がジョブを取る前に件数を読む前提がやや作為的だと指摘を受け、第3ラウンドで、1つのトランザクションで2件を続けて処理する形（`r3-queue-batch`）に変えて流し直した。同じ違いが出た（[ROUND3-RESULTS.md](ROUND3-RESULTS.md)） |
 | TiDB の再現 | 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/r2-queue-stale_RR_run1_20261203-190530.txt`、`results/tidb/r2-queue-stale_RR_run2_20261203-190541.txt`、`results/tidb/r2-queue-stale_RR_run3_20261203-190551.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合） |
 
@@ -5921,6 +5923,8 @@ INSERT 0 3
 
 `java/Parallel.java` で、8つのセッションがそれぞれ100回、同じ行を更新した。回数は毎回揺れるので、3回の一致は比べていない。比べたのは結果の種類（どの文でどのエラーが出たか）と、最終値の検算。表の「検算」は、最終値が成功件数から計算した値と合うか。
 
+回数は、成功率や衝突率として PostgreSQL と比べる数字ではない。PostgreSQL はローカルの Docker、TiDB は us-east-1 にあり、1文の往復時間が桁違いなので、同じ時間に重なるトランザクションの数が違う。2セッションの実験のログで、待たなかった文の送信から完了までの中央値は、PostgreSQL 17 が 0.003 秒（763文）、TiDB が 0.236 秒（1982文）。
+
 #### `counter`
 
 自動コミットで `UPDATE r2_par SET n = n + 1 WHERE id = 1`（シナリオ13）。
@@ -6031,7 +6035,7 @@ TiDB の `stock` の1回目は、途中で接続が切れた（2026-12-03 22:34�
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 18:34:43 JST (2026-12-03T09:34:43Z) / PostgreSQL 18 2026-12-03 18:35:51 JST (2026-12-03T09:35:51Z) / TiDB 2026-12-03 21:48:53 JST (2026-12-03T12:48:53Z) |
 | 実行したもの | [sql/r2_txerror.sql](sql/r2_txerror.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_txerror_20261203-214918.txt`、`results/tidb/r2_txerror_20261203-215108.txt`、`results/tidb/r2_txerror_20261203-215306.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_txerror_20261203-214918.txt`、`results/tidb/r2_txerror_20261203-215108.txt`、`results/tidb/r2_txerror_20261203-215306.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_txerror_20261203-183553.txt](results/pg18/r2_txerror_20261203-183553.txt) |
 
 PostgreSQL 17（[r2_txerror_20261203-183445.txt](results/pg17/r2_txerror_20261203-183445.txt)）:
@@ -6476,7 +6480,7 @@ TiDB（[r2_txerror_jdbc_20261203-215040.txt](results/tidb/r2_txerror_jdbc_202612
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 18:35:39 JST (2026-12-03T09:35:39Z) / PostgreSQL 18 2026-12-03 18:35:45 JST (2026-12-03T09:35:45Z) / TiDB 2026-12-03 21:49:19 JST (2026-12-03T12:49:19Z) |
 | 実行したもの | [sql/r2_ddl.sql](sql/r2_ddl.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_ddl_20261203-215005.txt`、`results/tidb/r2_ddl_20261203-215157.txt`、`results/tidb/r2_ddl_20261203-215402.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_ddl_20261203-215005.txt`、`results/tidb/r2_ddl_20261203-215157.txt`、`results/tidb/r2_ddl_20261203-215402.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_ddl_20261203-183547.txt](results/pg18/r2_ddl_20261203-183547.txt) |
 
 PostgreSQL 17（[r2_ddl_20261203-183541.txt](results/pg17/r2_ddl_20261203-183541.txt)）:
@@ -7245,7 +7249,7 @@ SELECT id, created_at IS NOT NULL AS has_ts, uid IS NOT NULL AS has_uid FROM r2_
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 21:56:18 JST (2026-12-03T12:56:18Z) / PostgreSQL 18 2026-12-03 21:56:21 JST (2026-12-03T12:56:21Z) / TiDB 2026-12-03 21:56:23 JST (2026-12-03T12:56:23Z) |
 | 実行したもの | [sql/r2_probe_fk.sql](sql/r2_probe_fk.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_probe_fk_20261203-215649.txt`、`results/tidb/r2_probe_fk_20261203-215712.txt`、`results/tidb/r2_probe_fk_20261203-215735.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_probe_fk_20261203-215649.txt`、`results/tidb/r2_probe_fk_20261203-215712.txt`、`results/tidb/r2_probe_fk_20261203-215735.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_probe_fk_20261203-215623.txt](results/pg18/r2_probe_fk_20261203-215623.txt) |
 
 PostgreSQL 17（[r2_probe_fk_20261203-215620.txt](results/pg17/r2_probe_fk_20261203-215620.txt)）:
@@ -7560,7 +7564,7 @@ DETAIL:  Key (parent_id)=(99) is not present in table "r2_pf_parent".
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 22:12:02 JST (2026-12-03T13:12:02Z) / PostgreSQL 18 2026-12-03 22:12:04 JST (2026-12-03T13:12:04Z) / TiDB 2026-12-03 22:13:56 JST (2026-12-03T13:13:56Z) |
 | 実行したもの | [sql/r2_probe_trigger.sql](sql/r2_probe_trigger.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_probe_trigger_20261203-221411.txt`、`results/tidb/r2_probe_trigger_20261203-221426.txt`、`results/tidb/r2_probe_trigger_20261203-221444.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_probe_trigger_20261203-221411.txt`、`results/tidb/r2_probe_trigger_20261203-221426.txt`、`results/tidb/r2_probe_trigger_20261203-221444.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_probe_trigger_20261203-221206.txt](results/pg18/r2_probe_trigger_20261203-221206.txt) |
 
 PostgreSQL 17（[r2_probe_trigger_20261203-221204.txt](results/pg17/r2_probe_trigger_20261203-221204.txt)）:
@@ -7745,7 +7749,7 @@ SELECT kind, op, count(*) FROM r2_pt_log GROUP BY kind, op ORDER BY kind, op;
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 22:08:06 JST (2026-12-03T13:08:06Z) / PostgreSQL 18 2026-12-03 22:08:14 JST (2026-12-03T13:08:14Z) / TiDB 2026-12-03 22:28:31 JST (2026-12-03T13:28:31Z) |
 | 実行したもの | [sql/r2_rls.sql](sql/r2_rls.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_rls_20261203-222859.txt`、`results/tidb/r2_rls_20261203-222928.txt`、`results/tidb/r2_rls_20261203-222956.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_rls_20261203-222859.txt`、`results/tidb/r2_rls_20261203-222928.txt`、`results/tidb/r2_rls_20261203-222956.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_rls_20261203-220816.txt](results/pg18/r2_rls_20261203-220816.txt) |
 
 PostgreSQL 17（[r2_rls_20261203-220809.txt](results/pg17/r2_rls_20261203-220809.txt)）:
@@ -8997,7 +9001,7 @@ INFO 1 --- [           main] pgcompat.app.App                         : Started 
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 22:51:47 JST (2026-12-03T13:51:47Z) / PostgreSQL 18 2026-12-03 22:52:07 JST (2026-12-03T13:52:07Z) / TiDB 2026-12-04 05:37:09 JST (2026-12-03T20:37:09Z) |
 | 実行したもの | [sql/r2_p1_enum.sql](sql/r2_p1_enum.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_p1_enum_20261204-053724.txt`、`results/tidb/r2_p1_enum_20261204-054055.txt`、`results/tidb/r2_p1_enum_20261204-054428.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_p1_enum_20261204-053724.txt`、`results/tidb/r2_p1_enum_20261204-054055.txt`、`results/tidb/r2_p1_enum_20261204-054428.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_p1_enum_20261203-225208.txt](results/pg18/r2_p1_enum_20261203-225208.txt) |
 
 PostgreSQL 17（[r2_p1_enum_20261203-225149.txt](results/pg17/r2_p1_enum_20261203-225149.txt)）:
@@ -9481,7 +9485,7 @@ CHAR(3) は `character varying` になり、空白で埋めない。`'a'::char(3
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 22:51:49 JST (2026-12-03T13:51:49Z) / PostgreSQL 18 2026-12-03 22:52:08 JST (2026-12-03T13:52:08Z) / TiDB 2026-12-04 05:37:24 JST (2026-12-03T20:37:24Z) |
 | 実行したもの | [sql/r2_p1_types.sql](sql/r2_p1_types.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_p1_types_20261204-053736.txt`、`results/tidb/r2_p1_types_20261204-054108.txt`、`results/tidb/r2_p1_types_20261204-054441.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_p1_types_20261204-053736.txt`、`results/tidb/r2_p1_types_20261204-054108.txt`、`results/tidb/r2_p1_types_20261204-054441.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_p1_types_20261203-225210.txt](results/pg18/r2_p1_types_20261203-225210.txt) |
 
 PostgreSQL 17（[r2_p1_types_20261203-225151.txt](results/pg17/r2_p1_types_20261203-225151.txt)）:
@@ -9831,7 +9835,7 @@ DROP TABLE
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 22:51:51 JST (2026-12-03T13:51:51Z) / PostgreSQL 18 2026-12-03 22:52:11 JST (2026-12-03T13:52:11Z) / TiDB 2026-12-04 05:37:36 JST (2026-12-03T20:37:36Z) |
 | 実行したもの | [sql/r2_p1_numeric.sql](sql/r2_p1_numeric.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_p1_numeric_20261204-053746.txt`、`results/tidb/r2_p1_numeric_20261204-054118.txt`、`results/tidb/r2_p1_numeric_20261204-054451.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_p1_numeric_20261204-053746.txt`、`results/tidb/r2_p1_numeric_20261204-054118.txt`、`results/tidb/r2_p1_numeric_20261204-054451.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_p1_numeric_20261203-225212.txt](results/pg18/r2_p1_numeric_20261203-225212.txt) |
 
 PostgreSQL 17（[r2_p1_numeric_20261203-225153.txt](results/pg17/r2_p1_numeric_20261203-225153.txt)）:
@@ -10161,7 +10165,7 @@ DROP TABLE
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-04 05:58:34 JST (2026-12-03T20:58:34Z) / PostgreSQL 18 2026-12-04 05:58:36 JST (2026-12-03T20:58:36Z) / TiDB 2026-12-04 05:58:39 JST (2026-12-03T20:58:39Z) |
 | 実行したもの | [sql/r2_probe_numlit.sql](sql/r2_probe_numlit.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_probe_numlit_20261204-055854.txt`、`results/tidb/r2_probe_numlit_20261204-055908.txt`、`results/tidb/r2_probe_numlit_20261204-055923.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_probe_numlit_20261204-055854.txt`、`results/tidb/r2_probe_numlit_20261204-055908.txt`、`results/tidb/r2_probe_numlit_20261204-055923.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_probe_numlit_20261204-055838.txt](results/pg18/r2_probe_numlit_20261204-055838.txt) |
 
 PostgreSQL 17（[r2_probe_numlit_20261204-055836.txt](results/pg17/r2_probe_numlit_20261204-055836.txt)）:
@@ -10639,7 +10643,7 @@ DROP TABLE
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 22:51:53 JST (2026-12-03T13:51:53Z) / PostgreSQL 18 2026-12-03 22:52:12 JST (2026-12-03T13:52:12Z) / TiDB 2026-12-04 05:37:46 JST (2026-12-03T20:37:46Z) |
 | 実行したもの | [sql/r2_p1_datetime.sql](sql/r2_p1_datetime.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_p1_datetime_20261204-053800.txt`、`results/tidb/r2_p1_datetime_20261204-054132.txt`、`results/tidb/r2_p1_datetime_20261204-054506.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_p1_datetime_20261204-053800.txt`、`results/tidb/r2_p1_datetime_20261204-054132.txt`、`results/tidb/r2_p1_datetime_20261204-054506.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_p1_datetime_20261203-225216.txt](results/pg18/r2_p1_datetime_20261203-225216.txt) |
 
 PostgreSQL 17（[r2_p1_datetime_20261203-225156.txt](results/pg17/r2_p1_datetime_20261203-225156.txt)）:
@@ -11055,7 +11059,7 @@ DROP TABLE
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-04 05:46:03 JST (2026-12-03T20:46:03Z) / PostgreSQL 18 2026-12-04 05:46:50 JST (2026-12-03T20:46:50Z) / TiDB 2026-12-04 05:46:10 JST (2026-12-03T20:46:10Z) |
 | 実行したもの | [sql/r2_probe_tz.sql](sql/r2_probe_tz.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_probe_tz_20261204-054619.txt`、`results/tidb/r2_probe_tz_20261204-054641.txt`、`results/tidb/r2_probe_tz_20261204-054649.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_probe_tz_20261204-054619.txt`、`results/tidb/r2_probe_tz_20261204-054641.txt`、`results/tidb/r2_probe_tz_20261204-054649.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_probe_tz_20261204-054651.txt](results/pg18/r2_probe_tz_20261204-054651.txt) |
 
 PostgreSQL 17（[r2_probe_tz_20261204-054605.txt](results/pg17/r2_probe_tz_20261204-054605.txt)）:
@@ -11280,7 +11284,7 @@ JDBC の確認（下の `P1Jdbc` の 6）で、Asia/Tokyo のセッションの 
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-04 06:02:42 JST (2026-12-03T21:02:42Z) / PostgreSQL 18 2026-12-04 06:02:44 JST (2026-12-03T21:02:44Z) / TiDB 2026-12-04 06:02:45 JST (2026-12-03T21:02:45Z) |
 | 実行したもの | [sql/r2_probe_tztext.sql](sql/r2_probe_tztext.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_probe_tztext_20261204-060253.txt`、`results/tidb/r2_probe_tztext_20261204-060301.txt`、`results/tidb/r2_probe_tztext_20261204-060309.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_probe_tztext_20261204-060253.txt`、`results/tidb/r2_probe_tztext_20261204-060301.txt`、`results/tidb/r2_probe_tztext_20261204-060309.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_probe_tztext_20261204-060245.txt](results/pg18/r2_probe_tztext_20261204-060245.txt) |
 
 PostgreSQL 17（[r2_probe_tztext_20261204-060243.txt](results/pg17/r2_probe_tztext_20261204-060243.txt)）:
@@ -11534,7 +11538,7 @@ SHOW TimeZone right after connecting: UTC
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 22:51:56 JST (2026-12-03T13:51:56Z) / PostgreSQL 18 2026-12-03 22:52:16 JST (2026-12-03T13:52:16Z) / TiDB 2026-12-04 05:38:00 JST (2026-12-03T20:38:00Z) |
 | 実行したもの | [sql/r2_p1_ident.sql](sql/r2_p1_ident.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_p1_ident_20261204-053820.txt`、`results/tidb/r2_p1_ident_20261204-054153.txt`、`results/tidb/r2_p1_ident_20261204-054526.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_p1_ident_20261204-053820.txt`、`results/tidb/r2_p1_ident_20261204-054153.txt`、`results/tidb/r2_p1_ident_20261204-054526.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_p1_ident_20261203-225218.txt](results/pg18/r2_p1_ident_20261203-225218.txt) |
 
 PostgreSQL 17（[r2_p1_ident_20261203-225158.txt](results/pg17/r2_p1_ident_20261203-225158.txt)）:
@@ -12192,7 +12196,7 @@ LISTEN／NOTIFY は、別のセッションへの通知を確かめていない�
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 22:55:08 JST (2026-12-03T13:55:08Z) / PostgreSQL 18 2026-12-03 22:55:46 JST (2026-12-03T13:55:46Z) / TiDB 2026-12-04 05:38:20 JST (2026-12-03T20:38:20Z) |
 | 実行したもの | [sql/r2_p1_session.sql](sql/r2_p1_session.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_p1_session_20261204-053840.txt`、`results/tidb/r2_p1_session_20261204-054214.txt`、`results/tidb/r2_p1_session_20261204-054546.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_p1_session_20261204-053840.txt`、`results/tidb/r2_p1_session_20261204-054214.txt`、`results/tidb/r2_p1_session_20261204-054546.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_p1_session_20261203-225552.txt](results/pg18/r2_p1_session_20261203-225552.txt) |
 
 PostgreSQL 17（[r2_p1_session_20261203-225513.txt](results/pg17/r2_p1_session_20261203-225513.txt)）:
@@ -12681,7 +12685,7 @@ connection to server was lost
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 22:57:14 JST (2026-12-03T13:57:14Z) / PostgreSQL 18 2026-12-03 22:57:17 JST (2026-12-03T13:57:17Z) / TiDB 2026-12-04 05:38:41 JST (2026-12-03T20:38:41Z) |
 | 実行したもの | [sql/r2_p1_meta.sql](sql/r2_p1_meta.sql)（psql の `-a` で、出力に各文が入っている） |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICEを除く）が一致: `results/tidb/r2_p1_meta_20261204-053852.txt`、`results/tidb/r2_p1_meta_20261204-054225.txt`、`results/tidb/r2_p1_meta_20261204-054557.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行を除く）が一致: `results/tidb/r2_p1_meta_20261204-053852.txt`、`results/tidb/r2_p1_meta_20261204-054225.txt`、`results/tidb/r2_p1_meta_20261204-054557.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合）。ログは [r2_p1_meta_20261203-225718.txt](results/pg18/r2_p1_meta_20261203-225718.txt) |
 
 PostgreSQL 17（[r2_p1_meta_20261203-225716.txt](results/pg17/r2_p1_meta_20261203-225716.txt)）:
@@ -13244,7 +13248,7 @@ pg_dump 17.12 で `public.r2_dump*` だけをスキーマとデータに分け�
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 22:59:50 JST (2026-12-03T13:59:50Z) / PostgreSQL 18 2026-12-03 23:02:00 JST (2026-12-03T14:02:00Z) / TiDB 2026-12-04 05:39:13 JST (2026-12-03T20:39:13Z) |
 | 実行したもの | [harness/run_dump.py](harness/run_dump.py) |
-| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE、pg_dump が毎回変える `\restrict` の鍵を除く）が一致: `results/tidb/r2_p1_dump_20261204-053956.txt`、`results/tidb/r2_p1_dump_20261204-054329.txt`、`results/tidb/r2_p1_dump_20261204-054702.txt` |
+| TiDB の再現 | 3回の出力（「存在しないので飛ばす」の NOTICE 行、pg_dump が毎回変える `\restrict` の鍵を除く）が一致: `results/tidb/r2_p1_dump_20261204-053956.txt`、`results/tidb/r2_p1_dump_20261204-054329.txt`、`results/tidb/r2_p1_dump_20261204-054702.txt` |
 | PostgreSQL 18 | pg_dump 17.12 は PostgreSQL 18 を `server version mismatch` で扱わないので、ダンプが取れない。ログは [r2_p1_dump_20261203-230204.txt](results/pg18/r2_p1_dump_20261203-230204.txt) |
 
 PostgreSQL 17（[r2_p1_dump_20261203-225955.txt](results/pg17/r2_p1_dump_20261203-225955.txt)）:
@@ -14437,7 +14441,7 @@ INSERT 0 1
 | 項目 | 内容 |
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 22:54:40 JST (2026-12-03T13:54:40Z) / TiDB 2026-12-04 05:52:16 JST (2026-12-03T20:52:16Z) |
-| PostgreSQL 17 と TiDB | 番号は両方とも同じ（SERIAL は 1〜4 の後、ロールバックした 5 と失敗した 6 が抜けて 7、8。IDENTITY は 1〜3、シーケンスは 1〜3）。違いは、NOT NULL の違反（手順10）のエラーに `SCHEMA NAME`、`TABLE NAME`、`COLUMN NAME` の欄が無いことだけ |
+| PostgreSQL 17 と TiDB | 2セッションで数回交互に取った範囲では、番号は両方とも同じ（SERIAL は 1〜4 の後、ロールバックした 5 と失敗した 6 が抜けて 7、8。IDENTITY は 1〜3、シーケンスは 1〜3）。違いは、NOT NULL の違反（手順10）のエラーに `SCHEMA NAME`、`TABLE NAME`、`COLUMN NAME` の欄が無いことだけ。分散 DB で問題になりやすい、複数のノードが番号の範囲をまとめて確保する状況は試していない |
 | TiDB の再現 | 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/p1-seq_RR_run1_20261204-055230.txt`、`results/tidb/p1-seq_RR_run2_20261204-055244.txt`、`results/tidb/p1-seq_RR_run3_20261204-055258.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合） |
 
@@ -15197,4 +15201,11 @@ ORDER BY constraint_name;
 
 ## 訂正の記録
 
-まだ無い。
+2026-12-04、第2ラウンドの監査を受けて直した（指摘ごとの対応は [FINDINGS.md](FINDINGS.md) の末尾）。
+
+- 並列実験の回数は PostgreSQL と比べる数字ではないと、一覧と並列実験の節に足した（M-03）
+- 採番の結論を「2セッション・少数回の範囲では同じ」に限定した（M-18）
+- DEFERRABLE UNIQUE を「1行ごとに検査」と書いていたのを、「文の終わりや COMMIT まで検査を遅らせない」に直した。外からの観測では、内部で1行ごとに検査しているかは決められない（M-05）
+- 環境の節に、Spring のログの `Java <ip>` は JDK のバージョンだと足した（M-10）
+- `r2-queue-stale` に、第3ラウンドで手順を変えて流し直したことを足した（M-17）
+- 3回一致の説明の「NOTICE を除く」を「NOTICE 行を除く」にした（生成スクリプトの文言の修正。照合の中身は変えていない）

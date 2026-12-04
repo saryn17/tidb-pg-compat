@@ -1,11 +1,12 @@
 # 実務シナリオ: PostgreSQL と PostgreSQL 互換 TiDB で、アプリから見て何が変わるか
 
-第2ラウンドの検証のうち、「実務だと、例えばこういう時に問題が起きる」を実測で示した記録。指示書 §4.1 のテンプレートに沿って、シナリオごとに表、説明文、2セッションのタイムラインを付けた。
+第2ラウンドの検証のうち、「実務だと、例えばこういう時に問題が起きる」を実測で示した記録。指示書 §4.1 のテンプレートに沿って、シナリオごとに表、説明文、2セッションのタイムラインを付けた。第2ラウンドの監査（2026-12-04）を受けて、シナリオ1、3、5、追加1、追加2と並列実験の書き方を直し、タイムゾーンのシナリオ（追加3）を足した。シナリオ3と追加3の実測は第3ラウンド（[ROUND3-RESULTS.md](ROUND3-RESULTS.md)）で行った。監査の指摘ごとの対応は [FINDINGS.md](FINDINGS.md) の末尾にある。
 
 ## 読み方
 
-- 比べたのは PostgreSQL 17.12、PostgreSQL 18.7（どちらもローカルの Docker）と、TiDB Cloud Starter（PostgreSQL 互換、us-east-1、ビルド `20261201-0dbe462`）。PostgreSQL 17.12 と 18.7 は、ここに載せたシナリオではすべて同じ結果だった。並列実験は回数が毎回揺れるが、エラーの出る文と最終値の検算は同じだった
+- 比べたのは PostgreSQL 17.12、PostgreSQL 18.7（どちらもローカルの Docker）と、TiDB Cloud Starter（PostgreSQL 互換、us-east-1、ビルド `20261201-0dbe462`）。第2ラウンドで流したシナリオでは、PostgreSQL 17.12 と 18.7 はすべて同じ結果だった。並列実験は回数が毎回揺れるが、エラーの出る文と最終値の検算は同じだった。第3ラウンドで足した手順（シナリオ3の `r3-queue-batch`、追加3の timestamp の列と JDBC）は、PostgreSQL 17 と TiDB で流した
 - TiDB は3回流し、3回とも同じ結果だった。並列実験（8セッション × 100回）は回数ではなく、エラーの出る文の種類と、最終値が成功件数と合うかを3回で確かめた。自動コミットで在庫を減らす並列実験の1回目は、途中で TiDB への接続が途切れたので（[そのログ](results/tidb/r2_par_stock_20261203-223512.txt)）、取り直した
+- 並列実験の回数（シナリオ1、13）は、成功率や衝突率として PostgreSQL と比べる数字ではない。PostgreSQL はローカルの Docker、TiDB は us-east-1 にあり、1文の往復時間が桁違いなので、同じ時間に重なるトランザクションの数が違う。2セッションの実験のログで、待たなかった文の送信から完了までの中央値は、PostgreSQL 17 が 0.003 秒（763文）、TiDB が 0.236 秒（1982文）。比べられるのは、どの文でエラーが出るかと、最終値が成功件数と合うかだけ
 - アプリの実験は `apps/spring-jpa`（Spring Boot 4.2.0、Hibernate 7.4.15、Flyway 12.11.0、pgJDBC 42.7.15）で行った
 - 「PostgreSQL では」「TiDB では」の欄は実測。「業務への影響」は、その実測からアプリの動きを考えたもの
 - 危険度は指示書の物差し（S: データが黙って壊れる、A: エラーにならず誤った結果、B: エラーは出るが場所や種類が違う、C: 運用やツール、D: 表示）
@@ -31,16 +32,50 @@ No. は指示書 §4.3 の「シナリオの種」の番号。「追加」は種
 
 | No. | シナリオ | PostgreSQL との差分 | 危険度 | 確度 |
 |---|---|---|---|---|
+| 追加3 | 日本時間の日時を保存する | あり（オフセットの無い日時と、timestamp の列の `DEFAULT CURRENT_TIMESTAMP` が9時間ずれる） | S | 実測 |
 | 4 | 優先度「中以上」のタスクを抽出する | あり（エラーなしで high が漏れる） | A | 実測 |
 | 1 | 在庫を確保してから決済 API を呼ぶ | RR であり（失敗が COMMIT まで遅れる）。RC はなし | B | 実測（決済は呼んでいない） |
-| 3 | ジョブキューから1件ずつ取る | RR であり（終わったジョブを取る）。RC はなし | B | 実測（ジョブの処理は実行していない） |
+| 3 | ジョブキューから1件ずつ取り、続けて処理する | RR であり（他のワーカーが終えたジョブを取る）。RC はなし | B | 実測（ジョブの処理は実行していない） |
 | 13 | 閲覧数などのカウンタを UPDATE で増やす | RR であり（失敗が COMMIT まで遅れる）。自動コミットと RC はなし | B | 実測 |
 | 追加1 | COMMIT 時の `40001` を Spring の再試行で拾う | あり（DataSourceTransactionManager では再試行されない） | B | 実測 |
 | 5 | 会員登録で「このメールアドレスは登録済みです」と返す | あり（サーバーの制約名の欄が空） | B | 実測 |
-| 追加2 | 表示順を UNIQUE 制約のまま入れ替える | あり（DEFERRABLE でも1行ごとに検査） | B | 実測 |
+| 追加2 | 表示順を UNIQUE 制約のまま入れ替える | あり（DEFERRABLE でも、文の終わりや COMMIT まで検査を遅らせない） | B | 実測 |
 | 6 | アプリ起動時にマイグレーションツールが走る | あり（設定なしでは Flyway が起動しない） | C | 実測 |
 | 15 | 会議室予約の重複防止（EXCLUDE 制約） | あり（CREATE TABLE が構文エラー） | C | 実測 |
 | 2、7、8、14 | @Version、論理削除と部分 UNIQUE、例外の握りつぶし、行レベルセキュリティ | なし | なし | 実測 |
+
+---
+
+## 追加3: 日本時間の日時を保存する
+
+| 項目 | 内容 |
+|---|---|
+| シナリオ名 | 日本時間の日時をオフセットを付けずに保存し、作成日時を DEFAULT で付ける |
+| どんなシステムで、何をしたいとき | 予約や締め切りの日時を、画面で入力された日本時間のまま（`2026-12-03 12:00`）保存する。作成日時はデータベースの DEFAULT で付ける |
+| よくあるコード | psql や SQL で `SET TIME ZONE 'Asia/Tokyo';` → `INSERT INTO events (t) VALUES ('2026-12-03 12:00:00');`（`t` は timestamptz）。Java では `ps.setObject(1, LocalDateTime.of(2026, 12, 3, 12, 0))`。作成日時は `created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP` |
+| PostgreSQL では | オフセットの無い `'2026-12-03 12:00:00'` を、セッションのタイムゾーンの東京の 12:00（エポック秒 1796266800）として保存する。timestamp の列の `DEFAULT CURRENT_TIMESTAMP` は東京の壁時計。pgJDBC は JVM のタイムゾーン（Asia/Tokyo）をセッションに渡し、`LocalDateTime` も東京の 12:00 になる。`setString` は `42804` で拒否する |
+| TiDB では | オフセットの無い入力を、セッションが Asia/Tokyo でも UTC の 12:00（東京の 21:00、1796299200）として保存する。エラーは出ない。timestamp の列の `DEFAULT CURRENT_TIMESTAMP` は、東京の壁時計より 540 分前（UTC の壁時計）。pgJDBC の `setObject(LocalDateTime)`、`setString`、SQL 文中のリテラルも9時間ずれ、URL の `options` や `SET TIME ZONE` でセッションを Asia/Tokyo にしても変わらない。`'2026-12-03 12:00:00+09'` のようなオフセット付きの入力、`setTimestamp`、`setObject(OffsetDateTime)`、`LocalDateTime` を timestamp の列に入れて読み戻す往復はずれない |
+| 業務への影響 | 予約や締め切りの時刻が9時間後にずれて保存され、エラーでは気づけない。作成日時は9時間前の値で入り、アプリが `LocalDateTime` で入れた時刻とは基準が違うまま同じ表に並ぶ。同じセッションで `WHERE t = '2026-12-03 12:00:00'` と探すと、ずれて入った行が見つかり、オフセット付きで正しく入れた行は見つからない（実測） |
+| 危険度 | S（保存される時刻が黙って9時間ずれる） |
+| 回避策 | 日時はオフセット付きで渡す（`'2026-12-03 12:00:00+09'`、`setObject(OffsetDateTime)`、`setTimestamp`。どれも TiDB で正しく入った。実測）。作成日時は `LOCALTIMESTAMP` か `now() AT TIME ZONE 'Asia/Tokyo'` を使うか、アプリで入れる（この2つの式が東京の壁時計を返すことは実測。列の DEFAULT に置いた形は実測していない）。セッションの TimeZone を設定する方法は、この2つのずれの回避策にならない（実測） |
+| 確度 | 実測（psql と pgJDBC）。業務への影響のうち、画面や他のシステムでの見え方はアプリの動きからの判断 |
+| 根拠 | psql: `r2_probe_tz`（[PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt)、[TiDB](results/tidb/r2_probe_tz_20261204-054619.txt)）、`r3_ts_psql`（[PostgreSQL 17](results/pg17/r3_ts_psql_20261204-104527.txt)、[TiDB](results/tidb/r3_ts_psql_20261204-104722.txt)）。pgJDBC: `R3TzJdbc`（[PostgreSQL 17](results/pg17/r3_tz_jdbc_20261204-104510.txt)、[TiDB](results/tidb/r3_tz_jdbc_20261204-104618.txt)）。FINDINGS.md の No. 2、7、45 |
+
+日本時間で動く業務アプリが、予約の日時を `'2026-12-03 12:00:00'` のようにオフセットを付けずに保存する場面です。主な証拠は psql だけで流した結果です。セッションを `SET TIME ZONE 'Asia/Tokyo'` にしてから timestamptz の列に入れると、PostgreSQL は東京の 12:00 として保存し、TiDB は UTC の 12:00、つまり東京の 21:00 として保存しました。エラーは出ません。同じ表の timestamp の列に `DEFAULT CURRENT_TIMESTAMP` で作成日時を入れると、PostgreSQL は東京の壁時計、TiDB は9時間前の UTC の壁時計になりました。
+
+移行で表に出る影響として、Java のアプリも同じずれ方をします。pgJDBC で `LocalDateTime` を timestamptz の列に渡すと9時間ずれ、URL の `options` や `SET TIME ZONE` でセッションを東京にしても直りませんでした。`LocalDateTime` を timestamptz の列に渡すのは、型の選び方としてはアプリ側にも問題がありえます。それでも PostgreSQL では東京の時刻として入っていたので、移行した途端にずれます。timestamp の列と `LocalDateTime` の組み合わせは、読み書きの往復ではずれませんでしたが、DEFAULT で入る作成日時だけが9時間ずれます。
+
+タイムライン（psql、1セッションで起きる）:
+
+| 順 | 文 | PostgreSQL | TiDB |
+|---|---|---|---|
+| 1 | `SET TIME ZONE 'Asia/Tokyo';` | `SET` | `SET` |
+| 2 | timestamptz の列に `'2026-12-03 12:00:00'` を入れる | 東京の 12:00（1796266800） | 東京の 21:00（1796299200） |
+| 3 | 同じ列に `'2026-12-03 12:00:00+09'` を入れる | 東京の 12:00 | 東京の 12:00 |
+| 4 | `WHERE t = '2026-12-03 12:00:00'` で探す | 2 と 3 の行 | 2 の行だけ |
+| 5 | timestamp の列に `DEFAULT CURRENT_TIMESTAMP` で1行入れ、東京の壁時計と比べる | 差0分 | 540 分前 |
+
+1〜4 は `r2_probe_tz`、5 は `r3_ts_psql` の結果。
 
 ---
 
@@ -81,13 +116,15 @@ No. は指示書 §4.3 の「シナリオの種」の番号。「追加」は種
 | よくあるコード | `BEGIN ISOLATION LEVEL REPEATABLE READ;` → `UPDATE items SET qty = qty - 1 WHERE id = 1 AND qty > 0 RETURNING qty;` → 更新した行数が1なら決済 API を呼ぶ → `COMMIT;` |
 | PostgreSQL では | B の UPDATE は A の COMMIT を待ち、その後 `40001` で失敗する。B は決済に進まない |
 | TiDB では | B の UPDATE は A の COMMIT を待った後、`UPDATE 1` と在庫 `0` を返す。B のその後の SELECT も在庫 0 を返す。B の COMMIT で初めて `40001` になる。最終の在庫は 0 で、マイナスにはならない。先に `SELECT ... FOR UPDATE` で在庫を読む書き方でも、B の FOR UPDATE は A の COMMIT を待った後、A が変える前の値を返す（`r2-mr-returning`） |
-| 業務への影響 | B のアプリは確保できたと判断して決済 API を呼ぶ。COMMIT が失敗しても決済は取り消されないので、商品の無い注文に課金が残る。返金や取り消しの処理が要る |
+| 業務への影響 | B のアプリは確保できたと判断して決済 API を呼ぶ。COMMIT が失敗しても決済は取り消されないので、商品の無い注文に課金が残る。返金や取り消しの処理が要る。ただし、COMMIT の前に外部 API を呼ぶ設計は PostgreSQL でも安全ではない。遅延制約、SERIALIZABLE の衝突、通信障害などで COMMIT は失敗しうる。この手順では PostgreSQL が UPDATE の時点で止めただけで、TiDB への移行で既存の設計上の問題が表に出やすくなる、という位置づけ |
 | 危険度 | B（データベースのデータは壊れない。`40001` の出る場所が UPDATE ではなく COMMIT） |
-| 回避策 | READ COMMITTED を使う（下の RC の結果を参照）。決済などデータベースの外の処理は COMMIT の後に行う。COMMIT の `40001` も再試行の対象にし、外部の処理は二重に実行しても困らない作りにする |
+| 回避策 | READ COMMITTED を使う（下の RC の結果を参照。実測）。COMMIT の `40001` も再試行の対象にする。決済を COMMIT の後に回すだけでは足りない。今度は決済の失敗で「在庫を確保したのに決済されない」状態が残る。一般的な設計としては、Transactional Outbox（外部への依頼を同じトランザクションで表に書き、COMMIT の後に別の処理が送る）、冪等性キー（同じ注文の決済を二度送っても一度しか課金されない）、補償トランザクション（決済に失敗したら在庫を戻す）を組み合わせる。この3つは実測していない一般的な推奨 |
 | 確度 | 実測（データベースの応答）。決済 API は呼んでいない |
 | 根拠 | `r2-stock`（同時に UPDATE）、`r2-stock-read`（A の COMMIT の後に B が UPDATE）。ログは [PostgreSQL 17](results/pg17/r2-stock_RR_run1_20261203-182701.txt)、[TiDB](results/tidb/r2-stock_RR_run1_20261203-185710.txt)、[TiDB・A の COMMIT 後](results/tidb/r2-stock-read_RR_run1_20261203-185843.txt)、[RC の TiDB](results/tidb/r2-stock_RC_run1_20261203-185758.txt)、[FOR UPDATE の TiDB](results/tidb/r2-mr-returning_RR_run1_20261203-183025.txt) |
 
 最後の1個を2人が同時に買う場面です。`qty > 0` の条件付き UPDATE で在庫を減らし、更新できた行数が1なら決済に進む、よくある書き方です。REPEATABLE READ では、PostgreSQL は後から来た B の UPDATE をその場で `40001` エラーにします。B は決済に進みません。TiDB では B の UPDATE が「1行更新した」と返り、RETURNING で返る在庫も 0 です。B のアプリは確保できたと判断して決済 API を呼び、その後の COMMIT で初めて `40001` が返ります。データベースの在庫は 0 のままで、マイナスにはなりません。困るのは、データベースの外で起きた決済が取り消されない点です。READ COMMITTED（両方の既定）では、B は A の COMMIT を待った後に「0行更新」を受け取り、PostgreSQL と同じでした。
+
+もともと COMMIT の前に外部 API を呼ぶ設計は、PostgreSQL でも COMMIT が失敗しうるので安全ではありません。この手順では PostgreSQL が UPDATE の時点で止めてくれただけです。TiDB に移すと、REPEATABLE READ のよくある手順でその問題が表に出やすくなります。
 
 タイムライン（REPEATABLE READ、在庫は1から始める）:
 
@@ -113,38 +150,49 @@ No. は指示書 §4.3 の「シナリオの種」の番号。「追加」は種
 | 確保できた（UPDATE 1 と COMMIT がどちらも成功） | 115 | 129 | 177 | 200 | 152 |
 | 最終の在庫（400 − 確保できた数と一致するか） | 285（一致） | 271（一致） | 223（一致） | 200（一致） | 248（一致） |
 
+この表の回数は、成功率や衝突率として PostgreSQL と比べる数字ではない（1文の往復時間が桁違いなので、同じ時間に重なるトランザクションの数が違う。「読み方」を参照）。比べられるのは、`40001` が UPDATE と COMMIT のどちらで出るかと、最終の在庫が確保できた数と合うかだけ。
+
 TiDB の 600〜648 回は、UPDATE の後に決済 API を呼ぶ書き方なら、在庫を確保できていないのに決済に進む回数に当たる（アプリの動き。決済は呼んでいない）。PostgreSQL では、確保できなかった試行はすべて UPDATE の時点で止まった。READ COMMITTED では、PostgreSQL 17、18、TiDB の3回のどれも、400回が確保、400回が在庫切れ（`UPDATE 0`）で、エラーは無かった。ログは [PostgreSQL 17](results/pg17/r2_par_stock-rr_20261203-215850.txt)、[PostgreSQL 18](results/pg18/r2_par_stock-rr_20261203-215933.txt)、TiDB の [1回目](results/tidb/r2_par_stock-rr_20261203-224016.txt)・[2回目](results/tidb/r2_par_stock-rr_20261203-230404.txt)・[3回目](results/tidb/r2_par_stock-rr_20261203-231937.txt)、TiDB・RC の [1回目](results/tidb/r2_par_stock-rc_20261203-223722.txt)・[2回目](results/tidb/r2_par_stock-rc_20261203-230108.txt)・[3回目](results/tidb/r2_par_stock-rc_20261203-231642.txt)。
 
 ---
 
-## シナリオ3: ジョブキューから1件ずつ取る
+## シナリオ3: ジョブキューから1件ずつ取り、続けて処理する
 
 | 項目 | 内容 |
 |---|---|
-| シナリオ名 | ジョブキューから1件ずつ取って処理する |
-| どんなシステムで、何をしたいとき | メール送信や画像変換のジョブを表に積み、複数のワーカーが1件ずつ取って処理する。同じジョブを2回処理したくない |
-| よくあるコード | `BEGIN;` → `SELECT id FROM jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;` → ジョブを処理 → `UPDATE jobs SET status = 'done' WHERE id = ...;` → `COMMIT;` |
-| PostgreSQL では | 2つのワーカーが同時に取ると、別々のジョブを取る（RR・RC とも）。ワーカー B がトランザクションの中で先に何かを読んだ後に A がジョブ1を終えると、RR では B の取り出しの文が `40001` になる |
-| TiDB では | 同時に取る場面は PostgreSQL と同じ。B が先に読んでいた場面では、RR の B の取り出しが、終わったはずのジョブ1を返す。B の COMMIT で `40001` になる。RC では PostgreSQL と同じくジョブ2を返す |
-| 業務への影響 | B はジョブ1をもう一度処理してから COMMIT で失敗する。メール送信のようにデータベースの外に残る処理は2回実行される |
-| 危険度 | B（データベースのジョブの状態は壊れない。`40001` の出る場所が COMMIT） |
-| 回避策 | ワーカーは READ COMMITTED で動かす。ジョブを取る直前に BEGIN し、1件ごとに短いトランザクションにする。外部への処理は二重に実行しても困らない作りにする。TiDB の RR では、`UPDATE ... WHERE status = 'new'` の更新行数で確かめる方法も COMMIT までは当てにならない。条件付き UPDATE が、他でコミット済みの変更の前の値で条件を判定し、`UPDATE 1` を返すため（[`r2-version` の TiDB](results/tidb/r2-version_RR_run1_20261203-185954.txt)） |
+| シナリオ名 | ジョブキューから1件ずつ取り、1つのトランザクションで続けて処理する |
+| どんなシステムで、何をしたいとき | メール送信や画像変換のジョブを表に積み、複数のワーカーが1件ずつ取って処理する。往復を減らすため、ワーカーは1つのトランザクションの中で、1件終えたら次の1件を取る。同じジョブを2回処理したくない |
+| よくあるコード | `BEGIN ISOLATION LEVEL REPEATABLE READ;` → `SELECT id FROM jobs WHERE status = 'new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;` → ジョブを処理 → `UPDATE jobs SET status = 'done' WHERE id = ...;` → 同じ SELECT で次の1件を取る → … → `COMMIT;` |
+| PostgreSQL では | REPEATABLE READ で、ワーカー B がジョブ1を処理している間に、ワーカー A がジョブ2を取って終え、コミットする。その後 B が2件目を取りにいくと、その文が `40001` になる |
+| TiDB では | 同じ手順で、B の2件目の取り出しが、A が終えたジョブ2を返す。B の COMMIT で `40001` になる。READ COMMITTED では、どちらも B の2件目はジョブ3で、COMMIT も通る |
+| 業務への影響 | B がジョブ2を処理する作りなら、メール送信のようにデータベースの外に残る処理は A と B で2回実行される（アプリの動き。ジョブの処理は実行していない）。B の COMMIT が失敗してジョブ1の `done` が取り消されるのは、PostgreSQL でも同じ |
+| 危険度 | B（REPEATABLE READ のワーカーだけ。データベースのジョブの状態は壊れない。`40001` の出る場所が COMMIT） |
+| 回避策 | ワーカーは READ COMMITTED で動かす（RC では違いが無かった。実測）。1件ごとに短いトランザクションにする。外部への処理は二重に実行しても困らない作りにする。TiDB の RR では、`UPDATE ... WHERE status = 'new'` の更新行数で確かめる方法も COMMIT までは当てにならない。条件付き UPDATE が、他でコミット済みの変更の前の値で条件を判定し、`UPDATE 1` を返すため（[`r2-version` の TiDB](results/tidb/r2-version_RR_run1_20261203-185954.txt)） |
 | 確度 | 実測（データベースの応答）。ジョブの処理は実行していない |
-| 根拠 | `r2-queue`（同時に取る）、`r2-queue-stale`（B が先に読んでいた）。ログは [PostgreSQL 17・RR](results/pg17/r2-queue-stale_RR_run1_20261203-182803.txt)、[TiDB・RR](results/tidb/r2-queue-stale_RR_run1_20261203-190530.txt)、[TiDB・RC](results/tidb/r2-queue-stale_RC_run1_20261203-190603.txt)、[TiDB・同時に取る・RR](results/tidb/r2-queue_RR_run1_20261203-190415.txt) |
+| 根拠 | `r3-queue-batch`（第3ラウンド。[PostgreSQL 17・RR](results/pg17/r3-queue-batch_RR_run1_20261204-104534.txt)、[TiDB・RR](results/tidb/r3-queue-batch_RR_run1_20261204-104755.txt)、[PostgreSQL 17・RC](results/pg17/r3-queue-batch_RC_run1_20261204-104543.txt)、[TiDB・RC](results/tidb/r3-queue-batch_RC_run1_20261204-104825.txt)）。第2ラウンドの `r2-queue-stale`（B がジョブを取る前に残りの件数を読む形。[PostgreSQL 17・RR](results/pg17/r2-queue-stale_RR_run1_20261203-182803.txt)、[TiDB・RR](results/tidb/r2-queue-stale_RR_run1_20261203-190530.txt)、[TiDB・RC](results/tidb/r2-queue-stale_RC_run1_20261203-190603.txt)）と `r2-queue`（同時に取る。[TiDB・RR](results/tidb/r2-queue_RR_run1_20261203-190415.txt)） |
 
-ジョブキューでは、`FOR UPDATE SKIP LOCKED` で、他のワーカーが取っていないジョブを1件ずつ取る書き方がよく使われます。2つのワーカーが同時に取る場面は、どちらの分離レベルでも PostgreSQL と同じでした。違いが出たのは、ワーカー B がトランザクションを始めて残りの件数を数えた後に、ワーカー A がジョブ1を終えてコミットした場面です。REPEATABLE READ の PostgreSQL は、B がジョブを取りにいった文で `40001` を返します。TiDB は、B が最初に読んだ時点のデータでジョブ1を返します。ジョブ1は終わっているので、B はそれをもう一度処理し、COMMIT で `40001` になります。メール送信のようにデータベースの外に残る処理は2回実行されます。READ COMMITTED では両方ともジョブ2を返しました。
+ジョブキューでは、`FOR UPDATE SKIP LOCKED` で、他のワーカーが取っていないジョブを1件ずつ取る書き方がよく使われます。ここでの違いは、ワーカーが REPEATABLE READ で動くときに限った話です。READ COMMITTED（両方の既定）では PostgreSQL と同じでした。
+
+REPEATABLE READ のワーカー B が、1つのトランザクションでジョブを続けて処理するとします。B がジョブ1を処理している間に、ワーカー A がジョブ2を取って終え、コミットします。B がジョブ1を終えて次を取りにいくと、PostgreSQL はその文で `40001` を返します。TiDB は、B のトランザクションが始まった時点のデータではジョブ2が `new` なので、ジョブ2を B に返します。B がそれを処理すれば、メール送信のようにデータベースの外に残る処理は2回実行されます。その後の B の COMMIT は `40001` になります。
+
+2つのワーカーが同時に1件ずつ取る場面は、どちらの分離レベルでも PostgreSQL と同じでした。第2ラウンドでは、B がジョブを取る前に残りの件数を読む手順で同じ違いを見ていました（`r2-queue-stale`）。監査で、その前提がやや作為的だと指摘を受け、1つのトランザクションで続けて処理する形に変えて流し直しました。
 
 タイムライン（REPEATABLE READ、ジョブ1〜3が `new`）:
 
 | 順 | ワーカー A | ワーカー B | PostgreSQL | TiDB |
 |---|---|---|---|---|
 | 1 | | `BEGIN ISOLATION LEVEL REPEATABLE READ;` | | |
-| 2 | | `SELECT count(*) FROM r2_jobs WHERE status = 'new';` | `3` | `3` |
-| 3 | `UPDATE r2_jobs SET status = 'done' WHERE id = 1;`（自動コミット） | | `UPDATE 1` | `UPDATE 1` |
-| 4 | | `SELECT id ... FOR UPDATE SKIP LOCKED;` | `ERROR: 40001` | `1`（終わったジョブ） |
-| 5 | | ジョブ1を処理する（アプリの動き） | 処理しない | 処理する |
-| 6 | | `COMMIT;` | （ROLLBACK を送る） | `ERROR: 40001` |
-| 7 | 状態を確かめる | | 1 `done`、2 `new`、3 `new` | 同じ |
+| 2 | | `SELECT id ... FOR UPDATE SKIP LOCKED;` | `1` | `1` |
+| 3 | `BEGIN ISOLATION LEVEL REPEATABLE READ;` | | | |
+| 4 | `SELECT id ... FOR UPDATE SKIP LOCKED;` | | `2` | `2` |
+| 5 | `UPDATE r2_jobs SET status = 'done' WHERE id = 2;` | | `UPDATE 1` | `UPDATE 1` |
+| 6 | `COMMIT;` | | `COMMIT` | `COMMIT` |
+| 7 | | `UPDATE r2_jobs SET status = 'done' WHERE id = 1;` | `UPDATE 1` | `UPDATE 1` |
+| 8 | | `SELECT id ... FOR UPDATE SKIP LOCKED;`（2件目） | `ERROR: 40001` | `2`（A が終えたジョブ） |
+| 9 | | `COMMIT;` | （ROLLBACK を送る） | `ERROR: 40001` |
+| 10 | 状態を確かめる | | 1 `new`、2 `done`、3 `new` | 同じ |
+
+READ COMMITTED では、手順8でどちらもジョブ3を返し、COMMIT が通った。
 
 ---
 
@@ -163,7 +211,7 @@ TiDB の 600〜648 回は、UPDATE の後に決済 API を呼ぶ書き方なら�
 | 確度 | 実測 |
 | 根拠 | 並列実験。自動コミット（[PostgreSQL 17](results/pg17/r2_par_counter_20261203-215819.txt)、TiDB の [1回目](results/tidb/r2_par_counter_20261203-220037.txt)・[2回目](results/tidb/r2_par_counter_20261203-224933.txt)・[3回目](results/tidb/r2_par_counter_20261203-230510.txt)）、READ COMMITTED（[PostgreSQL 17](results/pg17/r2_par_counter-rc_20261203-215824.txt)、TiDB の [1回目](results/tidb/r2_par_counter-rc_20261203-220528.txt)・[2回目](results/tidb/r2_par_counter-rc_20261203-225231.txt)・[3回目](results/tidb/r2_par_counter-rc_20261203-230807.txt)）、REPEATABLE READ（[PostgreSQL 17](results/pg17/r2_par_counter-rr_20261203-215829.txt)、[PostgreSQL 18](results/pg18/r2_par_counter-rr_20261203-215912.txt)、TiDB の [1回目](results/tidb/r2_par_counter-rr_20261203-221008.txt)・[2回目](results/tidb/r2_par_counter-rr_20261203-225526.txt)・[3回目](results/tidb/r2_par_counter-rr_20261203-231102.txt)）、読んだ値で書き戻す形（[PostgreSQL 17](results/pg17/r2_par_lost-update_20261203-215835.txt)、TiDB の [1回目](results/tidb/r2_par_lost-update_20261203-223429.txt)・[2回目](results/tidb/r2_par_lost-update_20261203-225828.txt)・[3回目](results/tidb/r2_par_lost-update_20261203-231403.txt)） |
 
-閲覧数のカウンタを、8つのセッションが100回ずつ同時に `n = n + 1` で増やしました。自動コミットと READ COMMITTED では、両方とも 800 回すべて成功し、最終値は 800 でした。REPEATABLE READ では、両方とも衝突した回が `40001` で失敗し、最終値は成功した回数と一致しました。違うのは失敗の場所で、PostgreSQL は UPDATE、TiDB は `UPDATE 1` を返した後の COMMIT です。UPDATE の後に書いた処理は、TiDB では失敗する回の分も実行されます。読んだ値に1を足して書き戻す形は、READ COMMITTED で両方とも更新が消えました（PostgreSQL 17 で 700 回、TiDB の3回で 680、686、685 回）。PostgreSQL でも起きることで、差分ではありません。
+閲覧数のカウンタを、8つのセッションが100回ずつ同時に `n = n + 1` で増やしました。自動コミットと READ COMMITTED では、両方とも 800 回すべて成功し、最終値は 800 でした。REPEATABLE READ では、両方とも衝突した回が `40001` で失敗し、最終値は成功した回数と一致しました。違うのは失敗の場所で、PostgreSQL は UPDATE、TiDB は `UPDATE 1` を返した後の COMMIT です。UPDATE の後に書いた処理は、TiDB では失敗する回の分も実行されます。読んだ値に1を足して書き戻す形は、READ COMMITTED で両方とも更新が消えました（PostgreSQL 17 で 700 回、TiDB の3回で 680、686、685 回）。PostgreSQL でも起きることで、差分ではありません。回数は成功率や衝突率として PostgreSQL と比べる数字ではありません（「読み方」を参照）。比べられるのは、`40001` の出る文と、最終値が成功した回数と合うかだけです。
 
 タイムライン（REPEATABLE READ。カウンタは 0 から始める）:
 
@@ -187,13 +235,13 @@ TiDB の 600〜648 回は、UPDATE の後に決済 API を呼ぶ書き方なら�
 |---|---|
 | シナリオ名 | 同時更新でぶつかったら、Spring の `@Retryable` でやり直す |
 | どんなシステムで、何をしたいとき | 口座やポイントの残高を REPEATABLE READ で引き落とす。他の更新とぶつかったら `40001` が返るので、メソッドごと自動でやり直したい |
-| よくあるコード | `@Transactional(isolation = REPEATABLE_READ)` のメソッドで残高を読み、`UPDATE ... SET balance = balance - 10`。その外側に `@Retryable(includes = ConcurrencyFailureException.class, maxRetries = 2)`。Spring の `ConcurrencyFailureException` は、同時実行の衝突を表す例外の親クラス |
+| よくあるコード | `@Transactional(isolation = REPEATABLE_READ)` のメソッドで残高を読み、`UPDATE ... SET balance = balance - 10`。その外側に `@Retryable(includes = ConcurrencyFailureException.class, maxRetries = 2)`。Spring の `ConcurrencyFailureException` は、同時実行の衝突を表す例外の親クラス。`@Retryable` は Spring Framework 7.1.0 の `org.springframework.resilience.annotation.Retryable`（Spring Boot 4.2.0 に入っている版）で、従来の Spring Retry ライブラリ（`org.springframework.retry`）の同名のアノテーションとは別物。Spring Retry は試していない |
 | PostgreSQL では | 別の接続が同じ行を変えてコミットした後の UPDATE で `40001`。JPA、JdbcTransactionManager、DataSourceTransactionManager のどれでも `CannotAcquireLockException`（`ConcurrencyFailureException` の一種）が届き、2回目で成功した |
 | TiDB では | UPDATE は `UPDATE 1` を返し、`40001` は COMMIT で出る。JPA（`Hibernate transaction: Unable to commit against JDBC Connection`）と JdbcTransactionManager（`JDBC commit`）では `CannotAcquireLockException` に変換され、2回目で成功した。DataSourceTransactionManager では `TransactionSystemException: JDBC commit failed` になり、`ConcurrencyFailureException` ではないので再試行されず、呼び出しが失敗した |
 | 業務への影響 | PostgreSQL では自動でやり直されていた引き落としが、TiDB ではエラー画面になる。DataSourceTransactionManager を手で登録している既存アプリが当たる。JdbcTemplate で書いた場合、UPDATE の後に書いた処理は、TiDB では COMMIT の失敗より前に実行される（PostgreSQL では UPDATE で止まる）。JPA は COMMIT のときに UPDATE を送るので、この点は両方で同じ |
 | 危険度 | B（エラーは出る。出る場所と例外の型が違い、再試行の対象から外れる） |
 | 回避策 | JDBC だけのアプリは、Spring Boot が自動で作る JdbcTransactionManager を使う（Spring Boot 4.2.0 はトランザクションマネージャの Bean が無いときにこれを作る）。手で登録するなら `JdbcTransactionManager` にする。再試行の条件を、例外の型ではなく原因の SQLSTATE `40001` で判定する |
-| 確度 | 実測。回避策のうち、JdbcTransactionManager で再試行されることは実測。SQLSTATE で判定する方法は実測していない |
+| 確度 | 実測。回避策のうち、JdbcTransactionManager で再試行されることは実測。SQLSTATE で判定する方法は実測していない。第2ラウンドの指示書は「Spring Retry など」と書いていたが、実測したのは Spring Framework 自身の再試行の機能 |
 | 根拠 | Spring アプリの `retry` シナリオ（[PostgreSQL 17](results/pg17/spring_all_20261203-222702.txt)、[TiDB](results/tidb/spring_all_defaultschema_20261203-222146.txt)）、Spring Boot の自動構成の逆アセンブル（[javap](results/tools/spring-boot-jdbc-4.2.0_txmanager_javap.txt)） |
 
 残高を REPEATABLE READ で引き落とすメソッドに `@Retryable(includes = ConcurrencyFailureException.class)` を付け、衝突したら自動でやり直す場面です。1回目の途中で、別の接続が同じ行を更新してコミットします。PostgreSQL は UPDATE で `40001` を返し、3つのトランザクションマネージャのどれでも `CannotAcquireLockException` が届いて、2回目で成功しました。TiDB は COMMIT で `40001` を返します。JPA と JdbcTransactionManager は COMMIT の失敗も同じ例外に変換し、再試行されました。DataSourceTransactionManager では `TransactionSystemException` になり、再試行されずに呼び出しが失敗しました。
@@ -221,7 +269,7 @@ TiDB の 600〜648 回は、UPDATE の後に決済 API を呼ぶ書き方なら�
 | TiDB では | Hibernate の `getConstraintName()` は PostgreSQL と同じ名前を返した。pgJDBC の `getConstraint()` は `null` を返し、どの違反も汎用の文言になった。SQLSTATE とメッセージ本文は PostgreSQL と同じ |
 | 業務への影響 | サーバーのエラー欄を読む書き方では、利用者に「入力が正しくありません」としか返せなくなる。どの項目を直せばよいかが利用者に伝わらない |
 | 危険度 | B（エラーは出る。エラーの欄の中身が違う） |
-| 回避策 | Hibernate の `getConstraintName()` を使う（TiDB でも名前が取れた。実測）。pgJDBC のサーバーの欄を読んでいる箇所を洗い出し、メッセージ本文から名前を取る形に変える |
+| 回避策 | まず SQLSTATE（`23505`、`23514` など）で分け、制約ごとの文言が要るところは Hibernate の `getConstraintName()` で名前を取る（TiDB でも名前が取れた。実測）。pgJDBC のサーバーの欄（`getConstraint()`）を読んでいる箇所を洗い出す。メッセージ本文から制約名を取り出す形は、文言がサーバーの言語設定に左右されるので脆い。この形は実測していない。TiDB ではサーバーの欄が空なので、Hibernate もメッセージ本文から名前を取り出していると考えられる。言語設定を変えた環境では確かめていない |
 | 確度 | 実測 |
 | 根拠 | Spring アプリの `constraint` シナリオ（[PostgreSQL 17](results/pg17/spring_all_20261203-222702.txt)、[TiDB](results/tidb/spring_all_defaultschema_20261203-222146.txt)）、エラーの全項目（[TiDB](results/tidb/errfields_20261203-182028.txt)） |
 
@@ -246,14 +294,14 @@ TiDB の 600〜648 回は、UPDATE の後に決済 API を呼ぶ書き方なら�
 | どんなシステムで、何をしたいとき | メニューやカテゴリの表示順を `pos` 列で持ち、重複を UNIQUE で防ぐ。ドラッグ操作で2つの順番を入れ替えたい |
 | よくあるコード | `pos INT UNIQUE DEFERRABLE INITIALLY IMMEDIATE` にして `UPDATE items SET pos = 3 - pos;`。または `INITIALLY DEFERRED` にして、1つのトランザクションで2行を順に UPDATE する |
 | PostgreSQL では | DEFERRABLE の UNIQUE は、文の終わり（INITIALLY IMMEDIATE）か COMMIT（INITIALLY DEFERRED）でまとめて検査される。どちらの入れ替えも通った |
-| TiDB では | DEFERRABLE を受け付けるが、1行ごとに検査した。1文の入れ替えも、2文に分けた入れ替えも、1行目を変えた時点で `23505` になり、データは入れ替え前のまま |
+| TiDB では | DEFERRABLE を受け付けるが、文の終わりや COMMIT まで検査を遅らせない挙動を観測した。1文の入れ替えも、2文に分けた入れ替えも、最初の UPDATE が `23505` になり、データは入れ替え前のまま |
 | 業務への影響 | 並べ替えの操作がエラーになる。データは壊れない |
 | 危険度 | B（PostgreSQL では通る操作がエラーになる。出る場所が違う） |
 | 回避策 | 一度、使われない値（負の数など）に逃がしてから入れ替える。UNIQUE を外してアプリで確かめる |
 | 確度 | 実測 |
 | 根拠 | `r2_ddl.sql` の 5（[PostgreSQL 17](results/pg17/r2_ddl_20261203-183541.txt)、[TiDB](results/tidb/r2_ddl_20261203-215402.txt)） |
 
-メニューの表示順を `pos` 列で持ち、UNIQUE で重複を防いだうえで、2つの行の順番を入れ替える場面です。PostgreSQL では、DEFERRABLE を付けた UNIQUE は、文の終わり（INITIALLY IMMEDIATE）か COMMIT（INITIALLY DEFERRED）にまとめて検査されます。そのため `UPDATE ... SET pos = 3 - pos` の1文でも、2文に分けた入れ替えでも通ります。TiDB は DEFERRABLE を受け付けますが、1行ごとに検査しました。1行目を変えた時点で一時的に重複するので、`23505` になります。データは入れ替え前のまま残ります。DEFERRABLE を付けない UNIQUE では、PostgreSQL も1文の入れ替えを `23505` にし、両方とも同じでした。
+メニューの表示順を `pos` 列で持ち、UNIQUE で重複を防いだうえで、2つの行の順番を入れ替える場面です。PostgreSQL では、DEFERRABLE を付けた UNIQUE は、文の終わり（INITIALLY IMMEDIATE）か COMMIT（INITIALLY DEFERRED）にまとめて検査されます。そのため `UPDATE ... SET pos = 3 - pos` の1文でも、2文に分けた入れ替えでも通ります。TiDB は DEFERRABLE を受け付けますが、文の終わりや COMMIT まで検査を遅らせませんでした。1文の入れ替えも2文に分けた入れ替えも、最初の UPDATE が `23505` になり、データは入れ替え前のまま残ります。内部で1行ごとに検査しているかどうかは、外からの観測では決められません。DEFERRABLE を付けない UNIQUE では、PostgreSQL も1文の入れ替えを `23505` にし、両方とも同じでした。
 
 タイムライン（1セッションで起きる。`INITIALLY DEFERRED`、行1の pos は 1、行2の pos は 2）:
 
