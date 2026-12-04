@@ -36,6 +36,8 @@ For the report drafts in reports/ (tools/run_reports.sh), which are written in J
                      only (nssame for Spring logs, as ssame).
   {{check:...}} {{checkl:...}} {{checkeq:...}}  as expect, expectl and eq, but they write nothing. Like expect and
                      expectl, check and checkl look at whether a line is there and how many, not at its condition.
+  {{checkb:GLOB :: BLOCK :: WANT...}}  as expectb, but writes nothing. Reports 01, 03 and 04 use it for every claim
+                     they make about the JDBC logs of round 4, so each claim is checked in its connection mode's block.
   {{checkparteq:RELA|RELB :: START :: END}}  the same part of two logs is identical apart from LOCATION lines and
                      psql's error-field NAME lines; writes nothing.
 Normalisation for same/eq: the header block, "does not exist, skipping" notices, server PIDs, and the random
@@ -406,6 +408,12 @@ def checkl(arg):
     return ""
 
 
+def checkb(arg):
+    """{{checkb:GLOB :: BLOCK :: WANT ...}}: as expectb, but writes nothing."""
+    expectb(arg)
+    return ""
+
+
 def checkeq(arg):
     """{{checkeq:RELA|RELB}}: as eq, but writes nothing."""
     eq(arg)
@@ -416,7 +424,7 @@ FUNCS = {"runat": runat, "sql": read, "body": body, "steps": steps, "prep": prep
          "sbody": sbody, "ssame": ssame, "seq": seq, "eqj": eqj, "expect": expect, "expectl": expectl,
          "expectb": expectb, "build": build,
          "buildid": buildid, "part": part, "nsame": nsame, "nssame": nssame, "check": check, "checkl": checkl,
-         "checkeq": checkeq, "checkparteq": checkparteq}
+         "checkb": checkb, "checkeq": checkeq, "checkparteq": checkparteq}
 
 with open(template, encoding="utf-8") as f:
     tpl = f.read()
