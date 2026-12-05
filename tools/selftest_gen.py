@@ -1,4 +1,5 @@
-"""Self-test for tools/gen_r2.py: damaged copies of the JDBC logs must stop the generation of every page that uses them.
+"""Self-test for tools/gen_r2.py: damaged copies of the JDBC logs (rounds 3 and 4) and of the Aurora DSQL logs (round 5)
+must stop the generation of every page that uses them.
 
   python -I -X utf8 tools/selftest_gen.py [repo root]
 
@@ -18,6 +19,13 @@ Round 4 logs (results/tidb/r4_tz_jdbc_*.txt): ROUND4-RESULTS.md, ROUND4-RESULTS.
 04 (ja, en) get all five; report 01 gets the first four, as it makes no claim about the swapped value. Round 3 logs
 (results/tidb/r3_tz_jdbc_*.txt): ROUND3-RESULTS.md and ROUND3-RESULTS.ja.md get the first four; the value lines of
 their blocks are the same in (i) and (ii), so swapping them changes nothing.
+Round 5 logs (results/dsql/mr-forupdate_RR_run*.json, two-session runs): ROUND5-RESULTS.md and ROUND5-RESULTS.ja.md get
+  dmissing  one of the three .json logs deleted                         -> "same:" ... "expected 3"
+  dvalue    in one log, step 4 returns (1, 1) instead of (1, 0)         -> "same:" ... "differ"
+  dwait     in all three logs, step 4 marked as waited                  -> "waited:" ... "step 4"
+  dstatus   in all three logs, the run's status set to failed          -> "status:" ... "has status"
+  dexpect   in all three logs, step 9's 40001 error replaced by COMMIT  -> "expect:" ... "step 9"
+            (the three runs still match, so only the expected-value check can catch it)
 The report drafts (reports/) and their templates (tools/reports/) are kept on the author's machine and are not in the
 published repository. Where tools/reports/ is absent, the report targets are skipped, and each skip is printed.
 Before the damaged runs, the undamaged copy must generate pages byte-identical to the ones in the repository, so a
@@ -25,6 +33,7 @@ failure below is caused by the damage and not by the copy. Nothing in the reposi
 Exit code 0 when every case behaves as described, 1 otherwise.
 """
 import glob
+import json
 import os
 import re
 import shutil
@@ -35,6 +44,7 @@ import tempfile
 ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), ".."))
 FOUR = ["number", "exit", "missing", "swap"]
 ALL = FOUR + ["value"]
+DSQL = ["dmissing", "dvalue", "dwait", "dstatus", "dexpect"]
 REPORTS = [(f"tools/reports/{lang}/{name}.tpl.md", f"reports/{lang}/{name}.md", cases)
            for lang in ("ja", "en")
            for name, cases in (("01-tz-naive-input", FOUR), ("03-tz-to-timestamp", ALL),
@@ -42,10 +52,14 @@ REPORTS = [(f"tools/reports/{lang}/{name}.tpl.md", f"reports/{lang}/{name}.md", 
 TARGETS = [("results/tidb/r4_tz_jdbc_*.txt", [("tools/ROUND4.en.tpl.md", "ROUND4-RESULTS.md", ALL),
                                               ("tools/ROUND4.tpl.md", "ROUND4-RESULTS.ja.md", ALL)] + REPORTS),
            ("results/tidb/r3_tz_jdbc_*.txt", [("tools/ROUND3.en.tpl.md", "ROUND3-RESULTS.md", FOUR),
-                                              ("tools/ROUND3.tpl.md", "ROUND3-RESULTS.ja.md", FOUR)])]
+                                              ("tools/ROUND3.tpl.md", "ROUND3-RESULTS.ja.md", FOUR)]),
+           ("results/dsql/mr-forupdate_RR_run*.json", [("tools/ROUND5.en.tpl.md", "ROUND5-RESULTS.md", DSQL),
+                                                       ("tools/ROUND5.tpl.md", "ROUND5-RESULTS.ja.md", DSQL)])]
 EXPECT = {"number": [["same:", "differ"], ["expectb:", "block (i)"]], "exit": [["exit code:", "expected 0"]],
           "missing": [["same:", "expected 3"]], "swap": [["expectb:", "block (i)"]],
-          "value": [["expectb:", "block (i)"]]}
+          "value": [["expectb:", "block (i)"]], "dmissing": [["same:", "expected 3"]],
+          "dvalue": [["same:", "differ"]], "dwait": [["waited:", "step 4"]], "dstatus": [["status:", "has status"]],
+          "dexpect": [["expect:", "step 9"]]}
 
 
 def logs(work, pattern):
@@ -97,12 +111,48 @@ def swap_value(text):
     return "\n".join(lines)
 
 
+def json_edit(fn):
+    """A text edit that loads a two-session .json log, lets fn change it, and writes it back."""
+    def apply(text):
+        d = json.loads(text)
+        fn(d)
+        return json.dumps(d, ensure_ascii=False, indent=1)
+    return apply
+
+
+def step(d, n):
+    return next(s for s in d["steps"] if s["brief"] == n and s["sql"] != "@AWAIT")
+
+
+def new_value(d):
+    s = step(d, 4)
+    s["output"] = ["  1 | 1" if l.strip() == "1 | 0" else l for l in s["output"]]
+
+
+def mark_waited(d):
+    step(d, 4)["waited"] = True
+
+
+def set_failed(d):
+    d["status"] = "failed"
+
+
+def commit_ok(d):
+    s = step(d, 9)
+    s["output"] = ["COMMIT" if "40001" in l else l for l in s["output"]]
+
+
 def damage(work, pattern, case):
     files = logs(work, pattern)
     if case == "number":
         edit(files[1], change_number)
-    elif case == "missing":
+    elif case in ("missing", "dmissing"):
         os.remove(files[2])
+    elif case == "dvalue":
+        edit(files[1], json_edit(new_value))
+    elif case in ("dwait", "dstatus", "dexpect"):
+        for f in files:
+            edit(f, json_edit({"dwait": mark_waited, "dstatus": set_failed, "dexpect": commit_ok}[case]))
     else:
         for f in files:
             edit(f, {"exit": exit_one, "swap": swap_i_ii, "value": swap_value}[case])
@@ -143,7 +193,10 @@ def main():
                 else:
                     print(f"  FAIL: {msg}")
                     failed += 1
-            for case in ALL:
+            cases_here = []
+            for _t, _p, cases in pages:
+                cases_here += [c for c in cases if c not in cases_here]
+            for case in cases_here:
                 runs = [(t, p) for t, p, cases in ok_pages if case in cases]
                 if not runs:
                     continue
