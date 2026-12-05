@@ -12,8 +12,9 @@
 |---|---|
 | TiDB | TiDB Cloud Starter（PostgreSQL 互換、パブリックプレビュー）、AWS us-east-1、ビルド `20261201-0dbe462` |
 | PostgreSQL | 17.12 と 18.7（Docker） |
+| Aurora DSQL | 第5ラウンドで比べるためだけに使いました。AWS us-east-1 の単一リージョンのクラスタ（`version()` は PostgreSQL 16 と返します） |
 | クライアント | psql 17.12、pgJDBC 42.7.15（JDK 21）、Spring Boot 4.2.0 |
-| 日付 | 2026-12-03〜2026-12-04 |
+| 日付 | 2026-12-03〜2026-12-05 |
 
 TiDB の実験は、原則として3回ずつ実行しました（1回だけ実行したものは、それぞれの結果のページに書いてあります）。
 
@@ -24,6 +25,7 @@ TiDB の実験は、原則として3回ずつ実行しました（1回だけ実�
 | [FINDINGS.ja.md](FINDINGS.ja.md) | 見つけた差分の一覧。危険度、公式ドキュメントの記載、ログへのリンク付き |
 | [PRACTICAL-SCENARIOS.ja.md](PRACTICAL-SCENARIOS.ja.md) | アプリから見て何が変わるか。シナリオごと |
 | [RESULTS.ja.md](RESULTS.ja.md)、[ROUND2](ROUND2-RESULTS.ja.md)、[ROUND3](ROUND3-RESULTS.ja.md)、[ROUND4](ROUND4-RESULTS.ja.md) | PostgreSQL と TiDB の出力を並べたもの。ラウンドごとに1ページ |
+| [ROUND5](ROUND5-RESULTS.ja.md) | 発見 No. 11 と No. 12 の手順を Aurora DSQL でも実行し、PostgreSQL 17 と TiDB と並べたもの |
 
 ## 主な発見
 
@@ -39,7 +41,7 @@ TiDB の実験は、原則として3回ずつ実行しました（1回だけ実�
 
 | フォルダ | 中身 |
 |---|---|
-| `results/` | 生のログ。`pg17/`、`pg18/`、`tidb/` に分かれています。ホスト名、ユーザー名、パスワード、IPv4 の形の文字列は `<redacted>` と `<ip>` に置き換えています。`tools/` には、ドライバーの jar を `javap` で読んだ出力があります |
+| `results/` | 生のログ。`pg17/`、`pg18/`、`tidb/`、`dsql/`（第5ラウンド）に分かれています。ホスト名、ユーザー名、パスワードか認証トークン、IPv4 の形の文字列は `<redacted>` と `<ip>` に置き換えています。`tools/` には、ドライバーの jar を `javap` で読んだ出力があります |
 | `sql/` | psql で実行する SQL |
 | `java/` | 1ファイルの JDBC のプログラム |
 | `apps/spring-jpa/` | Spring Boot + JPA + Flyway のアプリ |
@@ -67,6 +69,7 @@ Docker、Python 3、PostgreSQL 互換の TiDB Cloud Starter のクラスタが�
    TIDBPG_PASSWORD=<password>
    # 省略可: TIDBPG_PORT（既定 5432）、TIDBPG_DATABASE（既定 postgres）
    # Windows 以外: PGCOMPAT_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+   # 第5ラウンドだけ: DSQLPG_HOST、DSQLPG_REGION、DSQLPG_AWS_PROFILE（dsql:DbConnectAdmin を許した AWS CLI のプロファイル）
    ```
 
 3. SQL を実行します。ログは `results/<対象>/` に保存されます。
@@ -85,10 +88,12 @@ python -I -X utf8 tools/gen_results.py . tools/RESULTS.en.tpl.md RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND2.en.tpl.md ROUND2-RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND3.en.tpl.md ROUND3-RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND4.en.tpl.md ROUND4-RESULTS.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND5.en.tpl.md ROUND5-RESULTS.md
 python -I -X utf8 tools/gen_results.py . tools/RESULTS.tpl.md RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND3.tpl.md ROUND3-RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND4.tpl.md ROUND4-RESULTS.ja.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND5.tpl.md ROUND5-RESULTS.ja.md
 python -I -X utf8 tools/selftest_gen.py
 ```
 

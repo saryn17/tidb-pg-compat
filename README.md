@@ -12,8 +12,9 @@ Each document also has a Japanese version (`*.ja.md`). The logs in `results/` ar
 |---|---|
 | TiDB | TiDB Cloud Starter with PostgreSQL compatibility (public preview), AWS us-east-1, build `20261201-0dbe462` |
 | PostgreSQL | 17.12 and 18.7 (Docker) |
+| Aurora DSQL | Round 5 only, for comparison. A single-Region cluster in AWS us-east-1 (`version()` reports PostgreSQL 16) |
 | Clients | psql 17.12, pgJDBC 42.7.15 (JDK 21), Spring Boot 4.2.0 |
-| Dates | 2026-12-03 to 2026-12-04 |
+| Dates | 2026-12-03 to 2026-12-05 |
 
 As a rule, each TiDB experiment was run 3 times (the result pages note the few that were run once).
 
@@ -24,6 +25,7 @@ As a rule, each TiDB experiment was run 3 times (the result pages note the few t
 | [FINDINGS.md](FINDINGS.md) | All differences, with severity, what the official docs say, and a link to the log |
 | [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md) | What changes for an application, scenario by scenario |
 | [RESULTS.md](RESULTS.md), [ROUND2](ROUND2-RESULTS.md), [ROUND3](ROUND3-RESULTS.md), [ROUND4](ROUND4-RESULTS.md) | PostgreSQL and TiDB output side by side, one page per round |
+| [ROUND5](ROUND5-RESULTS.md) | The steps of findings No. 11 and No. 12 run on Aurora DSQL, next to PostgreSQL 17 and TiDB |
 
 ## Main findings
 
@@ -39,7 +41,7 @@ The five differences most likely to hurt an application, from [FINDINGS.md](FIND
 
 | Folder | Contents |
 |---|---|
-| `results/` | Raw logs in `pg17/`, `pg18/` and `tidb/`. Host, user, password and IPv4 strings are replaced with `<redacted>` and `<ip>`. `tools/` holds `javap` output of the driver JARs |
+| `results/` | Raw logs in `pg17/`, `pg18/`, `tidb/` and `dsql/` (round 5). Host, user, password or auth token, and IPv4 strings are replaced with `<redacted>` and `<ip>`. `tools/` holds `javap` output of the driver JARs |
 | `sql/` | psql scripts |
 | `java/` | Single-file JDBC programs |
 | `apps/spring-jpa/` | Spring Boot + JPA + Flyway app |
@@ -67,6 +69,7 @@ You need Docker, Python 3 and a TiDB Cloud Starter cluster with PostgreSQL compa
    TIDBPG_PASSWORD=<password>
    # optional: TIDBPG_PORT (default 5432), TIDBPG_DATABASE (default postgres)
    # outside Windows: PGCOMPAT_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+   # round 5 only: DSQLPG_HOST, DSQLPG_REGION and DSQLPG_AWS_PROFILE (an AWS CLI profile allowed dsql:DbConnectAdmin)
    ```
 
 3. Run a script. The log is saved in `results/<target>/`.
@@ -85,10 +88,12 @@ python -I -X utf8 tools/gen_results.py . tools/RESULTS.en.tpl.md RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND2.en.tpl.md ROUND2-RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND3.en.tpl.md ROUND3-RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND4.en.tpl.md ROUND4-RESULTS.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND5.en.tpl.md ROUND5-RESULTS.md
 python -I -X utf8 tools/gen_results.py . tools/RESULTS.tpl.md RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND3.tpl.md ROUND3-RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND4.tpl.md ROUND4-RESULTS.ja.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND5.tpl.md ROUND5-RESULTS.ja.md
 python -I -X utf8 tools/selftest_gen.py
 ```
 
