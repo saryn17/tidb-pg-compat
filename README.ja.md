@@ -4,6 +4,8 @@
 
 同じ SQL と Java のコードを PostgreSQL と PostgreSQL 互換の TiDB Cloud Starter で動かし、結果が違うところを記録しました。どの発見にも、元になったログへのリンクがあります。
 
+どの文書にも英語版があります（`.ja.md` を除いた名前のファイル）。`results/` のログは psql と Java の出力そのままです。
+
 ## 試したもの
 
 | 項目 | 内容 |
@@ -19,13 +21,13 @@ TiDB の実験は3回ずつ流しました。
 
 | ファイル | 中身 |
 |---|---|
-| [FINDINGS.md](FINDINGS.ja.md) | 見つけた差分の一覧。危険度、公式ドキュメントの記載、ログへのリンク付き |
-| [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md) | アプリから見て何が変わるか。シナリオごと |
-| [RESULTS.md](RESULTS.ja.md)、[ROUND2](ROUND2-RESULTS.ja.md)、[ROUND3](ROUND3-RESULTS.ja.md)、[ROUND4](ROUND4-RESULTS.ja.md) | PostgreSQL と TiDB の出力を並べたもの。ラウンドごとに1ページ |
+| [FINDINGS.ja.md](FINDINGS.ja.md) | 見つけた差分の一覧。危険度、公式ドキュメントの記載、ログへのリンク付き |
+| [PRACTICAL-SCENARIOS.ja.md](PRACTICAL-SCENARIOS.ja.md) | アプリから見て何が変わるか。シナリオごと |
+| [RESULTS.ja.md](RESULTS.ja.md)、[ROUND2](ROUND2-RESULTS.ja.md)、[ROUND3](ROUND3-RESULTS.ja.md)、[ROUND4](ROUND4-RESULTS.ja.md) | PostgreSQL と TiDB の出力を並べたもの。ラウンドごとに1ページ |
 
 ## 主な発見
 
-アプリへの影響が大きい5つです。[FINDINGS.md](FINDINGS.ja.md) の「実務危険度トップ5」から取りました。
+アプリへの影響が大きい5つです。[FINDINGS.ja.md](FINDINGS.ja.md) の「実務危険度トップ5」から取りました。
 
 1. オフセットの無い日時を `timestamptz` にすると、セッションの TimeZone に関係なく UTC として保存されます。Asia/Tokyo のセッションで `'2026-12-03 12:00:00'` を入れると、東京の 21:00 になります。エラーは出ません（No. 2）
 2. `timestamptz` を `timestamp` に変換すると、UTC の壁時計になります。`DEFAULT CURRENT_TIMESTAMP` の `timestamp` の列には、Asia/Tokyo のセッションでも東京より9時間前の時刻が入ります（No. 45）
@@ -79,10 +81,14 @@ Docker、Python 3、PostgreSQL 互換の TiDB Cloud Starter のクラスタが�
 ログから結果のページを作り直すには（データベースは要りません）:
 
 ```sh
-python -I -X utf8 tools/gen_results.py . tools/RESULTS.tpl.md RESULTS.md
-python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.md
-python -I -X utf8 tools/gen_r2.py . tools/ROUND3.tpl.md ROUND3-RESULTS.md
-python -I -X utf8 tools/gen_r2.py . tools/ROUND4.tpl.md ROUND4-RESULTS.md
+python -I -X utf8 tools/gen_results.py . tools/RESULTS.en.tpl.md RESULTS.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND2.en.tpl.md ROUND2-RESULTS.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND3.en.tpl.md ROUND3-RESULTS.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND4.en.tpl.md ROUND4-RESULTS.md
+python -I -X utf8 tools/gen_results.py . tools/RESULTS.tpl.md RESULTS.ja.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.ja.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND3.tpl.md ROUND3-RESULTS.ja.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND4.tpl.md ROUND4-RESULTS.ja.md
 python -I -X utf8 tools/selftest_gen.py
 ```
 
@@ -94,4 +100,4 @@ python -I -X utf8 tools/selftest_gen.py
 
 - 個人で行った検証です。PingCAP とは関係がなく、PingCAP の確認も受けていません。
 - 結果は、パブリックプレビューの1つのビルドのものです。後のビルドでは挙動が変わっているかもしれません。
-- 報告の下書き（`reports/`）、第2ラウンドの計画（PLAN.md）、公式ドキュメントと実測を照らし合わせたメモ（FACTCHECK.md）は公開していません。FINDINGS.md と ROUND2-RESULTS.md からのリンクは開けません。
+- 報告の下書き（`reports/`）、第2ラウンドの計画（PLAN.md）、公式ドキュメントと実測を照らし合わせたメモ（FACTCHECK.md）は公開していません。FINDINGS と ROUND2-RESULTS（英語版と日本語版）からのリンクは開けません。

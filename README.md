@@ -4,7 +4,7 @@
 
 I ran the same SQL and Java code on PostgreSQL and on TiDB Cloud Starter with PostgreSQL compatibility, and recorded where the results differ. Each finding links to the raw log it comes from.
 
-The documents are written in Japanese. The logs in `results/` are raw psql and Java output.
+Each document also has a Japanese version (`*.ja.md`). The logs in `results/` are raw psql and Java output. The comments in the SQL scripts are in Japanese, and psql echoes them into the logs, so the log excerpts in the result pages contain some Japanese. A few tests also use Japanese strings as data.
 
 ## What was tested
 
@@ -81,10 +81,14 @@ You need Docker, Python 3 and a TiDB Cloud Starter cluster with PostgreSQL compa
 To rebuild the result pages from the logs (no database needed):
 
 ```sh
-python -I -X utf8 tools/gen_results.py . tools/RESULTS.tpl.md RESULTS.md
-python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.md
-python -I -X utf8 tools/gen_r2.py . tools/ROUND3.tpl.md ROUND3-RESULTS.md
-python -I -X utf8 tools/gen_r2.py . tools/ROUND4.tpl.md ROUND4-RESULTS.md
+python -I -X utf8 tools/gen_results.py . tools/RESULTS.en.tpl.md RESULTS.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND2.en.tpl.md ROUND2-RESULTS.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND3.en.tpl.md ROUND3-RESULTS.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND4.en.tpl.md ROUND4-RESULTS.md
+python -I -X utf8 tools/gen_results.py . tools/RESULTS.tpl.md RESULTS.ja.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.ja.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND3.tpl.md ROUND3-RESULTS.ja.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND4.tpl.md ROUND4-RESULTS.ja.md
 python -I -X utf8 tools/selftest_gen.py
 ```
 
@@ -96,4 +100,4 @@ The pages come out unchanged. The self-test compares bytes, so on Windows clone 
 
 - This is independent testing. It is not affiliated with or reviewed by PingCAP.
 - The results are for one build of a public preview. Later builds may behave differently.
-- The report drafts (`reports/`), the round 2 plan (PLAN.md) and the notes that compare the official docs with the results (FACTCHECK.md) are not published. Links to them from FINDINGS.md and ROUND2-RESULTS.md do not open.
+- The report drafts (`reports/`), the round 2 plan (PLAN.md) and the notes that compare the official docs with the results (FACTCHECK.md) are not published. Links to them from FINDINGS.md, ROUND2-RESULTS.md and their Japanese versions do not open.
