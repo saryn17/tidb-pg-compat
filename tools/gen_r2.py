@@ -1,9 +1,9 @@
-"""Fill ROUND2-RESULTS.md, ROUND3-RESULTS.md, ROUND4-RESULTS.md (English), their Japanese versions *.ja.md, or a
+"""Fill ROUND2-RESULTS.md to ROUND5-RESULTS.md (English), their Japanese versions *.ja.md, or a
 report draft in reports/ from a template, taking every log excerpt straight from results/.
 
   python -I -X utf8 tools/gen_r2.py . tools/ROUND2.en.tpl.md ROUND2-RESULTS.md
   python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.ja.md
-  (the same for ROUND3 and ROUND4)
+  (the same for ROUND3, ROUND4 and ROUND5)
 
 The text that placeholders write (run counts, "the same apart from LOCATION lines", the expected lines, the table of
 parallel runs) is in English when the template's name ends with ".en.tpl.md", and in Japanese otherwise.
@@ -30,6 +30,10 @@ Placeholders (REL is a path relative to the repo root)
   {{expectb:GLOB :: BLOCK :: WANT...}}  as expectl, within the block headed "== BLOCK" only. Used for the JDBC
                      logs of rounds 3 and 4, whose blocks are the connection modes (i), (ii), ...
   {{build:GLOB}}     the TiDB build in the headers of the logs; stops when one lacks it or they differ.
+  {{server:GLOB}}    the "# server:" header value (server_version_num | version()) of the text logs; stops when one
+                     lacks it, records a failed query, or they differ. Used for Aurora DSQL in round 5.
+  {{waited:GLOB :: N :: yes|no}}  every two-session log matching GLOB: step N waited (no reply within the
+                     threshold) or did not. Stops when not met. expect cannot see this; it is in the step's record.
 Every log a placeholder reads is checked first (tools/logcheck.py): a text log must end with its exit-code line and
 every exit code must be the experiment's expected value (0 unless logcheck.EXPECTED_EXIT says otherwise); a
 two-session log must have status ok (round 1 logs, which have no status, must have no incomplete step).
@@ -391,6 +395,45 @@ def build(pattern):
              f"`{b}` (checked by script in the headers of {n} logs)")
 
 
+def server(pattern):
+    """{{server:GLOB}}: the '# server:' header value shared by every text log matching GLOB."""
+    rels = _files(pattern, "server")
+    vals = set()
+    for rel in rels:
+        if not rel.endswith(".txt"):
+            raise SystemExit(f"server: {rel} is not a text log")
+        m = re.search(r"^# server: (.+)$", read(rel), re.M)
+        if not m or m.group(1).startswith("<failed"):
+            raise SystemExit(f"server: {rel} has no server line")
+        vals.add(m.group(1).strip())
+    if len(vals) != 1:
+        raise SystemExit(f"server: {pattern}: the logs name different servers: {sorted(vals)}")
+    v, n = vals.pop(), len(rels)
+    return t(f"`{v}`（{n}本のログのヘッダーで機械確認）",
+             f"`{v}` (checked by script in the header of 1 log)" if n == 1 else
+             f"`{v}` (checked by script in the headers of {n} logs)")
+
+
+def waited(arg):
+    """{{waited:GLOB :: N :: yes|no}}: in every two-session log matching GLOB, step N (not an AWAIT line) waited, or
+    did not. Stops with an error otherwise."""
+    parts = [p.strip() for p in arg.split(" :: ")]
+    if len(parts) != 3 or parts[2] not in ("yes", "no"):
+        raise SystemExit(f"waited: write GLOB :: N :: yes|no: {arg!r}")
+    rels, n, want = _files(parts[0], "waited"), int(parts[1]), parts[2] == "yes"
+    for rel in rels:
+        d = json.loads(read(rel))
+        recs = [s for s in d["steps"] if s["brief"] == n and s["sql"] != "@AWAIT"]
+        if len(recs) != 1:
+            raise SystemExit(f"waited: {rel} has {len(recs)} steps numbered {n}")
+        if bool(recs[0].get("waited")) != want:
+            raise SystemExit(f"waited: {rel} step {n}: waited is {recs[0].get('waited')!r}, expected {want}")
+    if EN:
+        logs = "1 log" if len(rels) == 1 else f"{len(rels)} logs"
+        return f"step {n} {'waited' if want else 'did not wait'} (checked in {logs})"
+    return f"手順{n}は{'待った' if want else '待たなかった'}（ログ{len(rels)}本で確認）"
+
+
 def buildid(pattern):
     """{{buildid:GLOB}}: as build, but only the build name (for pages in other languages)."""
     return _build(pattern)[0]
@@ -465,7 +508,7 @@ def checkeq(arg):
 
 FUNCS = {"runat": runat, "sql": read, "body": body, "steps": steps, "prep": prep, "same": same, "eq": eq, "par": par,
          "sbody": sbody, "ssame": ssame, "seq": seq, "eqj": eqj, "expect": expect, "expectl": expectl,
-         "expectb": expectb, "build": build,
+         "expectb": expectb, "build": build, "server": server, "waited": waited,
          "buildid": buildid, "part": part, "nsame": nsame, "nssame": nssame, "check": check, "checkl": checkl,
          "checkb": checkb, "checkeq": checkeq, "checkparteq": checkparteq}
 
