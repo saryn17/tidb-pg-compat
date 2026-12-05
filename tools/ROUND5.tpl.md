@@ -17,7 +17,7 @@ DSQL で実行したのは既存の4つのシナリオだけで、手順は変�
 
 ## スナップショットを取る時点
 
-DSQL のドキュメントには次のようにある。"For explicit transactions, Aurora DSQL takes a snapshot when it processes `BEGIN` or `START TRANSACTION`. This differs from PostgreSQL, where a `REPEATABLE READ` transaction takes its snapshot when the first statement that requires one runs."（明示的なトランザクションでは、DSQL は `BEGIN` の時点でスナップショットを取る。PostgreSQL の REPEATABLE READ は、スナップショットが要る最初の文の時点で取る。）4つのシナリオのどれでも、B の `BEGIN` は手順2、B の最初の文は手順4にある。A の COMMIT は順に手順5、5、7、6にある。どちらの時点も A の COMMIT より前なので、3つのデータベースのどれでも、A の変更は B のスナップショットの後にコミットされる。
+DSQL のドキュメントには次のようにある。"For explicit transactions, Aurora DSQL takes a snapshot when it processes `BEGIN` or `START TRANSACTION`. This differs from PostgreSQL, where a `REPEATABLE READ` transaction takes its snapshot when the first statement that requires one runs."（明示的なトランザクションでは、DSQL は `BEGIN` の時点でスナップショットを取る。PostgreSQL の REPEATABLE READ は、スナップショットが要る最初の文の時点で取る。）4つのシナリオのどれでも、B の `BEGIN` は手順2、B の最初の文は手順4にある。A の COMMIT は下のシナリオの順に手順5、5、7、6にある。どちらの時点も A の COMMIT より前なので、3つのデータベースのどれでも、A の変更は B のスナップショットの後にコミットされる。
 
 ## 事前の確認（1回）
 
@@ -161,4 +161,4 @@ python -I -X utf8 harness/run_two.py dsql r2-version RR --runs 3
 python -I -X utf8 harness/run_single.py dsql sql/r5_dsql_cleanup.sql
 ```
 
-`harness/common.py` は `.env` から `DSQLPG_HOST`、`DSQLPG_REGION`、`DSQLPG_AWS_PROFILE` を読み、`aws dsql generate-db-connect-admin-auth-token` でトークンを作る。ログでは、トークン、ホスト、クラスタの ID、トークンに含まれるアクセスキー ID を `<redacted>` に置き換えた。費用を確かめるため、`mr-forupdate` の後に `EXPLAIN ANALYZE VERBOSE` を1回実行した。対象は `t_lock` の `SELECT` と、ロールバックしたトランザクションの中の `FOR UPDATE` と `UPDATE`。その出力（文ごとの DPU の見積もり）は保存していない。
+`harness/common.py` は `.env` から `DSQLPG_HOST`、`DSQLPG_REGION`、`DSQLPG_AWS_PROFILE` を読み、`aws dsql generate-db-connect-admin-auth-token` でトークンを作る。ログではトークン、ホスト、クラスタの ID、トークンに含まれるアクセスキー ID を `<redacted>` に置き換えた。費用を確かめるため、`mr-forupdate` の後に `EXPLAIN ANALYZE VERBOSE` を1回実行した。対象は `t_lock` の `SELECT` と、ロールバックしたトランザクションの中の `FOR UPDATE` と `UPDATE`。その出力（文ごとの DPU の見積もり）は保存していない。

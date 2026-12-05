@@ -17,7 +17,7 @@ The format is the same as [ROUND3-RESULTS.md](ROUND3-RESULTS.md). The log excerp
 
 ## When the snapshot is taken
 
-The DSQL documentation says: "For explicit transactions, Aurora DSQL takes a snapshot when it processes `BEGIN` or `START TRANSACTION`. This differs from PostgreSQL, where a `REPEATABLE READ` transaction takes its snapshot when the first statement that requires one runs." In all four scenarios, B's `BEGIN` is step 2 and B's first statement is step 4. A's COMMIT is step 5, 5, 7 and 6. Both points come before A's COMMIT, so in all three databases A's change is committed after B's snapshot.
+The DSQL documentation says: "For explicit transactions, Aurora DSQL takes a snapshot when it processes `BEGIN` or `START TRANSACTION`. This differs from PostgreSQL, where a `REPEATABLE READ` transaction takes its snapshot when the first statement that requires one runs." In all four scenarios, B's `BEGIN` is step 2 and B's first statement is step 4. A's COMMIT is step 5, 5, 7 and 6, in the order of the scenarios below. Both points come before A's COMMIT, so in all three databases A's change is committed after B's snapshot.
 
 ## Precheck (once)
 
@@ -405,4 +405,4 @@ python -I -X utf8 harness/run_two.py dsql r2-version RR --runs 3
 python -I -X utf8 harness/run_single.py dsql sql/r5_dsql_cleanup.sql
 ```
 
-`harness/common.py` reads `DSQLPG_HOST`, `DSQLPG_REGION` and `DSQLPG_AWS_PROFILE` from `.env` and makes the token with `aws dsql generate-db-connect-admin-auth-token`. In the logs, the token, the host, the cluster id and the access key id in the token are replaced with `<redacted>`. To watch the cost, `EXPLAIN ANALYZE VERBOSE` was also run once after `mr-forupdate` on a `SELECT` and, inside a transaction that was rolled back, on a `FOR UPDATE` and an `UPDATE` of `t_lock`. Its output (the DPU estimate of each statement) is not saved.
+`harness/common.py` reads `DSQLPG_HOST`, `DSQLPG_REGION` and `DSQLPG_AWS_PROFILE` from `.env` and makes the token with `aws dsql generate-db-connect-admin-auth-token`. In the logs, the token, the host, the cluster id and the access key id in the token are replaced with `<redacted>`. To check the cost, `EXPLAIN ANALYZE VERBOSE` was run once after `mr-forupdate`. It ran on a `SELECT` of `t_lock`, and on a `FOR UPDATE` and an `UPDATE` of `t_lock` inside a transaction that was rolled back. Its output (the DPU estimate of each statement) is not saved.
