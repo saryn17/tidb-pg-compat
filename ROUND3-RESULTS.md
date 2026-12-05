@@ -17,16 +17,16 @@ The response to each audit finding is in "Response to the round 2 audit" in [FIN
 | Experiment | PostgreSQL 17 | TiDB |
 |---|---|---|
 | M-06 With JDBC, write "2026-12-03 12:00 in Tokyo" to a timestamptz column. Connections: (i) plain, (ii) `options=-c%20TimeZone=Asia/Tokyo` in the URL, (iii) `SET TIME ZONE 'Asia/Tokyo'` after connecting | With all three, `setString` is rejected with `42804`, and the other 4 ways give the right time | The session is UTC in (i) and Asia/Tokyo in (ii) and (iii). With all three, `setObject(LocalDateTime)`, `setString` and the literal in the SQL text are +32400 s (9 hours later). `setTimestamp` and `setObject(OffsetDateTime)` give the right time |
-| M-07 `DEFAULT CURRENT_TIMESTAMP` of a timestamp (without time zone) column | In (i) and (iii), the same wall clock as the JVM's `LocalDateTime.now()` | In (i) and (iii), about 9 hours earlier than `LocalDateTime.now()` (the difference rounded to the minute is -32400 s; the UTC wall clock) |
+| M-07 `DEFAULT CURRENT_TIMESTAMP` of a timestamp (without time zone) column | In (i) and (iii), the same time as the JVM's `LocalDateTime.now()` | In (i) and (iii), about 9 hours earlier than `LocalDateTime.now()` (the difference rounded to the minute is -32400 s; UTC time) |
 | M-07 Write a `LocalDateTime` to a timestamp column and read it back | Stays `2026-12-03T12:00` | Same |
-| M-07 In psql after `SET TIME ZONE 'Asia/Tokyo'`, compare with the Tokyo wall clock | `DEFAULT CURRENT_TIMESTAMP`, `now()::timestamp`, `LOCALTIMESTAMP` and `now() AT TIME ZONE 'Asia/Tokyo'` are all 0 minutes apart | `DEFAULT CURRENT_TIMESTAMP` and `now()::timestamp` are -540 minutes. `LOCALTIMESTAMP` and `now() AT TIME ZONE 'Asia/Tokyo'` are 0 minutes apart |
+| M-07 In psql after `SET TIME ZONE 'Asia/Tokyo'`, compare with the current time in Tokyo | `DEFAULT CURRENT_TIMESTAMP`, `now()::timestamp`, `LOCALTIMESTAMP` and `now() AT TIME ZONE 'Asia/Tokyo'` are all 0 minutes apart | `DEFAULT CURRENT_TIMESTAMP` and `now()::timestamp` are -540 minutes. `LOCALTIMESTAMP` and `now() AT TIME ZONE 'Asia/Tokyo'` are 0 minutes apart |
 | M-17 Job queue. Process two jobs in a row in one transaction (REPEATABLE READ) | B's second take is `40001` | B's second take returns job 2, which A has finished. `40001` at B's COMMIT |
 | M-17 The same steps (READ COMMITTED) | B takes job 3, and COMMIT succeeds | Same |
 
 What we found:
 
 - No. 2 (input without an offset is read as UTC) also hits ordinary JDBC use. With the session time zone set to Asia/Tokyo ((ii) and (iii)), `LocalDateTime` and the literal were still 9 hours off. Setting the session TimeZone is not a workaround for this input. Round 2's FINDINGS.md said "the JDBC shift happens from No. 7 alone (the JDBC session is UTC)" and did not separate it from No. 2. The shift remained with the session in Asia/Tokyo, so the JDBC shift happens through No. 2 even without No. 7
-- A timestamp column with `DEFAULT CURRENT_TIMESTAMP` gets the UTC wall clock even with the session in Asia/Tokyo. The same in psql, where `now()::timestamp` also returned the UTC wall clock. `LOCALTIMESTAMP` and `now() AT TIME ZONE 'Asia/Tokyo'` returned the Tokyo wall clock
+- A timestamp column with `DEFAULT CURRENT_TIMESTAMP` gets UTC time even with the session in Asia/Tokyo. The same in psql, where `now()::timestamp` also returned UTC time. `LOCALTIMESTAMP` and `now() AT TIME ZONE 'Asia/Tokyo'` returned Tokyo time
 - The round trip of writing a `LocalDateTime` to a timestamp column and reading it back was not shifted on either
 - The `options` setting of (ii) was applied to the session TimeZone on TiDB too (`SHOW TimeZone` is Asia/Tokyo)
 - The job queue showed the same difference as round 2's `r2-queue-stale` when two jobs are processed in a row in one REPEATABLE READ transaction
@@ -126,7 +126,7 @@ JVM: user.timezone=Asia/Tokyo, default zone Asia/Tokyo
 
 ## M-07: an Asia/Tokyo session in psql
 
-The SQL is [sql/r3_ts_psql.sql](sql/r3_ts_psql.sql). The table definition is the same as Java's `r3_ts`. The current time itself changes on every run, so the difference from the Tokyo wall clock (the epoch of `now()` plus 32400 s) is printed in minutes. `extract(epoch FROM timestamp)` counts a value without a time zone as a UTC time.
+The SQL is [sql/r3_ts_psql.sql](sql/r3_ts_psql.sql). The table definition is the same as Java's `r3_ts`. The current time itself changes on every run, so the difference from the current time in Tokyo (the epoch of `now()` plus 32400 s) is printed in minutes. `extract(epoch FROM timestamp)` counts a value without a time zone as a UTC time.
 
 - PostgreSQL 17: 3 runs give the same output (apart from the "does not exist, skipping" NOTICE lines): `results/pg17/r3_ts_psql_20261204-104527.txt`, `results/pg17/r3_ts_psql_20261204-104529.txt`, `results/pg17/r3_ts_psql_20261204-104531.txt`
 - TiDB: 3 runs give the same output (apart from the "does not exist, skipping" NOTICE lines): `results/tidb/r3_ts_psql_20261204-104722.txt`, `results/tidb/r3_ts_psql_20261204-104728.txt`, `results/tidb/r3_ts_psql_20261204-104734.txt`

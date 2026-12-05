@@ -30,7 +30,7 @@ Each TiDB experiment was run 3 times.
 The five differences most likely to hurt an application, from [FINDINGS.md](FINDINGS.md).
 
 1. A `timestamptz` input without an offset is stored as UTC, whatever the session TimeZone. In an Asia/Tokyo session, `'2026-12-03 12:00:00'` is stored as 21:00 in Tokyo. There is no error. (No. 2)
-2. Converting `timestamptz` to `timestamp` gives the UTC wall clock. A `timestamp` column with `DEFAULT CURRENT_TIMESTAMP` gets a time 9 hours behind Tokyo, even in an Asia/Tokyo session. (No. 45)
+2. Converting `timestamptz` to `timestamp` gives the time in UTC. A `timestamp` column with `DEFAULT CURRENT_TIMESTAMP` gets a time 9 hours behind Tokyo, even in an Asia/Tokyo session. (No. 45)
 3. `SERIALIZABLE` runs as `REPEATABLE READ`, so in a write skew both transactions commit. The downgrade is documented. In JDBC its warning does not raise an exception. (No. 1)
 4. ENUM comparisons follow the label text, not the declared order. `WHERE p >= 'medium'` misses `high`. (No. 4)
 5. Converting `timestamptz` to text (`::text`, `||`, `concat()`) gives the UTC time without an offset. (No. 6)
@@ -92,7 +92,7 @@ python -I -X utf8 tools/gen_r2.py . tools/ROUND4.tpl.md ROUND4-RESULTS.ja.md
 python -I -X utf8 tools/selftest_gen.py
 ```
 
-The pages come out unchanged. The self-test compares bytes, so on Windows clone with `git clone -c core.autocrlf=false`.
+The rebuilt pages are identical to the ones in the repository. The self-test compares bytes, so on Windows clone with `git clone -c core.autocrlf=false`.
 
 </details>
 

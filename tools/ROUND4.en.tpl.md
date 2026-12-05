@@ -34,16 +34,16 @@ The JDBC connections are the three of round 3 ((i) plain, (ii) `options=-c%20Tim
 | JDBC. In the same `created_at` column, the row that took the DEFAULT minus the row written with `setObject(LocalDateTime.now())` | 0 in each of (i) to (iii) | In each of (i) to (iii), the DEFAULT row is about 9 hours earlier (the difference rounded to the minute is -32400 s) |
 | JDBC. (iv) `stringtype=unspecified`, `setString("2026-12-03 12:00:00")` into a timestamptz column | 1796266800 (difference 0). The session is Asia/Tokyo | 1796299200 (+32400 s). The session is UTC |
 | JDBC. Writing to a timestamptz column in 5 ways (the same steps as round 3) | The same as round 3 | The same as round 3 |
-| psql. Insert DEFAULTs in a session with nothing set, and compare with the Tokyo wall clock | `created_at` and `c_local` -540 minutes, `c_at_tz` 0 minutes | Same |
-| psql. Insert DEFAULTs after `SET TIME ZONE 'Asia/Tokyo'`, and compare with the Tokyo wall clock | 0 minutes for all three | `created_at` -540 minutes, `c_local` and `c_at_tz` 0 minutes |
+| psql. Insert DEFAULTs in a session with nothing set, and compare with the current time in Tokyo | `created_at` and `c_local` -540 minutes, `c_at_tz` 0 minutes | Same |
+| psql. Insert DEFAULTs after `SET TIME ZONE 'Asia/Tokyo'`, and compare with the current time in Tokyo | 0 minutes for all three | `created_at` -540 minutes, `c_local` and `c_at_tz` 0 minutes |
 | `SELECT tidb_version();` | Not tried | `42883` (no such function) |
 
 What we found:
 
 - No. 45's "a time the app wrote and a time from the DEFAULT are 9 hours apart in the same column" was measured in the same `created_at` column. On TiDB, the DEFAULT row went in about 9 hours earlier than the app's row (the difference rounded to the minute is -32400 s). The same with the session in Asia/Tokyo, in (ii) and (iii). PostgreSQL: 0
-- `DEFAULT (now() AT TIME ZONE 'Asia/Tokyo')` stored the Tokyo wall clock on TiDB too, with the session in UTC and in Asia/Tokyo (three JDBC cases and two psql cases)
-- On TiDB, `DEFAULT LOCALTIMESTAMP` stored the Tokyo wall clock only when the session was Asia/Tokyo ((ii), (iii), and psql after `SET TIME ZONE`). In (i), a plain pgJDBC connection, the session is UTC, so it stored the UTC wall clock (about 9 hours earlier; the difference rounded to the minute is -32400 s). On PostgreSQL, pgJDBC passes the JVM's time zone to the session, so it stores the Tokyo wall clock in (i) too
-- In psql with the session in UTC, the three DEFAULTs gave the same results on TiDB and PostgreSQL. The differences appeared where the PostgreSQL session is not UTC. TiDB's `DEFAULT CURRENT_TIMESTAMP` stored the UTC wall clock with the session in UTC and in Asia/Tokyo, and `DEFAULT LOCALTIMESTAMP` stored the UTC wall clock in a session from a plain pgJDBC connection (which is UTC; No. 7)
+- `DEFAULT (now() AT TIME ZONE 'Asia/Tokyo')` stored Tokyo time on TiDB too, with the session in UTC and in Asia/Tokyo (three JDBC cases and two psql cases)
+- On TiDB, `DEFAULT LOCALTIMESTAMP` stored Tokyo time only when the session was Asia/Tokyo ((ii), (iii), and psql after `SET TIME ZONE`). In (i), a plain pgJDBC connection, the session is UTC, so it stored UTC time (about 9 hours earlier; the difference rounded to the minute is -32400 s). On PostgreSQL, pgJDBC passes the JVM's time zone to the session, so it stores Tokyo time in (i) too
+- In psql with the session in UTC, the three DEFAULTs gave the same results on TiDB and PostgreSQL. The differences appeared where the PostgreSQL session is not UTC. TiDB's `DEFAULT CURRENT_TIMESTAMP` stored UTC time with the session in UTC and in Asia/Tokyo, and `DEFAULT LOCALTIMESTAMP` stored UTC time in a session from a plain pgJDBC connection (which is UTC; No. 7)
 - With `stringtype=unspecified`, PostgreSQL accepted `setString` and stored 12:00 in Tokyo. TiDB stored 12:00 UTC (+32400 s). TiDB's session in (iv) was UTC. In (ii) and (iii), with the session in Asia/Tokyo, `setString` without `stringtype` was also +32400 s
 - PostgreSQL-compatible TiDB has no `tidb_version()` (`42883`). `version()` returns the build
 
@@ -80,7 +80,7 @@ PostgreSQL 17, run 1 (`results/pg17/r4_tz_jdbc_20261204-190231.txt`):
 
 ## psql: a session with nothing set, and an Asia/Tokyo session
 
-The SQL is [sql/r4_ts_psql.sql](sql/r4_ts_psql.sql). The table definition is the same as Java's `r4_ts`. Row 1 is inserted in the session as connected, and row 2 after `SET TIME ZONE 'Asia/Tokyo'`. The difference from the Tokyo wall clock (the epoch of `now()` plus 32400 s) is printed in minutes. `extract(epoch FROM timestamp)` counts a value without a time zone as a UTC time.
+The SQL is [sql/r4_ts_psql.sql](sql/r4_ts_psql.sql). The table definition is the same as Java's `r4_ts`. Row 1 is inserted in the session as connected, and row 2 after `SET TIME ZONE 'Asia/Tokyo'`. The difference from the current time in Tokyo (the epoch of `now()` plus 32400 s) is printed in minutes. `extract(epoch FROM timestamp)` counts a value without a time zone as a UTC time.
 
 - PostgreSQL 17: {{same:results/pg17/r4_ts_psql_*.txt :: 3}}
 - TiDB: {{same:results/tidb/r4_ts_psql_*.txt :: 3}}

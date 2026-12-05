@@ -1531,7 +1531,7 @@ INSERT 0 1
 
 ### Control experiments (3.2)
 
-The round 1 reading (TiDB turns lock conflicts in REPEATABLE READ into 40001 at COMMIT) was checked by changing one condition at a time. Experiments with a third session C were added to the control experiments that review 2 proposed.
+The round 1 hypothesis (TiDB turns lock conflicts in REPEATABLE READ into 40001 at COMMIT) was tested by changing one condition at a time. Experiments with a third session C were added to the control experiments that review 2 proposed.
 
 ### `r2-cx-plain`
 
@@ -2632,7 +2632,7 @@ INSERT 0 1
 
 ### `r2-cx-lock-other`
 
-A control for the reading of Case 6. B locks only bob, A changes alice and commits, and B updates bob and commits.
+A control experiment for the Case 6 hypothesis. B locks only bob, A changes alice and commits, and B updates bob and commits.
 
 #### REPEATABLE READ
 
@@ -2749,7 +2749,7 @@ INSERT 0 2
 
 ### `r2-cx-lock-changed`
 
-The reading of Case 6. After A changes alice and commits, B reads alice with `FOR UPDATE` (no wait). B commits without writing anything.
+A direct test of the Case 6 hypothesis. After A changes alice and commits, B reads alice with `FOR UPDATE` (no wait). B commits without writing anything.
 
 #### REPEATABLE READ
 
