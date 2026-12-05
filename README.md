@@ -15,7 +15,7 @@ Each document also has a Japanese version (`*.ja.md`). The logs in `results/` ar
 | Clients | psql 17.12, pgJDBC 42.7.15 (JDK 21), Spring Boot 4.2.0 |
 | Dates | 2026-12-03 to 2026-12-04 |
 
-Each TiDB experiment was run 3 times.
+As a rule, each TiDB experiment was run 3 times (the result pages note the few that were run once).
 
 ## Start here
 

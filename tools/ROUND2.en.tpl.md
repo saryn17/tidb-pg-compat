@@ -1565,7 +1565,7 @@ TiDB ([r2_probe_trigger_20261203-221411.txt](results/tidb/r2_probe_trigger_20261
 
 ### Row-level security and column-level GRANT (`sql/r2_rls.sql`)
 
-We created 2 roles (NOLOGIN) and switched between them with `SET ROLE` to check whether row-level security and column-level GRANT take effect. This was done only inside our own instance.
+We created 2 roles (NOLOGIN) and switched between them with `SET ROLE` to check whether row-level security hides the other role's rows and whether column-level GRANT denies access to columns without the privilege. This was done only inside our own instance.
 
 | Item | Content |
 |---|---|
