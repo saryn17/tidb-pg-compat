@@ -7,6 +7,9 @@ Targets
         PASSWORD / DATABASE come from .env at the repository root (git-ignored). When .env does
         not exist, they come from the user environment variables, read from the registry
         (HKCU\\Environment) so a running editor does not need a restart.
+  dsql  Amazon Aurora DSQL, used in round 5 for comparison only. DSQLPG_HOST / REGION / AWS_PROFILE come from
+        the same place. The password is an admin auth token (15 minutes) that the AWS CLI makes on this machine
+        when the Target is created; it is never written to a file or printed.
 
 psql runs inside the postgres:17.12 image for every target, so the client is the same.
 Connection values reach docker as `-e NAME` (no value on the command line).
@@ -66,6 +69,32 @@ def _user_env(name: str) -> str | None:
 
 
 CA_BUNDLE = os.environ.get("PGCOMPAT_CA_BUNDLE") or _user_env("PGCOMPAT_CA_BUNDLE") or CA_BUNDLE_DEFAULT
+DSQL_TOKEN_SECONDS = 900
+
+
+def dsql_token(host: str, region: str, profile: str, runner=subprocess.run) -> str:
+    """An admin auth token from the AWS CLI. On failure, stop without showing the CLI's output, which can carry
+    account details."""
+    cmd = ["aws", "dsql", "generate-db-connect-admin-auth-token", "--hostname", host, "--region", region,
+           "--profile", profile, "--expires-in", str(DSQL_TOKEN_SECONDS), "--output", "text"]
+    try:
+        p = runner(cmd, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise SystemExit(f"could not run the AWS CLI to make a DSQL token ({type(e).__name__})")
+    token = (p.stdout or "").strip()
+    if p.returncode != 0 or not token:
+        raise SystemExit(f"the AWS CLI did not make a DSQL token (exit code {p.returncode}); its output is not shown")
+    return token
+
+
+def dsql_secrets(host: str, token: str) -> list[str]:
+    """What to redact for DSQL: the token, the host, the cluster id (first label of the host) and the access key id
+    that the signed token carries in X-Amz-Credential."""
+    secrets = [token, host, host.split(".")[0]]
+    m = re.search(r"X-Amz-Credential=([A-Z0-9]{16,})", token)
+    if m:
+        secrets.append(m.group(1))
+    return secrets
 
 
 class Target:
@@ -77,13 +106,16 @@ class Target:
             self.docker_args = ["--network", NETWORK]
             self.env = {"PGHOST": LOCAL_CONTAINERS[name], "PGPORT": "5432", "PGUSER": "postgres",
                         "PGDATABASE": "postgres"}
-        elif name == "tidb":
+        elif name in ("tidb", "dsql"):
             # postgres:17.12 has no CA bundle, so sslrootcert=system cannot work inside it.
             # Mount a CA bundle from the host, read-only (by default the one that ships with Git for Windows).
             if not os.path.isfile(CA_BUNDLE):
                 raise SystemExit(f"CA bundle not found: {CA_BUNDLE}. Set PGCOMPAT_CA_BUNDLE (environment or .env) "
                                  "to a PEM file of public CA certificates, e.g. /etc/ssl/certs/ca-certificates.crt")
             self.docker_args = ["-v", f"{CA_BUNDLE}:/certs/ca-bundle.crt:ro"]
+            if name == "dsql":
+                self._dsql()
+                return
             host = _user_env("TIDBPG_HOST")
             user = _user_env("TIDBPG_USER")
             password = _user_env("TIDBPG_PASSWORD")
@@ -104,7 +136,25 @@ class Target:
                 if len(part) >= 4:
                     self.secrets.append(part)
         else:
-            raise SystemExit(f"unknown target {name!r} (pg17, pg18 or tidb)")
+            raise SystemExit(f"unknown target {name!r} (pg17, pg18, tidb or dsql)")
+
+    def _dsql(self) -> None:
+        names = ("DSQLPG_HOST", "DSQLPG_REGION", "DSQLPG_AWS_PROFILE")
+        host, region, profile = (_user_env(n) for n in names)
+        missing = [n for n, v in zip(names, (host, region, profile)) if not v]
+        if missing:
+            raise SystemExit("missing user environment variables: " + ", ".join(missing))
+        token = dsql_token(host, region, profile)
+        self.env = {
+            "PGHOST": host,
+            "PGPORT": "5432",
+            "PGUSER": "admin",
+            "PGPASSWORD": token,
+            "PGDATABASE": "postgres",
+            "PGSSLMODE": "verify-full",
+            "PGSSLROOTCERT": "/certs/ca-bundle.crt",
+        }
+        self.secrets = dsql_secrets(host, token)
 
     def psql_cmd(self, appname: str, psql: str = PSQL, container: str | None = None) -> list[str]:
         names = list(self.env) + ["PGAPPNAME"]
@@ -124,7 +174,7 @@ class Target:
     def redact(self, text: str) -> str:
         for s in sorted(self.secrets, key=len, reverse=True):
             text = text.replace(s, "<redacted>")
-        if self.name == "tidb":
+        if self.name in ("tidb", "dsql"):
             text = redact_ipv4(text)
         return text
 

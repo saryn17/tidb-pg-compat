@@ -1,10 +1,12 @@
-"""Self-test for harness/run_two.py against the local pg17 container only.
+"""Self-test for the harness against the local pg17 and pg18 containers only. It never connects to TiDB or DSQL.
 
   python -I harness/selftest.py
 
 1. Broken inputs must fail with exit code 1 and the expected reason.
 2. A three-session scenario must pass.
 3. Scenarios from round 1 must give the same steps as the round 1 logs (SQL, output, waited, completed).
+4 to 7. The ready check, run_single and run_dump fail when they should.
+8. The dsql target, with fake settings and a fake token: what is redacted, and how a failure stops.
 """
 import glob
 import json
@@ -129,6 +131,65 @@ check("run_dump setup error -> exit 1", code == 1, f"exit {code}")
 check("run_dump setup error -> reason", "1 setup: an ERROR line in the output" in err, err.strip())
 check("run_dump setup error -> other stages ok", "2a" not in err and "3b" not in err and "4 cleanup" not in err,
       err.strip())
+
+# 8. dsql, without a connection or the AWS CLI: what gets redacted, where the token goes, and how a failure stops
+import common  # noqa: E402
+
+fake_cid = "abcdefghijklmnopqrstuvwxyz"
+fake_host = f"{fake_cid}.dsql.us-east-1.on.aws"
+fake_key = "AKIAFAKEFAKEFAKE1234"
+fake_token = (f"{fake_host}/?Action=DbConnectAdmin&X-Amz-Algorithm=AWS4-HMAC-SHA256"
+              f"&X-Amz-Credential={fake_key}%2F20261205%2Fus-east-1%2Fdsql%2Faws4_request&X-Amz-Signature=0123abcd")
+fake_settings = {"DSQLPG_HOST": fake_host, "DSQLPG_REGION": "us-east-1", "DSQLPG_AWS_PROFILE": "p"}
+orig_env, orig_tok = common._user_env, common.dsql_token
+token_calls = []
+try:
+    common._user_env = fake_settings.get
+    common.dsql_token = lambda host, region, profile: token_calls.append(host) or fake_token
+    t = Target("dsql")
+    red = t.redact(f"password {fake_token}\nhost {fake_host}\ncluster {fake_cid}\nkey {fake_key}\naddr 10.1.2.3\n")
+    check("dsql redact -> nothing left",
+          not any(s in red for s in (fake_cid, fake_key, "X-Amz-Signature", "10.1.2.3")), red)
+    check("dsql redact -> each value marked", red.count("<redacted>") == 4 and "<ip>" in red, red)
+    check("dsql env -> admin, token as password", t.env["PGUSER"] == "admin" and t.env["PGPASSWORD"] == fake_token,
+          str({k: v for k, v in t.env.items() if k != "PGPASSWORD"}))
+    check("dsql token -> not on the docker command line", fake_token not in " ".join(t.psql_cmd("x")))
+    common._user_env = lambda n: None if n == "DSQLPG_AWS_PROFILE" else fake_settings.get(n)
+    token_calls.clear()
+    try:
+        Target("dsql")
+        msg = "no SystemExit"
+    except SystemExit as e:
+        msg = str(e)
+    check("dsql missing setting -> stops", msg == "missing user environment variables: DSQLPG_AWS_PROFILE", msg)
+    check("dsql missing setting -> AWS CLI not run", not token_calls, str(token_calls))
+finally:
+    common._user_env, common.dsql_token = orig_env, orig_tok
+
+
+class FailedCli:
+    returncode, stdout = 255, ""
+    stderr = "An error occurred (AccessDenied): User: arn:aws:iam::123456789012:user/x is not authorized"
+
+
+def run_failed(*a, **k):
+    return FailedCli
+
+
+def run_missing(*a, **k):
+    raise FileNotFoundError("aws")
+
+
+for label, runner, want in (
+        ("exit 255", run_failed, "(exit code 255); its output is not shown"),
+        ("no aws", run_missing, "could not run the AWS CLI to make a DSQL token (FileNotFoundError)")):
+    try:
+        common.dsql_token(fake_host, "us-east-1", "p", runner=runner)
+        msg = "no SystemExit"
+    except SystemExit as e:
+        msg = str(e)
+    check(f"dsql token {label} -> stops", want in msg, msg)
+    check(f"dsql token {label} -> CLI output not shown", "123456789012" not in msg and "AccessDenied" not in msg, msg)
 
 print(f"\n{len(fails)} failed" + (": " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
