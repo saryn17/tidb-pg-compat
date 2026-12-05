@@ -1,0 +1,20 @@
+# r5_dsql_cleanup (sql/r5_dsql_cleanup.sql)
+# target: dsql
+# run at: 2026-12-05 16:19:38 JST (2026-12-05T07:19:38Z)
+# server: 160016 | PostgreSQL 16
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- Round 5, after the scenarios: drop the tables that the scenarios made on Aurora DSQL, then list what is left.
+DROP TABLE IF EXISTS t_lock;
+DROP TABLE
+DROP TABLE IF EXISTS accounts;
+DROP TABLE
+DROP TABLE IF EXISTS r2_items;
+DROP TABLE
+SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1;
+ table_name 
+------------
+(0 rows)
+
+
+# psql exit code: 0

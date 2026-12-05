@@ -1,0 +1,58 @@
+# r2-version REPEATABLE READ run 2/3
+# target: dsql
+# run at: 2026-12-05 16:19:07 JST (2026-12-05T07:19:07Z)
+# server: 160016 | PostgreSQL 16
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-version / REPEATABLE READ  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   2.174s, done   2.376s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   2.376s, done   2.568s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  3 A  [sent   2.568s, done   2.773s]
+        | SELECT qty, version FROM r2_items WHERE id = 1;
+        |  qty | version 
+        | -----+---------
+        |    1 |       0
+        | (1 row)
+        | 
+step  4 B  [sent   2.773s, done   2.987s]
+        | SELECT qty, version FROM r2_items WHERE id = 1;
+        |  qty | version 
+        | -----+---------
+        |    1 |       0
+        | (1 row)
+        | 
+step  5 A  [sent   2.987s, done   3.189s]
+        | UPDATE r2_items SET qty = 5, version = version + 1 WHERE id = 1 AND version = 0;
+        | UPDATE 1
+step  6 A  [sent   3.189s, done   3.401s]
+        | COMMIT;
+        | COMMIT
+step  7 B  [sent   3.401s, done   3.601s]
+        | UPDATE r2_items SET qty = 7, version = version + 1 WHERE id = 1 AND version = 0;
+        | UPDATE 1
+step  8 B  [sent   3.601s, done   3.799s]
+        | COMMIT;
+        | ERROR:  40001: change conflicts with another transaction (OC000)
+step  9 A  [sent   3.799s, done   4.001s]
+        | SELECT qty, version FROM r2_items WHERE id = 1;
+        |  qty | version 
+        | -----+---------
+        |    5 |       1
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS r2_items;
+DROP TABLE
+CREATE TABLE r2_items (id INT PRIMARY KEY, qty INT NOT NULL, version INT NOT NULL);
+CREATE TABLE
+INSERT INTO r2_items VALUES (1, 1, 0);
+INSERT 0 1
+
+# psql exit code: 0

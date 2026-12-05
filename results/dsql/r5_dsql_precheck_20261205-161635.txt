@@ -1,0 +1,44 @@
+# r5_dsql_precheck (sql/r5_dsql_precheck.sql)
+# target: dsql
+# run at: 2026-12-05 16:16:33 JST (2026-12-05T07:16:33Z)
+# server: 160016 | PostgreSQL 16
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- Round 5, before the scenarios: does Aurora DSQL accept the BEGIN that the scenarios use?
+-- If a BEGIN fails, the next SELECT runs on its own (autocommit) and still returns its row,
+-- so judge each level by the BEGIN line, not by the row.
+SELECT version();
+    version    
+---------------
+ PostgreSQL 16
+(1 row)
+
+SHOW transaction_isolation;
+ transaction_isolation 
+-----------------------
+ repeatable read
+(1 row)
+
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+BEGIN
+SELECT 1 AS rr_ok;
+ rr_ok 
+-------
+     1
+(1 row)
+
+COMMIT;
+COMMIT
+BEGIN ISOLATION LEVEL READ COMMITTED;
+ERROR:  0A000: Unsupported isolation level: READ COMMITTED
+SELECT 1 AS rc_ok;
+ rc_ok 
+-------
+     1
+(1 row)
+
+COMMIT;
+WARNING:  25P01: there is no transaction in progress
+COMMIT
+
+# psql exit code: 0

@@ -1,0 +1,60 @@
+# r2-cx-c-lock REPEATABLE READ run 3/3
+# target: dsql
+# run at: 2026-12-05 16:18:10 JST (2026-12-05T07:18:10Z)
+# server: 160016 | PostgreSQL 16
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+## r2-cx-c-lock / REPEATABLE READ  (wait threshold 5.0s)
+## not in the brief; step numbers are harness/scenarios.py's own; times are seconds since all sessions started
+
+step  1 A  [sent   2.364s, done   2.564s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  2 B  [sent   2.564s, done   2.767s]
+        | BEGIN ISOLATION LEVEL REPEATABLE READ;
+        | BEGIN
+step  3 A  [sent   2.767s, done   2.971s]
+        | UPDATE t_lock SET v = 1 WHERE id = 1;
+        | UPDATE 1
+step  4 B  [sent   2.971s, done   3.193s]
+        | SELECT id, v FROM t_lock WHERE id = 1 FOR UPDATE;
+        |  id | v 
+        | ----+---
+        |   1 | 0
+        | (1 row)
+        | 
+step  5 A  [sent   3.193s, done   3.405s]
+        | COMMIT;
+        | COMMIT
+step  6 B  (record) nothing was waiting (the earlier step had already finished)
+step  7 C  [sent   3.405s, done   3.626s]
+        | UPDATE t_lock SET v = v + 100 WHERE id = 1;
+        | UPDATE 1
+step  8 B  [sent   3.626s, done   3.825s]
+        | SELECT id, v FROM t_lock;
+        |  id | v 
+        | ----+---
+        |   1 | 0
+        | (1 row)
+        | 
+step  9 B  [sent   3.825s, done   4.028s]
+        | COMMIT;
+        | ERROR:  40001: change conflicts with another transaction (OC000)
+step 10 C  (record) nothing was waiting (the earlier step had already finished)
+step 11 A  [sent   4.028s, done   4.226s]
+        | SELECT id, v FROM t_lock;
+        |  id |  v  
+        | ----+-----
+        |   1 | 101
+        | (1 row)
+        | 
+
+## prep
+DROP TABLE IF EXISTS t_lock;
+DROP TABLE
+CREATE TABLE t_lock (id INT PRIMARY KEY, v INT NOT NULL);
+CREATE TABLE
+INSERT INTO t_lock VALUES (1, 0);
+INSERT 0 1
+
+# psql exit code: 0
