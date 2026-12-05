@@ -1,10 +1,12 @@
 # 検証結果（第2ラウンド）: PostgreSQL 17.12・18.7 と PostgreSQL 互換 TiDB Cloud Starter
 
-第2ラウンドの指示書に沿って流した実験の記録。形式は第1ラウンドの [RESULTS.md](RESULTS.md) と同じで、ログの抜粋はすべて `results/` のファイルから機械的に埋め込んでいる。「3回一致」と「PostgreSQL 17 と一致」の判定も、生成のときに機械で照合した。ログの本数（TiDB は3本）と、ログの末尾の終了コード（失敗することを確かめる実験はその値、ほかは0）も照合する。どれかが成り立たなければ生成が止まるので、この文書に一致と書いてある箇所は照合を通っている。
+[English](ROUND2-RESULTS.md) | **日本語**
 
-差分の一覧と危険度は [FINDINGS.md](FINDINGS.md)、アプリから見た影響は [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md)、公式ドキュメントとの照合は [FACTCHECK.md](FACTCHECK.md) の表F、計画は [PLAN.md](PLAN.md) にある。
+第2ラウンドの指示書に沿って流した実験の記録。形式は第1ラウンドの [RESULTS.md](RESULTS.ja.md) と同じで、ログの抜粋はすべて `results/` のファイルから機械的に埋め込んでいる。「3回一致」と「PostgreSQL 17 と一致」の判定も、生成のときに機械で照合した。ログの本数（TiDB は3本）と、ログの末尾の終了コード（失敗することを確かめる実験はその値、ほかは0）も照合する。どれかが成り立たなければ生成が止まるので、この文書に一致と書いてある箇所は照合を通っている。
 
-第2ラウンド、第3ラウンド、第4ラウンドの成果物への監査（どれも 2026-12-04）を受けて、この文書の一部を直して生成し直した。直した箇所は末尾の「訂正の記録」にある。監査を受けて足した実測は [ROUND3-RESULTS.md](ROUND3-RESULTS.md) と [ROUND4-RESULTS.md](ROUND4-RESULTS.md) にあり、記事と報告に使う主な主張（No. 2、11、12、シナリオ1・3）の期待値（SQLSTATE、行、コマンドタグ、最終状態）も、そこで生成のときに機械で確かめている。
+差分の一覧と危険度は [FINDINGS.md](FINDINGS.ja.md)、アプリから見た影響は [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)、公式ドキュメントとの照合は [FACTCHECK.md](FACTCHECK.md) の表F、計画は [PLAN.md](PLAN.md) にある。
+
+第2ラウンド、第3ラウンド、第4ラウンドの成果物への監査（どれも 2026-12-04）を受けて、この文書の一部を直して生成し直した。直した箇所は末尾の「訂正の記録」にある。監査を受けて足した実測は [ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md) と [ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md) にあり、記事と報告に使う主な主張（No. 2、11、12、シナリオ1・3）の期待値（SQLSTATE、行、コマンドタグ、最終状態）も、そこで生成のときに機械で確かめている。
 
 ## 環境
 
@@ -88,7 +90,7 @@ SELECT version(); SHOW server_version; SHOW default_transaction_isolation;
 | `mr-forupdate-nowrite_RR` | [mr-forupdate-nowrite_RR_run1_20261203-172834.txt](results/pg17/mr-forupdate-nowrite_RR_run1_20261203-172834.txt) | [mr-forupdate-nowrite_RR_run1_20261203-181549.txt](results/pg18/mr-forupdate-nowrite_RR_run1_20261203-181549.txt) | LOCATION 行を除いて一致（機械で照合） |
 | `case3_check` | [case3_check_20261203-165933.txt](results/pg17/case3_check_20261203-165933.txt) | [case3_check_20261203-181413.txt](results/pg18/case3_check_20261203-181413.txt) | 違う（下） |
 
-Case 3 では、PostgreSQL 18 が NOT NULL を制約として記録する。`pg_constraint` に `products_id_not_null`（contype `n`、定義 `NOT NULL id`）の行が増え、`information_schema` の NOT NULL の行の名前が `2200_..._not_null` から `products_id_not_null` の形に変わる。TiDB は `pg_constraint` に同じ名前の行（定義は `NOT NULL`）を持つが、`information_schema` には NOT NULL の行を出さない。TiDB の Case 3 の出力は [RESULTS.md](RESULTS.md) の Case 3 にある。
+Case 3 では、PostgreSQL 18 が NOT NULL を制約として記録する。`pg_constraint` に `products_id_not_null`（contype `n`、定義 `NOT NULL id`）の行が増え、`information_schema` の NOT NULL の行の名前が `2200_..._not_null` から `products_id_not_null` の形に変わる。TiDB は `pg_constraint` に同じ名前の行（定義は `NOT NULL`）を持つが、`information_schema` には NOT NULL の行を出さない。TiDB の Case 3 の出力は [RESULTS.md](RESULTS.ja.md) の Case 3 にある。
 
 PostgreSQL 18.7（[case3_check_20261203-181413.txt](results/pg18/case3_check_20261203-181413.txt)）:
 
@@ -4775,7 +4777,7 @@ INSERT 0 1
 
 ### 業務の形（3.2、②）
 
-指示書 §4.3 のシナリオの種を、データベースの応答だけで組んだもの。アプリの動きは [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md) に書いた。
+指示書 §4.3 のシナリオの種を、データベースの応答だけで組んだもの。アプリの動きは [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md) に書いた。
 
 ### `r2-stock`
 
@@ -5774,7 +5776,7 @@ INSERT 0 3
 | 項目 | 内容 |
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 18:28:00 JST (2026-12-03T09:28:00Z) / TiDB 2026-12-03 19:05:19 JST (2026-12-03T10:05:19Z) |
-| PostgreSQL 17 と TiDB | PostgreSQL は B の `SKIP LOCKED` の読み取りで `40001`。TiDB は終わったジョブ1を返し、COMMIT で `40001`。監査で、B がジョブを取る前に件数を読む前提がやや作為的だと指摘を受け、第3ラウンドで、1つのトランザクションで2件を続けて処理する形（`r3-queue-batch`）に変えて流し直した。同じ違いが出た（[ROUND3-RESULTS.md](ROUND3-RESULTS.md)） |
+| PostgreSQL 17 と TiDB | PostgreSQL は B の `SKIP LOCKED` の読み取りで `40001`。TiDB は終わったジョブ1を返し、COMMIT で `40001`。監査で、B がジョブを取る前に件数を読む前提がやや作為的だと指摘を受け、第3ラウンドで、1つのトランザクションで2件を続けて処理する形（`r3-queue-batch`）に変えて流し直した。同じ違いが出た（[ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)） |
 | TiDB の再現 | 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/r2-queue-stale_RR_run1_20261203-190530.txt`、`results/tidb/r2-queue-stale_RR_run2_20261203-190541.txt`、`results/tidb/r2-queue-stale_RR_run3_20261203-190551.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合） |
 
@@ -8300,7 +8302,7 @@ SELECT current_setting('search_path');
 
 ## ②: Spring Boot のアプリ（`apps/spring-jpa`）
 
-指示書 §4.2 のアプリ。シナリオ2（@Version）、5（制約名）、6（起動時のマイグレーション）、8（例外の握りつぶし）、COMMIT 時の 40001 の例外と再試行、ENUM の抽出を、1回の起動で順に流す。結果の読み方は [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md)。
+指示書 §4.2 のアプリ。シナリオ2（@Version）、5（制約名）、6（起動時のマイグレーション）、8（例外の握りつぶし）、COMMIT 時の 40001 の例外と再試行、ENUM の抽出を、1回の起動で順に流す。結果の読み方は [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)。
 
 ### 設定を足さずに起動
 
@@ -11474,7 +11476,7 @@ DROP TABLE
 
 JVM の既定のタイムゾーンを Asia/Tokyo にして接続した。接続直後の `SHOW TimeZone` は、PostgreSQL が JVM と同じ `Asia/Tokyo`（サーバーの既定は `Etc/UTC`）、TiDB は `UTC`。東京の 12:00 のつもりの値を5つの方法で timestamptz の列に入れ、もう1行には `LOCALTIMESTAMP` を入れた。
 
-PostgreSQL は `setString` を `42804` で拒否し、残りの4つは 1796266800。TiDB は `setTimestamp` と `setObject(OffsetDateTime)` が 1796266800、`setObject(LocalDateTime)`、`setString`、SQL 文に書いたリテラルの3つが 1796299200（9時間後）で、エラーは出ない。TiDB のセッションは UTC だった。この実験だけでは、3つのずれがセッションのタイムゾーンの違いによるのか、オフセットの無い入力の扱い（上の `r2_probe_tz`）によるのかを分けられない。第3ラウンドと第4ラウンドで、セッションを Asia/Tokyo にしても同じ3つが9時間ずれたので（[ROUND3-RESULTS.md](ROUND3-RESULTS.md)、[ROUND4-RESULTS.md](ROUND4-RESULTS.md)）、このずれはセッションのタイムゾーンを合わせても残る。`LOCALTIMESTAMP` の行は、両方とも `now()` との差が 0 時間。`t::text` は PostgreSQL が `2026-12-03 12:00:00+09`、TiDB は UTC の時刻をオフセット無しで返した。
+PostgreSQL は `setString` を `42804` で拒否し、残りの4つは 1796266800。TiDB は `setTimestamp` と `setObject(OffsetDateTime)` が 1796266800、`setObject(LocalDateTime)`、`setString`、SQL 文に書いたリテラルの3つが 1796299200（9時間後）で、エラーは出ない。TiDB のセッションは UTC だった。この実験だけでは、3つのずれがセッションのタイムゾーンの違いによるのか、オフセットの無い入力の扱い（上の `r2_probe_tz`）によるのかを分けられない。第3ラウンドと第4ラウンドで、セッションを Asia/Tokyo にしても同じ3つが9時間ずれたので（[ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)、[ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md)）、このずれはセッションのタイムゾーンを合わせても残る。`LOCALTIMESTAMP` の行は、両方とも `now()` との差が 0 時間。`t::text` は PostgreSQL が `2026-12-03 12:00:00+09`、TiDB は UTC の時刻をオフセット無しで返した。
 
 | 項目 | 内容 |
 |---|---|
@@ -15201,7 +15203,7 @@ ORDER BY constraint_name;
 
 ## 訂正の記録
 
-2026-12-04、第2ラウンドの監査を受けて直した（指摘ごとの対応は [FINDINGS.md](FINDINGS.md) の末尾）。
+2026-12-04、第2ラウンドの監査を受けて直した（指摘ごとの対応は [FINDINGS.md](FINDINGS.ja.md) の末尾）。
 
 - 並列実験の回数は PostgreSQL と比べる数字ではないと、一覧と並列実験の節に足した（M-03）
 - 採番の結論を「2セッション・少数回の範囲では同じ」に限定した（M-18）

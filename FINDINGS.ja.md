@@ -1,6 +1,8 @@
 # 差分一覧: PostgreSQL と PostgreSQL 互換 TiDB Cloud Starter
 
-第1ラウンド（[RESULTS.md](RESULTS.md)）、第2ラウンド（[ROUND2-RESULTS.md](ROUND2-RESULTS.md)、[PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md)）、第2ラウンドの監査を受けて足した第3ラウンド（[ROUND3-RESULTS.md](ROUND3-RESULTS.md)）、第3ラウンドの監査を受けて足した第4ラウンド（[ROUND4-RESULTS.md](ROUND4-RESULTS.md)）で見つけた、PostgreSQL と結果が違う点の一覧。最後に、3つのランキング、やらなかった項目、第2ラウンドと第3ラウンドの監査への対応を付けた。
+[English](FINDINGS.md) | **日本語**
+
+第1ラウンド（[RESULTS.md](RESULTS.ja.md)）、第2ラウンド（[ROUND2-RESULTS.md](ROUND2-RESULTS.ja.md)、[PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)）、第2ラウンドの監査を受けて足した第3ラウンド（[ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)）、第3ラウンドの監査を受けて足した第4ラウンド（[ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md)）で見つけた、PostgreSQL と結果が違う点の一覧。最後に、3つのランキング、やらなかった項目、第2ラウンドと第3ラウンドの監査への対応を付けた。
 
 ## 読み方
 
@@ -175,7 +177,7 @@ No. 3（NUMERIC の丸め、S）は、有効桁が29桁を超える値に限ら�
 
 ## 第3ラウンド監査への対応
 
-第3ラウンドの成果物への統合監査指摘書（2026-12-04）の F-01〜F-11 について、何をしたかを1行ずつ書いた。指摘は事実を確かめてから取り込んだ。追加の実測は [ROUND4-RESULTS.md](ROUND4-RESULTS.md) にある。
+第3ラウンドの成果物への統合監査指摘書（2026-12-04）の F-01〜F-11 について、何をしたかを1行ずつ書いた。指摘は事実を確かめてから取り込んだ。追加の実測は [ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md) にある。
 
 | ID | 対応 |
 |---|---|

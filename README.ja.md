@@ -19,13 +19,13 @@ TiDB の実験は3回ずつ流しました。
 
 | ファイル | 中身 |
 |---|---|
-| [FINDINGS.md](FINDINGS.md) | 見つけた差分の一覧。危険度、公式ドキュメントの記載、ログへのリンク付き |
-| [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md) | アプリから見て何が変わるか。シナリオごと |
-| [RESULTS.md](RESULTS.md)、[ROUND2](ROUND2-RESULTS.md)、[ROUND3](ROUND3-RESULTS.md)、[ROUND4](ROUND4-RESULTS.md) | PostgreSQL と TiDB の出力を並べたもの。ラウンドごとに1ページ |
+| [FINDINGS.md](FINDINGS.ja.md) | 見つけた差分の一覧。危険度、公式ドキュメントの記載、ログへのリンク付き |
+| [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md) | アプリから見て何が変わるか。シナリオごと |
+| [RESULTS.md](RESULTS.ja.md)、[ROUND2](ROUND2-RESULTS.ja.md)、[ROUND3](ROUND3-RESULTS.ja.md)、[ROUND4](ROUND4-RESULTS.ja.md) | PostgreSQL と TiDB の出力を並べたもの。ラウンドごとに1ページ |
 
 ## 主な発見
 
-アプリへの影響が大きい5つです。[FINDINGS.md](FINDINGS.md) の「実務危険度トップ5」から取りました。
+アプリへの影響が大きい5つです。[FINDINGS.md](FINDINGS.ja.md) の「実務危険度トップ5」から取りました。
 
 1. オフセットの無い日時を `timestamptz` にすると、セッションの TimeZone に関係なく UTC として保存されます。Asia/Tokyo のセッションで `'2026-12-03 12:00:00'` を入れると、東京の 21:00 になります。エラーは出ません（No. 2）
 2. `timestamptz` を `timestamp` に変換すると、UTC の壁時計になります。`DEFAULT CURRENT_TIMESTAMP` の `timestamp` の列には、Asia/Tokyo のセッションでも東京より9時間前の時刻が入ります（No. 45）

@@ -14,10 +14,10 @@ that damage:
   value     in all three logs, only the "c_local DEFAULT LOCALTIMESTAMP" lines of (i) and (ii) swapped; the
             "SHOW TimeZone" lines stay, so only a check of that value in its block can catch it
                                                                         -> "expectb:" ... "block (i)"
-Round 4 logs (results/tidb/r4_tz_jdbc_*.txt): ROUND4-RESULTS.md and the report drafts 03 and 04 (ja, en) get all
-five; report 01 gets the first four, as it makes no claim about the swapped value. Round 3 logs
-(results/tidb/r3_tz_jdbc_*.txt): ROUND3-RESULTS.md gets the first four; the value lines of its blocks are the same
-in (i) and (ii), so swapping them changes nothing.
+Round 4 logs (results/tidb/r4_tz_jdbc_*.txt): ROUND4-RESULTS.ja.md and the report drafts 03 and 04 (ja, en) get
+all five; report 01 gets the first four, as it makes no claim about the swapped value. Round 3 logs
+(results/tidb/r3_tz_jdbc_*.txt): ROUND3-RESULTS.ja.md gets the first four; the value lines of its blocks are the
+same in (i) and (ii), so swapping them changes nothing.
 The report drafts (reports/) and their templates (tools/reports/) are kept on the author's machine and are not in the
 published repository. Where tools/reports/ is absent, the report targets are skipped, and each skip is printed.
 Before the damaged runs, the undamaged copy must generate pages byte-identical to the ones in the repository, so a
@@ -39,8 +39,8 @@ REPORTS = [(f"tools/reports/{lang}/{name}.tpl.md", f"reports/{lang}/{name}.md", 
            for lang in ("ja", "en")
            for name, cases in (("01-tz-naive-input", FOUR), ("03-tz-to-timestamp", ALL),
                                ("04-jdbc-session-timezone", ALL))]
-TARGETS = [("results/tidb/r4_tz_jdbc_*.txt", [("tools/ROUND4.tpl.md", "ROUND4-RESULTS.md", ALL)] + REPORTS),
-           ("results/tidb/r3_tz_jdbc_*.txt", [("tools/ROUND3.tpl.md", "ROUND3-RESULTS.md", FOUR)])]
+TARGETS = [("results/tidb/r4_tz_jdbc_*.txt", [("tools/ROUND4.tpl.md", "ROUND4-RESULTS.ja.md", ALL)] + REPORTS),
+           ("results/tidb/r3_tz_jdbc_*.txt", [("tools/ROUND3.tpl.md", "ROUND3-RESULTS.ja.md", FOUR)])]
 EXPECT = {"number": [["same:", "differ"], ["expectb:", "block (i)"]], "exit": [["exit code:", "expected 0"]],
           "missing": [["same:", "expected 3"]], "swap": [["expectb:", "block (i)"]],
           "value": [["expectb:", "block (i)"]]}
