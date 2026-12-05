@@ -2,7 +2,7 @@
 
 [English](FINDINGS.md) | **日本語**
 
-第1ラウンド（[RESULTS.md](RESULTS.ja.md)）、第2ラウンド（[ROUND2-RESULTS.md](ROUND2-RESULTS.ja.md)、[PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)）、第2ラウンドの監査を受けて足した第3ラウンド（[ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)）、第3ラウンドの監査を受けて足した第4ラウンド（[ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md)）で見つけた、PostgreSQL と結果が違う点の一覧。最後に、3つのランキング、やらなかった項目、第2ラウンドと第3ラウンドの監査への対応を付けた。
+第1ラウンド（[RESULTS.md](RESULTS.ja.md)）、第2ラウンド（[ROUND2-RESULTS.md](ROUND2-RESULTS.ja.md)、[PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)）、第2ラウンドの監査を受けて足した第3ラウンド（[ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)）、第3ラウンドの監査を受けて足した第4ラウンド（[ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md)）で見つけた、PostgreSQL と結果が違う点の一覧。最後に、3つのランキング、やらなかった項目、第2、第3、第4ラウンドの監査への対応を付けた。
 
 ## 読み方
 
