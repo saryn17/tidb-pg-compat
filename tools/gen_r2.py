@@ -301,7 +301,8 @@ def _want_text(want):
 def _wants_text(wants, rels):
     """The WANTs of expect, expectl and expectb, as a list, with the number of logs checked."""
     if EN:
-        return "has " + ", ".join(_want_text(w) for w in wants) + f" (checked in {len(rels)} logs)"
+        logs = "1 log" if len(rels) == 1 else f"{len(rels)} logs"
+        return "has " + ", ".join(_want_text(w) for w in wants) + f" (checked in {logs})"
     return "、".join(_want_text(w) for w in wants) + f"（ログ{len(rels)}本で確認）"
 
 
@@ -385,7 +386,9 @@ def build(pattern):
     """{{build:GLOB}}: the TiDB build named in the '# server:' header line of every log matching GLOB.
     Stops when a log has no build or the logs name different builds."""
     b, n = _build(pattern)
-    return t(f"`{b}`（{n}本のログのヘッダーで機械確認）", f"`{b}` (checked by script in the headers of {n} logs)")
+    return t(f"`{b}`（{n}本のログのヘッダーで機械確認）",
+             f"`{b}` (checked by script in the header of 1 log)" if n == 1 else
+             f"`{b}` (checked by script in the headers of {n} logs)")
 
 
 def buildid(pattern):
