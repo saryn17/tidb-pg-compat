@@ -1,6 +1,11 @@
-"""Fill RESULTS.md from a template, taking every log excerpt straight from results/.
+"""Fill RESULTS.md (English) or RESULTS.ja.md (Japanese) from a template, taking every log excerpt straight from
+results/.
 
-  python -I gen_results.py <repo root> <template> <output>
+  python -I -X utf8 tools/gen_results.py . tools/RESULTS.en.tpl.md RESULTS.md
+  python -I -X utf8 tools/gen_results.py . tools/RESULTS.tpl.md RESULTS.ja.md
+
+The text that {{same}} writes is in English when the template's name ends with ".en.tpl.md", and in Japanese
+otherwise.
 
 Placeholders
   {{runat:REL}}   the "# run at:" value of a log
@@ -25,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import logcheck  # noqa: E402
 
 root, template, output = sys.argv[1:4]
+EN = os.path.basename(template).endswith(".en.tpl.md")
 
 
 def read(rel):
@@ -87,7 +93,7 @@ def same(arg):
     if pattern.endswith(".json"):
         ref = norm_two(rels[0])
         bad = [r for r in rels[1:] if norm_two(r) != ref]
-        what = "各手順の SQL・出力・待ちの有無"
+        what = "match in the SQL, output and waiting of every step" if EN else "各手順の SQL・出力・待ちの有無"
         names = [r[:-5] + ".txt" for r in rels]
         for t in names:
             read(t)  # the text log: its prep's psql exit code
@@ -95,10 +101,15 @@ def same(arg):
         ref = norm_single(rels[0])
         bad = [r for r in rels[1:] if norm_single(r) != ref]
         skipped = any(SKIP.match(l) for r in rels for l in body(r).splitlines())
-        what = "出力（「存在しないので飛ばす」の NOTICE を除く）" if skipped else "出力"
+        if EN:
+            what = "give the same output" + (' (apart from the "does not exist, skipping" NOTICE)' if skipped else "")
+        else:
+            what = "出力（「存在しないので飛ばす」の NOTICE を除く）" if skipped else "出力"
         names = rels
     if bad:
         raise SystemExit(f"same: {bad} differ from {rels[0]}")
+    if EN:
+        return f"{len(names)} runs {what}: " + ", ".join(f"`{n}`" for n in names)
     listed = "、".join(f"`{n}`" for n in names)
     return f"{len(names)}回の{what}が一致: {listed}"
 

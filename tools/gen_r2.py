@@ -1,9 +1,12 @@
-"""Fill ROUND2-RESULTS.md, ROUND3-RESULTS.md, ROUND4-RESULTS.md or a report draft in reports/ from a template,
-taking every log excerpt straight from results/.
+"""Fill ROUND2-RESULTS.md, ROUND3-RESULTS.md, ROUND4-RESULTS.md (English), their Japanese versions *.ja.md, or a
+report draft in reports/ from a template, taking every log excerpt straight from results/.
 
-  python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.md
-  python -I -X utf8 tools/gen_r2.py . tools/ROUND3.tpl.md ROUND3-RESULTS.md
-  python -I -X utf8 tools/gen_r2.py . tools/ROUND4.tpl.md ROUND4-RESULTS.md
+  python -I -X utf8 tools/gen_r2.py . tools/ROUND2.en.tpl.md ROUND2-RESULTS.md
+  python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.ja.md
+  (the same for ROUND3 and ROUND4)
+
+The text that placeholders write (run counts, "the same apart from LOCATION lines", the expected lines, the table of
+parallel runs) is in English when the template's name ends with ".en.tpl.md", and in Japanese otherwise.
 
 Placeholders (REL is a path relative to the repo root)
   {{runat:REL}}      the "# run at:" value of a log
@@ -53,6 +56,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import logcheck  # noqa: E402
 
 root, template, output = sys.argv[1:4]
+EN = os.path.basename(template).endswith(".en.tpl.md")
+
+
+def t(ja, en):
+    """The Japanese or the English wording of a placeholder's text, by the template's language."""
+    return en if EN else ja
+
+
+SEP = t("、", ", ")
 
 
 def read(rel):
@@ -130,25 +142,28 @@ def same(arg):
         vals = [norm_two(r) for r in rels]
         if any(v[0] != "ok" for v in vals):
             raise SystemExit(f"same: a run of {pattern} is not ok")
-        what = "各手順の SQL・出力・待ちの有無"
+        what = t("各手順の SQL・出力・待ちの有無", "match in the SQL, output and waiting of every step")
         names = [r[:-5] + ".txt" for r in rels]
-        for t in names:
-            read(t)  # the text log: its prep's psql exit code
+        for name in names:
+            read(name)  # the text log: its prep's psql exit code
     else:
         vals = [norm_single(r) for r in rels]
         body_lines = [l for r in rels for l in strip_header(read(r))]
         dropped = []
         if any(SKIP.match(l) for l in body_lines):
-            dropped.append("「存在しないので飛ばす」の NOTICE 行")
+            dropped.append(t("「存在しないので飛ばす」の NOTICE 行", 'the "does not exist, skipping" NOTICE lines'))
         if any(RESTRICT.match(l) for l in body_lines):
-            dropped.append("pg_dump が毎回変える `\\restrict` の鍵")
-        what = f"出力（{'、'.join(dropped)}を除く）" if dropped else "出力"
+            dropped.append(t("pg_dump が毎回変える `\\restrict` の鍵", "the `\\restrict` key that pg_dump changes on every run"))
+        if EN:
+            what = "give the same output" + (f" (apart from {' and '.join(dropped)})" if dropped else "")
+        else:
+            what = f"出力（{'、'.join(dropped)}を除く）" if dropped else "出力"
         names = rels
     bad = [r for r, v in zip(rels[1:], vals[1:]) if v != vals[0]]
     if bad:
         raise SystemExit(f"same: {bad} differ from {rels[0]}")
-    listed = "、".join(f"`{n}`" for n in names)
-    return f"{len(names)}回の{what}が一致: {listed}"
+    listed = SEP.join(f"`{n}`" for n in names)
+    return t(f"{len(names)}回の{what}が一致: {listed}", f"{len(names)} runs {what}: {listed}")
 
 
 def eq(arg):
@@ -159,7 +174,7 @@ def eq(arg):
         va, vb = norm_single(a, True), norm_single(b, True)
     if va != vb:
         raise SystemExit(f"eq: {a} and {b} differ")
-    return "LOCATION 行を除いて一致（機械で照合）"
+    return t("LOCATION 行を除いて一致（機械で照合）", "The same apart from LOCATION lines (checked by script)")
 
 
 def eqj(arg):
@@ -170,11 +185,13 @@ def eqj(arg):
     vb = [l for l in norm_single(b, True) if not jdk.match(l)]
     if va != vb:
         raise SystemExit(f"eqj: {a} and {b} differ")
-    return "LOCATION 行と、JDK のバージョン表示（第1ラウンドの実行器は本文に出していた）を除いて一致（機械で照合）"
+    return t("LOCATION 行と、JDK のバージョン表示（第1ラウンドの実行器は本文に出していた）を除いて一致（機械で照合）",
+             "The same apart from LOCATION lines and the JDK version, which the round 1 runner printed in the body "
+             "(checked by script)")
 
 
 def par(arg):
-    rows = ["| 対象 | ログ | 結果の種類と回数 | 検算 |", "|---|---|---|---|"]
+    rows = [t("| 対象 | ログ | 結果の種類と回数 | 検算 |", "| Target | Log | Outcomes and counts | Check |"), "|---|---|---|---|"]
     for rel in arg.split(","):
         rel = rel.strip()
         target = rel.split("/")[1]
@@ -193,7 +210,8 @@ def par(arg):
             raise SystemExit(f"par: {rel} check line is {check}")
         final = [l.strip() for l in lines if l.strip().startswith("final ")]
         name = os.path.basename(rel)
-        rows.append(f"| {target} | [{name}]({rel}) | {'、'.join(counts)}。{'、'.join(final)} | {check[0][len('check: '):]} |")
+        rows.append(f"| {target} | [{name}]({rel}) | {SEP.join(counts)}{t('。', '; ')}{SEP.join(final)} | "
+                    f"{check[0][len('check: '):]} |")
     return "\n".join(rows)
 
 
@@ -228,14 +246,18 @@ def ssame(arg):
     bad = [r for r, v in zip(rels[1:], vals[1:]) if v != vals[0]]
     if bad:
         raise SystemExit(f"ssame: {bad} differ from {rels[0]}")
-    return f"{len(rels)}回の出力（時刻、起動時間、スタックトレースの行を除く）が一致: " + "、".join(f"`{r}`" for r in rels)
+    return t(f"{len(rels)}回の出力（時刻、起動時間、スタックトレースの行を除く）が一致: ",
+             f"{len(rels)} runs give the same output (apart from timestamps, startup times and stack-trace lines): "
+             ) + SEP.join(f"`{r}`" for r in rels)
 
 
 def seq(arg):
     a, b = arg.split("|")
     if spring_norm(a) != spring_norm(b):
         raise SystemExit(f"seq: {a} and {b} differ")
-    return "時刻、起動時間、スタックトレースの行、サーバーのバージョン番号を除いて一致（機械で照合）"
+    return t("時刻、起動時間、スタックトレースの行、サーバーのバージョン番号を除いて一致（機械で照合）",
+             "The same apart from timestamps, startup times, stack-trace lines and the server version number "
+             "(checked by script)")
 
 
 def _match(line, text):
@@ -255,14 +277,32 @@ def _want(lines, want):
 
 
 def _want_text(want):
-    def code(t):
-        return f"`{t[1:]}` という行" if t.startswith("=") else f"`{t}` を含む行"
+    if EN:
+        def lines(x, many=False):
+            s = "lines" if many else "line"
+            return f"{s} `{x[1:]}`" if x.startswith("=") else f"{s} containing `{x}`"
+        if want.startswith("!"):
+            return f"no {lines(want[1:])}"
+        m = re.match(r"#(\d+) (.+)$", want)
+        if m:
+            return f"exactly {m.group(1)} {lines(m.group(2), m.group(1) != '1')}"
+        return f"a {lines(want)}"
+
+    def code(x):
+        return f"`{x[1:]}` という行" if x.startswith("=") else f"`{x}` を含む行"
     if want.startswith("!"):
         return f"{code(want[1:])}が無い"
     m = re.match(r"#(\d+) (.+)$", want)
     if m:
         return f"{code(m.group(2))}がちょうど{m.group(1)}行"
     return f"{code(want)}がある"
+
+
+def _wants_text(wants, rels):
+    """The WANTs of expect, expectl and expectb, as a list, with the number of logs checked."""
+    if EN:
+        return "has " + ", ".join(_want_text(w) for w in wants) + f" (checked in {len(rels)} logs)"
+    return "、".join(_want_text(w) for w in wants) + f"（ログ{len(rels)}本で確認）"
 
 
 def _files(pattern, what):
@@ -285,7 +325,7 @@ def expect(arg):
         for w in wants:
             if not _want(recs[0]["output"], w):
                 raise SystemExit(f"expect: {rel} step {n}: not as expected: {w!r}")
-    return f"手順{n}の出力に " + "、".join(_want_text(w) for w in wants) + f"（ログ{len(rels)}本で確認）"
+    return t(f"手順{n}の出力に ", f"the output of step {n} ") + _wants_text(wants, rels)
 
 
 def expectl(arg):
@@ -298,7 +338,7 @@ def expectl(arg):
         for w in wants:
             if not _want(lines, w):
                 raise SystemExit(f"expectl: {rel}: not as expected: {w!r}")
-    return "、".join(_want_text(w) for w in wants) + f"（ログ{len(rels)}本で確認）"
+    return t("", "the output ") + _wants_text(wants, rels)
 
 
 def _block(lines, label, rel):
@@ -323,7 +363,7 @@ def expectb(arg):
         for w in wants:
             if not _want(block, w):
                 raise SystemExit(f"expectb: {rel} block {label}: not as expected: {w!r}")
-    return f"{label} のブロックに、" + "、".join(_want_text(w) for w in wants) + f"（ログ{len(rels)}本で確認）"
+    return t(f"{label} のブロックに、", f"block {label} ") + _wants_text(wants, rels)
 
 
 def _build(pattern):
@@ -345,7 +385,7 @@ def build(pattern):
     """{{build:GLOB}}: the TiDB build named in the '# server:' header line of every log matching GLOB.
     Stops when a log has no build or the logs name different builds."""
     b, n = _build(pattern)
-    return f"`{b}`（{n}本のログのヘッダーで機械確認）"
+    return t(f"`{b}`（{n}本のログのヘッダーで機械確認）", f"`{b}` (checked by script in the headers of {n} logs)")
 
 
 def buildid(pattern):
