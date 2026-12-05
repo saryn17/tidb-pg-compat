@@ -2,7 +2,7 @@
 
 [English](ROUND2-RESULTS.md) | **日本語**
 
-第2ラウンドの指示書に沿って流した実験の記録。形式は第1ラウンドの [RESULTS.md](RESULTS.ja.md) と同じで、ログの抜粋はすべて `results/` のファイルから機械的に埋め込んでいる。「3回一致」と「PostgreSQL 17 と一致」の判定も、生成のときに機械で照合した。ログの本数（TiDB は3本）と、ログの末尾の終了コード（失敗することを確かめる実験はその値、ほかは0）も照合する。どれかが成り立たなければ生成が止まるので、この文書に一致と書いてある箇所は照合を通っている。
+第2ラウンドの指示書に沿って実行した実験の記録。形式は第1ラウンドの [RESULTS.md](RESULTS.ja.md) と同じで、ログの抜粋はすべて `results/` のファイルから機械的に埋め込んでいる。「3回一致」と「PostgreSQL 17 と一致」の判定も、生成のときに機械で照合した。ログの本数（TiDB は3本）と、ログの末尾の終了コード（失敗することを確かめる実験はその値、ほかは0）も照合する。どれかが成り立たなければ生成が止まるので、この文書に一致と書いてある箇所は照合を通っている。
 
 差分の一覧と危険度は [FINDINGS.md](FINDINGS.ja.md)、アプリから見た影響は [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)、公式ドキュメントとの照合は [FACTCHECK.md](FACTCHECK.md) の表F、計画は [PLAN.md](PLAN.md) にある。
 
@@ -55,16 +55,16 @@ SELECT version(); SHOW server_version; SHOW default_transaction_isolation;
 | 3.2 | 対照実験、ロックの種類、業務の形 | REPEATABLE READ で、ロックを取る読み取りと UPDATE がスナップショットの値で成功し、ON CONFLICT DO UPDATE はコミット済みの行の値で成功し、どれも COMMIT で 40001。PostgreSQL では成功する組み合わせが TiDB で失敗するものがある。`FOR KEY SHARE` が非キー列の更新を待つ。READ COMMITTED は `FOR KEY SHARE` 以外は同じ | No. 10〜14 |
 | 3.2 | 並列実験 | 自動コミットと READ COMMITTED は同じ。REPEATABLE READ は 40001 が COMMIT で出る。最終値は成功件数と一致。回数は PostgreSQL と比べる数字ではない（並列実験の節） | No. 12 |
 | 5.1 | トランザクション中のエラー | 失敗状態、SAVEPOINT、JDBC の commit() は同じ。トランザクション外の COMMIT で WARNING が出ない | No. 38 |
-| 5.2 | 受け付けるが効かない DDL | DEFERRABLE UNIQUE が、文の終わりや COMMIT まで検査を遅らせない。EXCLUDE と OVERRIDING SYSTEM VALUE が構文エラー。遅延外部キーと文単位トリガーは PostgreSQL と同じ（公式の記載とは違う）。行レベルセキュリティは PostgreSQL と同じ結果 | No. 17、22、23、33、34、40 |
+| 5.2 | 受け付けても指定どおりに動かない DDL | DEFERRABLE UNIQUE が、文の終わりや COMMIT まで検査を遅らせない。EXCLUDE と OVERRIDING SYSTEM VALUE が構文エラー。遅延外部キーと文単位トリガーは PostgreSQL と同じ（公式の記載とは違う）。行レベルセキュリティは PostgreSQL と同じ結果 | No. 17、22、23、33、34、40 |
 | ② | Spring Boot のアプリ | 設定なしでは Flyway が止まる。COMMIT 時の 40001 が DataSourceTransactionManager で再試行されない。pgJDBC の制約名が null | No. 15、16、21 |
-| P1 | ENUM、型、数値、日時、識別子、セッション、メタデータ、JDBC、pg_dump、採番、アドバイザリーロック | オフセットの無い日時を UTC として読み、timestamptz の文字列化も UTC でオフセット無し。JDBC の接続のセッションが UTC。NUMERIC は有効桁が約29桁で、超えると丸めるか `22P02`。ENUM の比較と関数、`to_char` の日時の書式、`to_date`、CHAR の空白、照合順序 `C`、既定のタイムアウト、JDBC の `getPrimaryKeys` などが違う。アドバイザリーロック、LISTEN／NOTIFY（同じセッション）、採番（2セッション・少数回の範囲）、`lock_timeout`、pg_dump から PostgreSQL への戻し、`ddl-auto=validate` は同じ | No. 2〜9、18〜20、24、26〜30、35、41〜44 |
-| 段階5 | 第1ラウンドの Case 1〜7 の流し直し | 第1ラウンドと同じ。Case 3 は、残したテーブルの CHECK 制約の分だけ `check_constraints` の行が増えた | なし |
+| P1 | ENUM、型、数値、日時、識別子、セッション、メタデータ、JDBC、pg_dump、採番、アドバイザリーロック | オフセットの無い日時を UTC として読み、timestamptz の文字列化も UTC でオフセット無し。JDBC の接続のセッションが UTC。NUMERIC は有効桁が約29桁で、超えると丸めるか `22P02`。ENUM の比較と関数、`to_char` の日時の書式、`to_date`、CHAR の空白、照合順序 `C`、既定のタイムアウト、JDBC の `getPrimaryKeys` などが違う。アドバイザリーロック、LISTEN／NOTIFY（同じセッション）、採番（2セッション・少数回の範囲）、`lock_timeout`、pg_dump で取ったダンプの PostgreSQL への復元、`ddl-auto=validate` は同じ | No. 2〜9、18〜20、24、26〜30、35、41〜44 |
+| 段階5 | 第1ラウンドの Case 1〜7 の再実行 | 第1ラウンドと同じ。Case 3 は、残したテーブルの CHECK 制約の分だけ `check_constraints` の行が増えた | なし |
 
 ---
 
 ## P0-1: 第1ラウンドの Case を PostgreSQL 18.7 で
 
-第1ラウンドの Case 1〜8 と追加確認を、PostgreSQL 18.7 で流した。PostgreSQL 17.12 の出力と、LOCATION の行（ソースの行番号が版で違う）を除いて照合した。違ったのは Case 3 だけ。
+第1ラウンドの Case 1〜8 と追加確認を、PostgreSQL 18.7 で実行した。PostgreSQL 17.12 の出力と、LOCATION の行（ソースの行番号がバージョンで違う）を除いて照合した。違ったのは Case 3 だけ。
 
 | Case | PostgreSQL 17 のログ | PostgreSQL 18 のログ | PostgreSQL 17 と 18 |
 |---|---|---|---|
@@ -1099,7 +1099,7 @@ setup done
 
 ## P0-3 と 3.2: 2セッションの実験
 
-2セッション（一部は3セッション）の実験。各シナリオを REPEATABLE READ と READ COMMITTED で流した。手順は `harness/scenarios.py` にあり、ログの各手順に送った SQL が入っている。表の「PostgreSQL 17 と TiDB」は、一致したものは照合の結果、違うものは違いの要約。
+2セッション（一部は3セッション）の実験。各シナリオを REPEATABLE READ と READ COMMITTED で実行した。手順は `harness/scenarios.py` にあり、ログの各手順に送った SQL が入っている。表の「PostgreSQL 17 と TiDB」は、一致したものは照合の結果、違うものは違いの要約。
 
 ### COMMIT の前にアプリに見えるもの（P0-3）
 
@@ -1531,7 +1531,7 @@ INSERT 0 1
 
 ### 対照実験（3.2）
 
-第1ラウンドの読み（TiDB は REPEATABLE READ のロック衝突を COMMIT で 40001 にする）を、条件を1つずつ変えて確かめた。レビュー2の提案した対照実験に、第3のセッション C を使うものを足した。
+第1ラウンドで立てた仮説（TiDB は REPEATABLE READ のロック衝突を COMMIT で 40001 にする）を、条件を1つずつ変えて確かめた。レビュー2が提案した対照実験に、第3のセッション C を使うものを足した。
 
 ### `r2-cx-plain`
 
@@ -2632,7 +2632,7 @@ INSERT 0 1
 
 ### `r2-cx-lock-other`
 
-Case 6 の読みの対照。B は bob だけをロックし、A は alice を変えてコミットし、B は bob を更新してコミットする。
+Case 6 の仮説の対照実験。B は bob だけをロックし、A は alice を変えてコミットし、B は bob を更新してコミットする。
 
 #### REPEATABLE READ
 
@@ -2749,7 +2749,7 @@ INSERT 0 2
 
 ### `r2-cx-lock-changed`
 
-Case 6 の読み。A が alice を変えてコミットした後で、B が alice を `FOR UPDATE` で読む（待たない）。B は何も書かずに COMMIT する。
+Case 6 の仮説を直接確かめる形。A が alice を変えてコミットした後で、B が alice を `FOR UPDATE` で読む（待たない）。B は何も書かずに COMMIT する。
 
 #### REPEATABLE READ
 
@@ -5776,7 +5776,7 @@ INSERT 0 3
 | 項目 | 内容 |
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 18:28:00 JST (2026-12-03T09:28:00Z) / TiDB 2026-12-03 19:05:19 JST (2026-12-03T10:05:19Z) |
-| PostgreSQL 17 と TiDB | PostgreSQL は B の `SKIP LOCKED` の読み取りで `40001`。TiDB は終わったジョブ1を返し、COMMIT で `40001`。監査で、B がジョブを取る前に件数を読む前提がやや作為的だと指摘を受け、第3ラウンドで、1つのトランザクションで2件を続けて処理する形（`r3-queue-batch`）に変えて流し直した。同じ違いが出た（[ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)） |
+| PostgreSQL 17 と TiDB | PostgreSQL は B の `SKIP LOCKED` の読み取りで `40001`。TiDB は終わったジョブ1を返し、COMMIT で `40001`。監査で、B がジョブを取る前に件数を読む前提がやや不自然だと指摘を受け、第3ラウンドで、1つのトランザクションで2件を続けて処理する形（`r3-queue-batch`）に変えて実験し直した。同じ違いが出た（[ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)） |
 | TiDB の再現 | 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/r2-queue-stale_RR_run1_20261203-190530.txt`、`results/tidb/r2-queue-stale_RR_run2_20261203-190541.txt`、`results/tidb/r2-queue-stale_RR_run3_20261203-190551.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合） |
 
@@ -5923,7 +5923,7 @@ INSERT 0 3
 
 ## 3.2: 並列実験（8セッション × 100回）
 
-`java/Parallel.java` で、8つのセッションがそれぞれ100回、同じ行を更新した。回数は毎回揺れるので、3回の一致は比べていない。比べたのは結果の種類（どの文でどのエラーが出たか）と、最終値の検算。表の「検算」は、最終値が成功件数から計算した値と合うか。
+`java/Parallel.java` で、8つのセッションがそれぞれ100回、同じ行を更新した。回数は毎回変わるので、3回の一致は比べていない。比べたのは結果の種類（どの文でどのエラーが出たか）と、最終値の検算。表の「検算」は、最終値が成功件数から計算した値と合うか。
 
 回数は、成功率や衝突率として PostgreSQL と比べる数字ではない。PostgreSQL はローカルの Docker、TiDB は us-east-1 にあり、1文の往復時間が桁違いなので、同じ時間に重なるトランザクションの数が違う。2セッションの実験のログで、待たなかった文の送信から完了までの中央値は、PostgreSQL 17 が 0.003 秒（763文）、TiDB が 0.236 秒（1982文）。
 
@@ -5965,7 +5965,7 @@ REPEATABLE READ のトランザクションで、SELECT の後に同じ UPDATE�
 
 #### `lost-update`
 
-READ COMMITTED で値を読み、アプリで1を足して書き戻す。両方とも更新が消える（PostgreSQL でも起きることで、差分ではない）。
+READ COMMITTED で値を読み、アプリで1を足して書き戻す。両方とも更新が失われる（PostgreSQL でも起きることで、差分ではない）。
 
 | 対象 | ログ | 結果の種類と回数 | 検算 |
 |---|---|---|---|
@@ -6383,7 +6383,7 @@ SELECT id, v FROM r2_tx ORDER BY id;
 
 ### JDBC（`java/TxError.java`）
 
-pgJDBC で、トランザクションの中のエラーを catch して握りつぶし、そのまま `commit()` した場合。`autosave=always` の場合も流した。
+pgJDBC で、トランザクションの中のエラーを catch して握りつぶし、そのまま `commit()` した場合。`autosave=always` の場合も実行した。
 
 | 項目 | 内容 |
 |---|---|
@@ -6472,7 +6472,7 @@ TiDB（[r2_txerror_jdbc_20261203-215040.txt](results/tidb/r2_txerror_jdbc_202612
 
 ---
 
-## 5.2: 受け付けるが効かない DDL
+## 5.2: 受け付けても指定どおりに動かない DDL
 
 ### 制約と DDL（`sql/r2_ddl.sql`）
 
@@ -7745,7 +7745,7 @@ SELECT kind, op, count(*) FROM r2_pt_log GROUP BY kind, op ORDER BY kind, op;
 
 ### 行レベルセキュリティと列単位の GRANT（`sql/r2_rls.sql`）
 
-ロールを2つ（NOLOGIN）作り、`SET ROLE` で切り替えて、行レベルセキュリティと列単位の GRANT が効くかを確かめた。自分のインスタンスの中だけで行った。
+ロールを2つ（NOLOGIN）作り、`SET ROLE` で切り替えて、行レベルセキュリティと列単位の GRANT で、ほかのロールの行や権限の無い列へのアクセスが拒否されるかを確かめた。自分のインスタンスの中だけで行った。
 
 | 項目 | 内容 |
 |---|---|
@@ -8302,7 +8302,7 @@ SELECT current_setting('search_path');
 
 ## ②: Spring Boot のアプリ（`apps/spring-jpa`）
 
-指示書 §4.2 のアプリ。シナリオ2（@Version）、5（制約名）、6（起動時のマイグレーション）、8（例外の握りつぶし）、COMMIT 時の 40001 の例外と再試行、ENUM の抽出を、1回の起動で順に流す。結果の読み方は [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)。
+指示書 §4.2 のアプリ。シナリオ2（@Version）、5（制約名）、6（起動時のマイグレーション）、8（例外の握りつぶし）、COMMIT 時の 40001 の例外と再試行、ENUM の抽出を、1回の起動で順に実行する。結果の読み方は [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)。
 
 ### 設定を足さずに起動
 
@@ -8544,7 +8544,7 @@ Caused by: org.postgresql.util.PSQLException: ERROR: syntax error at end of inpu
 
 ### `spring.flyway.default-schema=public` を足して起動
 
-`spring.flyway.default-schema=public` を足した起動。TiDB でも起動し、すべてのシナリオが流れた。
+`spring.flyway.default-schema=public` を足した起動。TiDB でも起動し、すべてのシナリオを実行できた。
 
 | 項目 | 内容 |
 |---|---|
@@ -8993,11 +8993,11 @@ INFO 1 --- [           main] pgcompat.app.App                         : Started 
 
 ## P1
 
-指示書の P1（3.3〜3.5、5.3〜5.8）。1セッションの SQL は psql で、JDBC から見えるものは Java で、2セッションのものは上の実験と同じ実行器で流した。TiDB は3回、PostgreSQL 17 と 18 は1回ずつ。P1 の結果を見て足した確認（`r2_probe_numlit`、`r2_probe_tz`、`r2_probe_tztext`、`TzJdbc`、`MetaJdbc`）も、この節に入れた。
+指示書の P1（3.3〜3.5、5.3〜5.8）。1セッションの SQL は psql で、JDBC から見えるものは Java で、2セッションのものは上の実験と同じハーネスで実行した。TiDB は3回、PostgreSQL 17 と 18 は1回ずつ。P1 の結果を見て足した確認（`r2_probe_numlit`、`r2_probe_tz`、`r2_probe_tztext`、`TzJdbc`、`MetaJdbc`）も、この節に入れた。
 
 ### 3.3 ENUM（`sql/r2_p1_enum.sql`）
 
-宣言順は low < medium < high、ラベルの文字列順は high < low < medium。TiDB では、比較演算子、ORDER BY、min／max、greatest／least が文字列の順で動いた。索引を張っても変わらない（`BETWEEN 'low' AND 'medium'` は、2つの順で結果が同じになる組み合わせなので差が出ない）。`enum_range`、`enum_first`、`enum_last` は `42883`。`ALTER TYPE ... ADD VALUE` の BEFORE／AFTER は受け付け、`pg_enum.enumsortorder` は宣言の順に 1 から振り直される。比較は文字列の順のまま。
+宣言順は low < medium < high、ラベルの文字列順は high < low < medium。TiDB では、比較演算子、ORDER BY、min／max、greatest／least が文字列の順で動いた。インデックスを作っても変わらない（`BETWEEN 'low' AND 'medium'` は、2つの順で結果が同じになる組み合わせなので差が出ない）。`enum_range`、`enum_first`、`enum_last` は `42883`。`ALTER TYPE ... ADD VALUE` の BEFORE／AFTER は受け付け、`pg_enum.enumsortorder` は宣言の順に 1 から振り直される。比較は文字列の順のまま。
 
 | 項目 | 内容 |
 |---|---|
@@ -10161,7 +10161,7 @@ DROP TABLE
 
 `r2_p1_types` と `r2_p1_numeric` の結果を見て足した確認。TiDB の NUMERIC は、整数部が `79228162514264337593543950335`（2 の 96 乗から 1 を引いた値）までで、それを超えると `22P02 invalid input syntax for type numeric` になる。`1e29` 以上の指数表記のリテラルも同じエラーになる。有効桁が29桁ほどを超える値は、エラーなしで丸めて保存する。NUMERIC(38,20) の列に `'123456789012345678.12345678901234567890'` を入れると `123456789012345678.12345678901` になり、小数第12位から後が消える。精度を指定しない NUMERIC の列でも同じで、小数40桁の値は28桁に丸められた。送った値の定数も同じように丸められるので、SQL の中で `=` で比べると t になる。`'Infinity'::numeric` も `22P02`。
 
-公式の型のページは、96 ビットの係数を使うこと、有効桁が約28〜29桁で小数部は28桁までなこと、宣言した精度やスケールが大きくてもこの上限が適用されることを書いている。
+公式の型のページは、96 ビットの係数を使うこと、有効桁が約28〜29桁で小数部は28桁までであること、宣言した精度やスケールが大きくてもこの上限が適用されることを書いている。
 
 | 項目 | 内容 |
 |---|---|
@@ -10637,7 +10637,7 @@ DROP TABLE
 - Asia/Tokyo のセッションで、オフセットの無い `'2026-12-03 12:00:00'::timestamptz` が `21:00:00+09` になる（PostgreSQL は `12:00:00+09`）。下の `r2_probe_tz` で詳しく見た
 - `to_char` の日時の書式で、`HH12`、`Day`、`Mon`、`FM`、`IYYY`、`IW`、`ID`、`DDD`、`Q` が正しく置き換わらない。`'FMMonth FMDD'` は `F12onth FM03`（`Month` の中の `MM` が月の数字になる）、`'IYYY-IW-ID DDD Q'` は `IYYY-IW-ID 03D Q` になった。`'YYYY/MM/DD HH12:MI AM'` で 21:05 は `2026/12/03 HH12:05 AM`（PostgreSQL は `2026/12/03 09:05 PM`）。エラーは出ない
 - `to_date(text, text)` と `to_timestamp(text, text)` が `42883`
-- `'2026-12-03 24:00:00'::timestamp` が `22P02`（PostgreSQL は翌日の 0 時）。同じ文にある7桁の小数秒の丸めは、このエラーのため TiDB では見られていない
+- `'2026-12-03 24:00:00'::timestamp` が `22P02`（PostgreSQL は翌日の 0 時）。同じ文にある7桁の小数秒の丸めは、このエラーのため TiDB では確かめられていない
 - `date_trunc('month', DATE ...)` の結果が timestamp（PostgreSQL は timestamptz）
 - `SHOW TimeZone` の列名が `timezone`、既定の値が `UTC`（PostgreSQL のコンテナは `Etc/UTC`）
 
@@ -12968,7 +12968,7 @@ DROP TYPE
 
 ### 3.3〜3.5、5.8 の JDBC（`java/P1Jdbc.java`）
 
-pgJDBC から見たもの。部分ごとに、ドライバーが返したものかエラーを出した。PostgreSQL と同じだったのは、ENUM の値の `getObject`／`getString`、`setQueryTimeout(2)` で `57014` になり接続を使い続けられること、PreparedStatement を7回使った後に ALTER TABLE で列を足してさらに2回使った結果、`getTables` の行、`getColumns` の CHAR と REAL 以外の行。違ったもの:
+pgJDBC から見たもの。部分ごとに、ドライバーが返した値か、エラーを出力した。PostgreSQL と同じだったのは、ENUM の値の `getObject`／`getString`、`setQueryTimeout(2)` で `57014` になり接続を使い続けられること、PreparedStatement を7回使った後に ALTER TABLE で列を足してさらに2回使った結果、`getTables` の行、`getColumns` の CHAR と REAL 以外の行。違ったもの:
 
 - ENUM の列の `getColumnTypeName` が `text`（PostgreSQL は型の名前 `r2_j_prio`）。ENUM の引数に `setString` で渡すと両方とも `42883` になるが、TiDB のメッセージは型の名前に `public.` が付き、`Position` が無い
 - `v::smallint` の結果が INTEGER（int4）。`40000::smallint` がエラーにならず、`getShort()` でドライバーが `22003` を出す
@@ -13118,7 +13118,7 @@ TiDB（[p1jdbc_20261204-053912.txt](results/tidb/p1jdbc_20261204-053912.txt)）:
 
 ### 3.5 JDBC の DatabaseMetaData を1つずつ（`java/MetaJdbc.java`）
 
-`P1Jdbc` の 7 が `getPrimaryKeys` のエラーで止まったので、JDBC の DatabaseMetaData の呼び出しを1つずつ流した。TiDB では `getPrimaryKeys`、`getIndexInfo`、`getBestRowIdentifier` が `42883`（`information_schema._pg_expandarray` が無い）。`getSchemas` の行数、`getTables`、`getColumns`、`getImportedKeys`、`getExportedKeys`、`getCrossReference`、`getVersionColumns`、`getTablePrivileges`、`getColumnPrivileges`、`getProcedures`、`getTypeInfo` は PostgreSQL と同じ。`getFunctions` で `pg_catalog.lower` を引くと、PostgreSQL は3行、TiDB は1行。どのツールがこの3つの呼び出しを使うかは確かめていない。Spring アプリの `ddl-auto=validate` は TiDB でも通った（上の②の節）。
+`P1Jdbc` の 7 が `getPrimaryKeys` のエラーで止まったので、JDBC の DatabaseMetaData の呼び出しを1つずつ実行した。TiDB では `getPrimaryKeys`、`getIndexInfo`、`getBestRowIdentifier` が `42883`（`information_schema._pg_expandarray` が無い）。`getSchemas` の行数、`getTables`、`getColumns`、`getImportedKeys`、`getExportedKeys`、`getCrossReference`、`getVersionColumns`、`getTablePrivileges`、`getColumnPrivileges`、`getProcedures`、`getTypeInfo` は PostgreSQL と同じ。`getFunctions` で `pg_catalog.lower` を引くと、PostgreSQL は3行、TiDB は1行。どのツールがこの3つの呼び出しを使うかは確かめていない。Spring アプリの `ddl-auto=validate` は TiDB でも通った（上の②の節）。
 
 | 項目 | 内容 |
 |---|---|
@@ -13242,7 +13242,7 @@ TiDB（[r2_meta_jdbc_20261204-055422.txt](results/tidb/r2_meta_jdbc_20261204-055
 # exit code: 0
 ```
 
-### 3.5 pg_dump と PostgreSQL への戻し（`harness/run_dump.py`）
+### 3.5 pg_dump と PostgreSQL への復元（`harness/run_dump.py`）
 
 pg_dump 17.12 で `public.r2_dump*` だけをスキーマとデータに分けて取り、PostgreSQL 17 の空のデータベースに psql で戻した。TiDB から取ったダンプは、エラーなしで戻った（テーブル2つ、シーケンス、VIEW、索引、制約、データ）。ダンプの中身の違いは、`SET default_table_access_method = heap;` が無いこと、CHECK と VIEW の式の括弧（`CHECK ((qty >= 0))` が `CHECK (qty >= 0)`、`WHERE (qty > 0)` が `WHERE qty > 0`）、`Dumped from database version` が `17.0` なこと。
 
@@ -13979,7 +13979,7 @@ DROP TABLE
 
 ### `p1-adv-session`
 
-セッション単位のアドバイザリーロック。A が鍵を持つ間、B の `pg_try_advisory_lock` は f、`pg_advisory_lock` は A が外すまで待つ。トランザクションを開かないので、分離レベルは使っていない。
+セッション単位のアドバイザリーロック。A がロックを持つ間、B の `pg_try_advisory_lock` は f、`pg_advisory_lock` は A が外すまで待つ。トランザクションを開かないので、分離レベルは使っていない。
 
 #### REPEATABLE READ
 
@@ -15101,11 +15101,11 @@ CREATE SEQUENCE
 
 ---
 
-## 段階5: 第1ラウンドの Case 1〜7 を TiDB で流し直す
+## 段階5: 第1ラウンドの Case 1〜7 を TiDB で実行し直す
 
-第2ラウンドの最後に、第1ラウンドの Case 1〜7 を TiDB で1回ずつ流し直し、第1ラウンドの TiDB の1回目と照合した。ビルドは第1ラウンドと同じ `20261201-0dbe462`（第1ラウンドのログには版の行が無いので、Case 1 の直前に取った [env_20261203-171516.txt](results/tidb/env_20261203-171516.txt) の `version()` と比べた）。ログのファイル名の頭に `s5_` を付けて、第1ラウンドのログと分けた。
+第2ラウンドの最後に、第1ラウンドの Case 1〜7 を TiDB で1回ずつ実行し直し、第1ラウンドの TiDB の1回目と照合した。ビルドは第1ラウンドと同じ `20261201-0dbe462`（第1ラウンドのログにはバージョンの行が無いので、Case 1 の直前に取った [env_20261203-171516.txt](results/tidb/env_20261203-171516.txt) の `version()` と比べた）。ログのファイル名の頭に `s5_` を付けて、第1ラウンドのログと分けた。
 
-| Case | 第1ラウンドの TiDB の1回目 | 流し直し | 照合 |
+| Case | 第1ラウンドの TiDB の1回目 | 再実行 | 照合 |
 |---|---|---|---|
 | `case1_smallint` | [case1_smallint_20261203-171556.txt](results/tidb/case1_smallint_20261203-171556.txt) | [s5_case1_smallint_20261204-060849.txt](results/tidb/s5_case1_smallint_20261204-060849.txt) | LOCATION 行を除いて一致（機械で照合） |
 | `case2_enum` | [case2_enum_20261203-171601.txt](results/tidb/case2_enum_20261203-171601.txt) | [s5_case2_enum_20261204-060856.txt](results/tidb/s5_case2_enum_20261204-060856.txt) | LOCATION 行を除いて一致（機械で照合） |
@@ -15120,9 +15120,9 @@ CREATE SEQUENCE
 | `case7-2_RR` | [case7-2_RR_run1_20261203-172023.txt](results/tidb/case7-2_RR_run1_20261203-172023.txt) | [s5_case7-2_RR_run1_20261204-061041.txt](results/tidb/s5_case7-2_RR_run1_20261204-061041.txt) | LOCATION 行を除いて一致（機械で照合） |
 | `case7-2_RC` | [case7-2_RC_run1_20261203-172104.txt](results/tidb/case7-2_RC_run1_20261203-172104.txt) | [s5_case7-2_RC_run1_20261204-061055.txt](results/tidb/s5_case7-2_RC_run1_20261204-061055.txt) | LOCATION 行を除いて一致（機械で照合） |
 
-Case 3 は、`information_schema.check_constraints` の出力が違った。このビューはスキーマ全体の CHECK 制約を出すので、第2ラウンドの実験で作って public スキーマに残したテーブル（`ef_main`、`r2app_member`）の CHECK 制約の3行が増えている。`ef_main` には `products` と同じ名前の `price_or_stock` があるので、この名前が2行になる。`products` の3行は第1ラウンドと同じ。差分を取ると、ほかの違いは冒頭の `DROP TABLE IF EXISTS products` で「存在しないので飛ばす」の NOTICE が出ないことだけだった（流し直す前から `products` が残っていた）。
+Case 3 は、`information_schema.check_constraints` の出力が違った。このビューはスキーマ全体の CHECK 制約を出すので、第2ラウンドの実験で作って public スキーマに残したテーブル（`ef_main`、`r2app_member`）の CHECK 制約の3行が増えている。`ef_main` には `products` と同じ名前の `price_or_stock` があるので、この名前が2行になる。`products` の3行は第1ラウンドと同じ。差分を取ると、ほかの違いは冒頭の `DROP TABLE IF EXISTS products` で「存在しないので飛ばす」の NOTICE が出ないことだけだった（実行し直す前から `products` が残っていた）。
 
-流し直した Case 3（[s5_case3_check_20261204-060905.txt](results/tidb/s5_case3_check_20261204-060905.txt)）:
+実行し直した Case 3（[s5_case3_check_20261204-060905.txt](results/tidb/s5_case3_check_20261204-060905.txt)）:
 
 ```text
 DROP TABLE IF EXISTS products;
@@ -15209,7 +15209,7 @@ ORDER BY constraint_name;
 - 採番の結論を「2セッション・少数回の範囲では同じ」に限定した（M-18）
 - DEFERRABLE UNIQUE を「1行ごとに検査」と書いていたのを、「文の終わりや COMMIT まで検査を遅らせない」に直した。外からの観測では、内部で1行ごとに検査しているかは決められない（M-05）
 - 環境の節に、Spring のログの `Java <ip>` は JDK のバージョンだと足した（M-10）
-- `r2-queue-stale` に、第3ラウンドで手順を変えて流し直したことを足した（M-17）
+- `r2-queue-stale` に、第3ラウンドで手順を変えて実験し直したことを足した（M-17）
 - 3回一致の説明の「NOTICE を除く」を「NOTICE 行を除く」にした（生成スクリプトの文言の修正。照合の中身は変えていない）
 
 2026-12-04、第3ラウンドの成果物への監査を受けて、さらに次を直した。

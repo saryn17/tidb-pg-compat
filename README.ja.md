@@ -2,9 +2,9 @@
 
 [English](README.md) | **日本語**
 
-同じ SQL と Java のコードを PostgreSQL と PostgreSQL 互換の TiDB Cloud Starter で動かし、結果が違うところを記録しました。どの発見にも、元になったログへのリンクがあります。
+同じ SQL と Java のコードを PostgreSQL と PostgreSQL 互換の TiDB Cloud Starter で動かし、結果が違うところを記録しました。どの発見にも元になったログへのリンクがあります。
 
-どの文書にも英語版があります（`.ja.md` を除いた名前のファイル）。`results/` のログは psql と Java の出力そのままです。
+どの文書にも英語版があります。ファイル名から `.ja` を除いたものが英語版です。`results/` のログは psql と Java の出力そのままです。
 
 ## 試したもの
 
@@ -15,7 +15,7 @@
 | クライアント | psql 17.12、pgJDBC 42.7.15（JDK 21）、Spring Boot 4.2.0 |
 | 日付 | 2026-12-03〜2026-12-04 |
 
-TiDB の実験は3回ずつ流しました。
+TiDB の実験は3回ずつ実行しました。
 
 ## まず読むもの
 
@@ -30,9 +30,9 @@ TiDB の実験は3回ずつ流しました。
 アプリへの影響が大きい5つです。[FINDINGS.ja.md](FINDINGS.ja.md) の「実務危険度トップ5」から取りました。
 
 1. オフセットの無い日時を `timestamptz` にすると、セッションの TimeZone に関係なく UTC として保存されます。Asia/Tokyo のセッションで `'2026-12-03 12:00:00'` を入れると、東京の 21:00 になります。エラーは出ません（No. 2）
-2. `timestamptz` を `timestamp` に変換すると、UTC の壁時計になります。`DEFAULT CURRENT_TIMESTAMP` の `timestamp` の列には、Asia/Tokyo のセッションでも東京より9時間前の時刻が入ります（No. 45）
-3. `SERIALIZABLE` が `REPEATABLE READ` として動くので、Write Skew で両方のトランザクションがコミットします。格下げは公式に書かれています。JDBC では、格下げの警告は例外になりません（No. 1）
-4. ENUM の比較が、宣言の順ではなくラベルの文字列の順です。`WHERE p >= 'medium'` で `high` が漏れます（No. 4）
+2. `timestamptz` を `timestamp` に変換すると、UTC の日時になります。`DEFAULT CURRENT_TIMESTAMP` の `timestamp` の列には、Asia/Tokyo のセッションでも東京より9時間前の時刻が入ります（No. 45）
+3. `SERIALIZABLE` が `REPEATABLE READ` として動くので、Write Skew で両方のトランザクションがコミットします。REPEATABLE READ に下がることは公式ドキュメントに書かれています。JDBC では、下がったことを知らせる警告は例外になりません（No. 1）
+4. ENUM を宣言の順ではなくラベルの文字列の順で比べます。`WHERE p >= 'medium'` で `high` が漏れます（No. 4）
 5. `timestamptz` を文字列にすると（`::text`、`||`、`concat()`）、UTC の時刻がオフセット無しで返ります（No. 6）
 
 ## フォルダ
@@ -40,14 +40,14 @@ TiDB の実験は3回ずつ流しました。
 | フォルダ | 中身 |
 |---|---|
 | `results/` | 生のログ。`pg17/`、`pg18/`、`tidb/` に分かれています。ホスト名、ユーザー名、パスワード、IPv4 の形の文字列は `<redacted>` と `<ip>` に置き換えています。`tools/` には、ドライバーの jar を `javap` で読んだ出力があります |
-| `sql/` | psql で流す SQL |
+| `sql/` | psql で実行する SQL |
 | `java/` | 1ファイルの JDBC のプログラム |
 | `apps/spring-jpa/` | Spring Boot + JPA + Flyway のアプリ |
-| `harness/` | psql、複数セッションの手順、Java、Spring、pg_dump を流すスクリプト |
+| `harness/` | psql、複数セッションの手順、Java、Spring、pg_dump を実行するスクリプト |
 | `tools/` | ログから結果のページを作り、照合するスクリプト |
 
 <details>
-<summary>自分で流す</summary>
+<summary>自分で実行する</summary>
 
 Docker、Python 3、PostgreSQL 互換の TiDB Cloud Starter のクラスタが要ります。コマンドはリポジトリの直下で実行します。
 
@@ -69,16 +69,16 @@ Docker、Python 3、PostgreSQL 互換の TiDB Cloud Starter のクラスタが�
    # Windows 以外: PGCOMPAT_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
    ```
 
-3. SQL を流します。ログは `results/<対象>/` に保存されます。
+3. SQL を実行します。ログは `results/<対象>/` に保存されます。
 
    ```sh
    python -I harness/run_single.py pg17 sql/r2_probe_tz.sql
    python -I harness/run_single.py tidb sql/r2_probe_tz.sql
    ```
 
-   ほかのスクリプトの使い方は、`harness/` の各ファイルの先頭にあります。
+   ほかのスクリプトの使い方は `harness/` の各ファイルの先頭にあります。
 
-ログから結果のページを作り直すには（データベースは要りません）:
+ログから結果のページを作り直すには、次のコマンドを実行します。データベースは要りません。
 
 ```sh
 python -I -X utf8 tools/gen_results.py . tools/RESULTS.en.tpl.md RESULTS.md
@@ -92,12 +92,12 @@ python -I -X utf8 tools/gen_r2.py . tools/ROUND4.tpl.md ROUND4-RESULTS.ja.md
 python -I -X utf8 tools/selftest_gen.py
 ```
 
-ページは今のものと同じになります。自己テストはバイト単位で比べるので、Windows では `git clone -c core.autocrlf=false` でクローンしてください。
+作り直したページはリポジトリにあるものと同じになります。自己テストはバイト単位で比べるので、Windows では `git clone -c core.autocrlf=false` でクローンしてください。
 
 </details>
 
 ## 注意
 
 - 個人で行った検証です。PingCAP とは関係がなく、PingCAP の確認も受けていません。
-- 結果は、パブリックプレビューの1つのビルドのものです。後のビルドでは挙動が変わっているかもしれません。
+- 結果はパブリックプレビューの1つのビルドで得たものです。後のビルドでは挙動が変わっているかもしれません。
 - 報告の下書き（`reports/`）、第2ラウンドの計画（PLAN.md）、公式ドキュメントと実測を照らし合わせたメモ（FACTCHECK.md）は公開していません。FINDINGS と ROUND2-RESULTS（英語版と日本語版）からのリンクは開けません。

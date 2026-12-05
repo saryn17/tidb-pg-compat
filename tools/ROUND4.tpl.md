@@ -8,7 +8,7 @@
 
 ## 環境
 
-- PostgreSQL 17.12（ローカルの Docker）と TiDB Cloud Starter（PostgreSQL 互換、us-east-1）で、どちらも3回ずつ流した（`tidb_version()` は TiDB で1回）。TiDB のビルドは {{build:results/tidb/r4*.txt}}
+- PostgreSQL 17.12（ローカルの Docker）と TiDB Cloud Starter（PostgreSQL 互換、us-east-1）で、どちらも3回ずつ実行した（`tidb_version()` は TiDB で1回）。TiDB のビルドは {{build:results/tidb/r4*.txt}}
 - Java は `eclipse-temurin:21-jdk`（OpenJDK 21.0.13.1）と pgJDBC 42.7.15。JVM は `-Duser.timezone=Asia/Tokyo` で起動した
 - 現在時刻を比べる項目は、実行のたびに値が変わらないよう、差を分に丸めて出した（Java は秒で表示し、60秒単位に丸めた）
 - PostgreSQL 17.12 のコンテナのサーバーの既定の TimeZone は `Etc/UTC`、TiDB は `UTC`
@@ -34,16 +34,16 @@ JDBC の接続は第3ラウンドと同じ3通り（(i) そのまま、(ii) URL 
 | JDBC。同じ `created_at` 列で、DEFAULT で入った行から、`setObject(LocalDateTime.now())` で入れた行を引いた差 | (i)〜(iii) のどれも差0 | (i)〜(iii) のどれも、DEFAULT の行が約9時間前（分単位に丸めた差が -32400 秒） |
 | JDBC。(iv) `stringtype=unspecified` で、timestamptz の列に `setString("2026-12-03 12:00:00")` | 1796266800（差0）。セッションは Asia/Tokyo | 1796299200（+32400 秒）。セッションは UTC |
 | JDBC。timestamptz の列に5通りで入れる（第3ラウンドと同じ手順） | 第3ラウンドと同じ | 第3ラウンドと同じ |
-| psql。何も設定しないセッションで DEFAULT を入れ、東京の壁時計と比べる | `created_at` と `c_local` が -540 分、`c_at_tz` が 0 分 | 同じ |
-| psql。`SET TIME ZONE 'Asia/Tokyo'` の後に DEFAULT を入れ、東京の壁時計と比べる | 3つとも 0 分 | `created_at` が -540 分、`c_local` と `c_at_tz` が 0 分 |
+| psql。何も設定しないセッションで DEFAULT を入れ、東京の現在時刻と比べる | `created_at` と `c_local` が -540 分、`c_at_tz` が 0 分 | 同じ |
+| psql。`SET TIME ZONE 'Asia/Tokyo'` の後に DEFAULT を入れ、東京の現在時刻と比べる | 3つとも 0 分 | `created_at` が -540 分、`c_local` と `c_at_tz` が 0 分 |
 | `SELECT tidb_version();` | 試していない | `42883`（関数が無い） |
 
 分かったこと:
 
 - No. 45 の「アプリが入れた時刻と DEFAULT で入った時刻が同じ列で9時間ずれる」を、同じ `created_at` 列で実測した。TiDB では、DEFAULT の行がアプリの行より約9時間前（分単位に丸めた差が -32400 秒）に入った。セッションを Asia/Tokyo にした (ii) と (iii) でも同じ。PostgreSQL は差0
-- `DEFAULT (now() AT TIME ZONE 'Asia/Tokyo')` は、TiDB でもセッションが UTC でも Asia/Tokyo でも東京の壁時計で入った（JDBC の3通りと psql の2通り）
-- `DEFAULT LOCALTIMESTAMP` が東京の壁時計で入ったのは、TiDB ではセッションが Asia/Tokyo のとき（(ii)、(iii)、psql の `SET TIME ZONE` の後）だけだった。pgJDBC でそのまま接続した (i) では、セッションが UTC なので UTC の壁時計（約9時間前。分単位に丸めた差が -32400 秒）で入った。PostgreSQL では pgJDBC が JVM のタイムゾーンをセッションに渡すので、(i) でも東京の壁時計で入る
-- セッションが UTC の psql では、3つの DEFAULT の結果は TiDB と PostgreSQL で同じだった。違いが出たのは、PostgreSQL のセッションが UTC 以外になる使い方のとき。TiDB の `DEFAULT CURRENT_TIMESTAMP` はセッションが UTC でも Asia/Tokyo でも UTC の壁時計で入り、`DEFAULT LOCALTIMESTAMP` は pgJDBC でそのまま接続したセッション（UTC になる。No. 7）で UTC の壁時計で入った
+- `DEFAULT (now() AT TIME ZONE 'Asia/Tokyo')` は、TiDB でもセッションが UTC でも Asia/Tokyo でも東京の時刻で入った（JDBC の3通りと psql の2通り）
+- `DEFAULT LOCALTIMESTAMP` が東京の時刻で入ったのは、TiDB ではセッションが Asia/Tokyo のとき（(ii)、(iii)、psql の `SET TIME ZONE` の後）だけだった。pgJDBC でそのまま接続した (i) では、セッションが UTC なので UTC の時刻（約9時間前。分単位に丸めた差が -32400 秒）で入った。PostgreSQL では pgJDBC が JVM のタイムゾーンをセッションに渡すので、(i) でも東京の時刻で入る
+- セッションが UTC の psql では、3つの DEFAULT の結果は TiDB と PostgreSQL で同じだった。違いが出たのは、PostgreSQL のセッションが UTC 以外になる使い方のとき。TiDB の `DEFAULT CURRENT_TIMESTAMP` はセッションが UTC でも Asia/Tokyo でも UTC の時刻で入り、`DEFAULT LOCALTIMESTAMP` は pgJDBC でそのまま接続したセッション（UTC になる。No. 7）で UTC の時刻で入った
 - `stringtype=unspecified` では、PostgreSQL は `setString` を受け付けて東京の 12:00 で保存した。TiDB は UTC の 12:00（+32400 秒）で保存した。TiDB の (iv) のセッションは UTC だった。セッションを Asia/Tokyo にした (ii) と (iii) でも、`stringtype` を指定しない `setString` は +32400 秒だった
 - PostgreSQL 互換の TiDB に `tidb_version()` は無い（`42883`）。`version()` はビルドを返す
 
@@ -80,7 +80,7 @@ PostgreSQL 17 の1回目（`results/pg17/r4_tz_jdbc_20261204-190231.txt`）:
 
 ## psql: 何も設定しないセッションと Asia/Tokyo のセッション
 
-SQL は [sql/r4_ts_psql.sql](sql/r4_ts_psql.sql)。表の定義は Java の `r4_ts` と同じ。1行目は接続したままのセッション、2行目は `SET TIME ZONE 'Asia/Tokyo'` の後に入れた。東京の壁時計（`now()` のエポック秒に 32400 秒を足したもの）との差を分で出す。`extract(epoch FROM timestamp)` は、タイムゾーンなしの値を UTC の時刻として数える。
+SQL は [sql/r4_ts_psql.sql](sql/r4_ts_psql.sql)。表の定義は Java の `r4_ts` と同じ。1行目は接続したままのセッション、2行目は `SET TIME ZONE 'Asia/Tokyo'` の後に入れた。東京の現在時刻（`now()` のエポック秒に 32400 秒を足したもの）との差を分で出す。`extract(epoch FROM timestamp)` は、タイムゾーンなしの値を UTC の時刻として数える。
 
 - PostgreSQL 17: {{same:results/pg17/r4_ts_psql_*.txt :: 3}}
 - TiDB: {{same:results/tidb/r4_ts_psql_*.txt :: 3}}
@@ -101,7 +101,7 @@ PostgreSQL 17 の1回目（`results/pg17/r4_ts_psql_20261204-190245.txt`）:
 
 ## tidb_version()
 
-SQL は [sql/r4_tidb_version.sql](sql/r4_tidb_version.sql)。TiDB で1回だけ流した。
+SQL は [sql/r4_tidb_version.sql](sql/r4_tidb_version.sql)。TiDB で1回だけ実行した。
 
 - TiDB の期待値（機械で確認）: {{expectl:results/tidb/r4_tidb_version_*.txt :: #1 TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462) :: ERROR:  42883: function tidb_version() does not exist}}
 

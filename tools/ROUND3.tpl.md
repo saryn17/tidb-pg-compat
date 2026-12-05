@@ -8,7 +8,7 @@
 
 ## 環境
 
-- PostgreSQL 17.12（ローカルの Docker）と TiDB Cloud Starter（PostgreSQL 互換、us-east-1）で、どちらも3回ずつ流した。TiDB のビルドは {{build:results/tidb/r3*.txt}}
+- PostgreSQL 17.12（ローカルの Docker）と TiDB Cloud Starter（PostgreSQL 互換、us-east-1）で、どちらも3回ずつ実行した。TiDB のビルドは {{build:results/tidb/r3*.txt}}
 - Java は `eclipse-temurin:21-jdk`（OpenJDK 21.0.13.1）と pgJDBC 42.7.15。JVM は `-Duser.timezone=Asia/Tokyo` で起動した
 - 現在時刻を比べる項目は、実行のたびに値が変わらないよう、差を分に丸めて出した（Java は秒で表示し、60秒単位に丸めた）
 
@@ -17,17 +17,17 @@
 | 実験 | PostgreSQL 17 | TiDB |
 |---|---|---|
 | M-06 JDBC で timestamptz の列に「東京の 2026-12-03 12:00」を入れる。接続は (i) そのまま、(ii) URL に `options=-c%20TimeZone=Asia/Tokyo`、(iii) 接続後に `SET TIME ZONE 'Asia/Tokyo'` | 3通りとも、`setString` が `42804` で拒否され、残りの4通りは正しい時刻 | (i) のセッションは UTC、(ii) と (iii) は Asia/Tokyo。3通りとも、`setObject(LocalDateTime)`、`setString`、SQL 文中のリテラルが +32400 秒（9時間後）。`setTimestamp` と `setObject(OffsetDateTime)` は正しい時刻 |
-| M-07 timestamp（タイムゾーンなし）の列の `DEFAULT CURRENT_TIMESTAMP` | (i) と (iii) で、JVM の `LocalDateTime.now()` と同じ壁時計 | (i) と (iii) で、`LocalDateTime.now()` より約9時間前（分単位に丸めた差が -32400 秒。UTC の壁時計） |
+| M-07 timestamp（タイムゾーンなし）の列の `DEFAULT CURRENT_TIMESTAMP` | (i) と (iii) で、JVM の `LocalDateTime.now()` と同じ時刻 | (i) と (iii) で、`LocalDateTime.now()` より約9時間前（分単位に丸めた差が -32400 秒。UTC の時刻） |
 | M-07 `LocalDateTime` を timestamp の列に入れて読み戻す | `2026-12-03T12:00` のまま | 同じ |
-| M-07 psql で `SET TIME ZONE 'Asia/Tokyo'` の後に東京の壁時計と比べる | `DEFAULT CURRENT_TIMESTAMP`、`now()::timestamp`、`LOCALTIMESTAMP`、`now() AT TIME ZONE 'Asia/Tokyo'` がどれも差0分 | `DEFAULT CURRENT_TIMESTAMP` と `now()::timestamp` が -540 分。`LOCALTIMESTAMP` と `now() AT TIME ZONE 'Asia/Tokyo'` は差0分 |
+| M-07 psql で `SET TIME ZONE 'Asia/Tokyo'` の後に東京の現在時刻と比べる | `DEFAULT CURRENT_TIMESTAMP`、`now()::timestamp`、`LOCALTIMESTAMP`、`now() AT TIME ZONE 'Asia/Tokyo'` がどれも差0分 | `DEFAULT CURRENT_TIMESTAMP` と `now()::timestamp` が -540 分。`LOCALTIMESTAMP` と `now() AT TIME ZONE 'Asia/Tokyo'` は差0分 |
 | M-17 ジョブキュー。1つのトランザクションで2件を続けて処理する（REPEATABLE READ） | B の2件目の取り出しが `40001` | B の2件目の取り出しが、A が終えたジョブ2を返す。B の COMMIT で `40001` |
 | M-17 同じ手順（READ COMMITTED） | B はジョブ3を取り、COMMIT が通る | 同じ |
 
 分かったこと:
 
 - No. 2（オフセットの無い入力を UTC として読む）は、JDBC の普通の使い方にも当たる。セッションのタイムゾーンを Asia/Tokyo にしても（(ii) と (iii)）、`LocalDateTime` とリテラルは9時間ずれたままだった。セッションの TimeZone を設定する方法は、この入力の回避策にならない。第2ラウンドの FINDINGS.md は「JDBC のずれは No. 7（JDBC のセッションが UTC）だけでも起きる」と書き、No. 2 と切り分けていなかった。セッションを Asia/Tokyo にしてもずれたので、JDBC のずれは No. 7 が無くても No. 2 で起きる
-- `DEFAULT CURRENT_TIMESTAMP` の timestamp の列は、セッションが Asia/Tokyo でも UTC の壁時計で入る。psql でも同じで、`now()::timestamp` も UTC の壁時計を返した。`LOCALTIMESTAMP` と `now() AT TIME ZONE 'Asia/Tokyo'` は東京の壁時計を返した
-- `LocalDateTime` を timestamp の列に入れて読み戻す往復は、どちらもずれなかった
+- `DEFAULT CURRENT_TIMESTAMP` の timestamp の列は、セッションが Asia/Tokyo でも UTC の時刻で入る。psql でも同じで、`now()::timestamp` も UTC の時刻を返した。`LOCALTIMESTAMP` と `now() AT TIME ZONE 'Asia/Tokyo'` は東京の時刻を返した
+- `LocalDateTime` を timestamp の列に入れて読み戻した値は、どちらもずれなかった
 - (ii) の `options` の指定は、TiDB でもセッションの TimeZone に反映された（`SHOW TimeZone` が Asia/Tokyo）
 - ジョブキューは、1つの REPEATABLE READ のトランザクションで2件を続けて処理する形でも、第2ラウンドの `r2-queue-stale` と同じ違いが出た
 
@@ -60,7 +60,7 @@ PostgreSQL 17 の1回目（`results/pg17/r3_tz_jdbc_20261204-104510.txt`）:
 
 ## M-07: psql の Asia/Tokyo のセッション
 
-SQL は [sql/r3_ts_psql.sql](sql/r3_ts_psql.sql)。表の定義は Java の `r3_ts` と同じ。現在時刻そのものは実行のたびに変わるので、東京の壁時計（`now()` のエポック秒に 32400 秒を足したもの）との差を分で出した。`extract(epoch FROM timestamp)` は、タイムゾーンなしの値を UTC の時刻として数える。
+SQL は [sql/r3_ts_psql.sql](sql/r3_ts_psql.sql)。表の定義は Java の `r3_ts` と同じ。現在時刻そのものは実行のたびに変わるので、東京の現在時刻（`now()` のエポック秒に 32400 秒を足したもの）との差を分で出した。`extract(epoch FROM timestamp)` は、タイムゾーンなしの値を UTC の時刻として数える。
 
 - PostgreSQL 17: {{same:results/pg17/r3_ts_psql_*.txt :: 3}}
 - TiDB: {{same:results/tidb/r3_ts_psql_*.txt :: 3}}
@@ -77,7 +77,7 @@ PostgreSQL 17 の結果の行は、4つとも `0` だった（上の期待値の
 
 ## M-17: ジョブキュー（1つのトランザクションで2件を続けて処理する）
 
-第2ラウンドの `r2-queue-stale` は、ワーカー B がジョブを取る前に `count(*)` を読む手順で、作為的だという指摘を受けた。ここでは、ワーカー B が1つのトランザクションでジョブを2件続けて処理する形にした。B がジョブ1を取って処理している間に、ワーカー A が次の空きのジョブ2を取り、終えてコミットする。その後で B がジョブ1を終え、同じトランザクションで次のジョブを取りにいく。定義は [harness/scenarios.py](harness/scenarios.py) の `r3_queue_batch`。表は `r2-queue-stale` と同じ `r2_jobs`（ジョブ1〜3が `new`）。
+第2ラウンドの `r2-queue-stale` は、ワーカー B がジョブを取る前に `count(*)` を読む手順で、不自然だという指摘を受けた。ここでは、ワーカー B が1つのトランザクションでジョブを2件続けて処理する形にした。B がジョブ1を取って処理している間に、ワーカー A が次の空きのジョブ2を取り、終えてコミットする。その後で B がジョブ1を終え、同じトランザクションで次のジョブを取りにいく。定義は [harness/scenarios.py](harness/scenarios.py) の `r3_queue_batch`。表は `r2-queue-stale` と同じ `r2_jobs`（ジョブ1〜3が `new`）。
 
 - PostgreSQL 17、REPEATABLE READ: {{same:results/pg17/r3-queue-batch_RR_run*.json :: 3}}
 - TiDB、REPEATABLE READ: {{same:results/tidb/r3-queue-batch_RR_run*.json :: 3}}
@@ -103,7 +103,7 @@ TiDB の B は手順8で、A がすでに終えたジョブ2を受け取る。�
 
 ## 第2ラウンドの主な主張の期待値（M-30）
 
-3回同じ結果になることは再現性を示すが、それが意図した結果であることは示さない（3回とも意図しないエラーでも一致する）。記事と報告に使う主張について、期待する SQLSTATE、行、コマンドタグ、最終状態を機械で確かめた。括弧内は確かめたログの本数で、PostgreSQL 17 の実験の一部は1回しか流していない。
+3回同じ結果になることは再現性を示すが、それが意図した結果であることは示さない（3回とも意図しないエラーでも一致する）。記事と報告に使う主張について、期待する SQLSTATE、行、コマンドタグ、最終状態を機械で確かめた。括弧内は確かめたログの本数で、PostgreSQL 17 の実験の一部は1回しか実行していない。
 
 ### No. 2: オフセットの無い入力（`r2_probe_tz`、Asia/Tokyo のセッション）
 
