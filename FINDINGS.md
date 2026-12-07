@@ -35,7 +35,7 @@ How the verification was done, and the record of the responses to the audits, ar
 | 4 | ENUM comparison operators and MIN/MAX follow the label text | A | Documented specifically | [Details](#no-4) |
 | 5 | ENUM ORDER BY follows the label text | A | Documented specifically | [Details](#no-5) |
 | 6 | timestamptz converted to text is UTC time without an offset | A | Documented specifically (contradicts the measurement) | [Details](#no-6) |
-| 7 | A session opened by pgJDBC gets the TimeZone UTC | A | General statement only | [Details](#no-7) |
+| 7 | The TimeZone parameter sent at connection is not used, so a pgJDBC session starts in UTC | A | General statement only | [Details](#no-7) |
 | 8 | `to_char` mishandles some date-time patterns | A | Not documented | [Details](#no-8) |
 | 9 | CHAR(n) is treated as VARCHAR and not padded with spaces | A | Documented specifically | [Details](#no-9) |
 | 10 | `FOR KEY SHARE` waits for an uncommitted UPDATE of a non-key column | B | Not documented | [Details](#no-10) |
@@ -155,11 +155,17 @@ Converting timestamptz to text with `::text`, `CAST(... AS varchar)`, `||`, `con
 - Configurations affected: a difference appeared in each of the three configurations measured. They are psql in an Asia/Tokyo session (round 2), pgJDBC with the JVM in UTC and `SET TIME ZONE 'Asia/Tokyo'` (part 6 of `P1Jdbc`, round 2), and psql after `SET TIME ZONE 'UTC'`. In the UTC session, TiDB returned `2026-12-03 12:00:00` and PostgreSQL returned `2026-12-03 12:00:00+00`, so they differed in the offset. pgJDBC with the JVM in Asia/Tokyo was not measured. [ROUND6-RESULTS.md](ROUND6-RESULTS.md)
 
 <a id="no-7"></a>
-### No. 7 A session opened by pgJDBC gets the TimeZone UTC
+### No. 7 The TimeZone parameter sent at connection is not used, so a pgJDBC session starts in UTC
 
-A session opened by pgJDBC gets the TimeZone UTC, not the JVM's time zone. With the JVM in Asia/Tokyo, `SHOW TimeZone` right after connecting gives `Asia/Tokyo` on PostgreSQL and `UTC` on TiDB. Adding `options=-c%20TimeZone=Asia/Tokyo` to the URL, or sending `SET TIME ZONE 'Asia/Tokyo'` after connecting, puts the TiDB session in Asia/Tokyo too (round 3). The shifts of No. 2 and No. 45 remain even then.
+A session opened by pgJDBC gets the TimeZone UTC, not the JVM's time zone. With the JVM in Asia/Tokyo, `SHOW TimeZone` right after connecting gives `Asia/Tokyo` on PostgreSQL and `UTC` on TiDB.
 
 On a plain connection, anything computed in the session time zone is computed in UTC. A timestamp column's `DEFAULT LOCALTIMESTAMP` got UTC time on a plain connection (about 9 hours before `LocalDateTime.now()`; the difference rounded to the minute is -32400 s), and Tokyo time with the session set to Asia/Tokyo (round 4). Day boundaries, `to_char`, `extract(hour ...)` and the like were not tried from JDBC.
+
+With the JVM in Asia/Tokyo and `options=-c%20TimeZone=Asia/Tokyo` in the URL (connection (ii)), `SHOW TimeZone` right after connecting was `Asia/Tokyo` on both (round 3). With the JVM in UTC, it was `UTC` on PostgreSQL 17 and `Asia/Tokyo` on TiDB (round 6). With `SET TIME ZONE 'Asia/Tokyo'` sent after connecting (connection (iii)), it was `Asia/Tokyo` on both, with the JVM in either zone (rounds 3 and 6).
+
+On PostgreSQL, a TimeZone in `options` that differs from the JVM's time zone leaves the session in the JVM's time zone (connection (ii) in round 6). The only connection that gave the same TimeZone on both databases with the JVM in either zone was (iii), `SET TIME ZONE` after connecting. Even with the session in Asia/Tokyo, the shifts of No. 2 and No. 45 remain.
+
+The explanation below comes from reading the source. Only the results above were measured. pgJDBC 42.7.15 always puts the JVM's time zone in the startup packet as `TimeZone`, and sends the URL's `options` as a separate parameter ([`ConnectionFactoryImpl.getParametersForStartup`](https://github.com/pgjdbc/pgjdbc/blob/REL42.7.15/pgjdbc/src/main/java/org/postgresql/core/v3/ConnectionFactoryImpl.java#L465-L502)). PostgreSQL 17.12 keeps the startup packet's `options` apart from the other parameters ([`ProcessStartupPacket`](https://github.com/postgres/postgres/blob/REL_17_12/src/backend/tcop/backend_startup.c#L742-L786)), and sets the `-c` switches in `options` first and the other parameters after them ([`process_startup_options`](https://github.com/postgres/postgres/blob/REL_17_12/src/backend/utils/init/postinit.c#L1262-L1318)). Both are set with the same priority (`PGC_S_CLIENT`), and the later setting stays, so the session gets the JVM's time zone. TiDB's source was not read. The results above suggest that TiDB does not use the `TimeZone` in the startup packet but does use the `-c` in `options`.
 
 - Severity: A
 - Layer: 1 (connection)
@@ -167,7 +173,7 @@ On a plain connection, anything computed in the session time zone is computed in
 - Confidence: Partly measured
 - Minimal repro: [TzJdbc](results/tidb/r2_tz_jdbc_20261204-054802.txt), [R3TzJdbc](results/tidb/r3_tz_jdbc_20261204-104618.txt), [R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)
 - Report candidate: Yes (undocumented difference)
-- Configurations affected: the difference appeared with the JVM in Asia/Tokyo. With the JVM in UTC, `SHOW TimeZone` right after a plain connection was `UTC` on both, and after `SET TIME ZONE 'Asia/Tokyo'` it was `Asia/Tokyo` on both, so there was no difference. With the JVM in UTC and `options=-c%20TimeZone=Asia/Tokyo` in the URL, `SHOW TimeZone` right after connecting was `UTC` on PostgreSQL and `Asia/Tokyo` on TiDB. [ROUND6-RESULTS.md](ROUND6-RESULTS.md)
+- Configurations affected: the difference appeared with the JVM in Asia/Tokyo. With the JVM in UTC, `SHOW TimeZone` right after a plain connection was `UTC` on both, and after `SET TIME ZONE 'Asia/Tokyo'` it was `Asia/Tokyo` on both, so there was no difference. With `options` in the URL (connection (ii)), the difference appeared with the JVM in UTC. [ROUND6-RESULTS.md](ROUND6-RESULTS.md)
 
 <a id="no-8"></a>
 ### No. 8 `to_char` mishandles some date-time patterns

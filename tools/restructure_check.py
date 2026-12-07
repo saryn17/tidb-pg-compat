@@ -37,6 +37,7 @@ TOP3 = "the ranking \"Top 3 for the article\" was deleted"
 MOVE = "the audit responses moved to AUDIT-LOG, which links to FINDINGS and to its other language"
 CONF = "round 6 added the configurations measured to No. 2, 6, 7, 45 and 46"
 ROUND6 = "the round 6 section of AUDIT-LOG records what round 6 did"
+SRC7 = "after round 6, No. 7 got an explanation of connection (ii), read from the pgJDBC and PostgreSQL source"
 # (language, set, "+" added or "-" removed, value): reason
 EXPECTED = {}
 for _lang, _sfx in (("ja", ".ja"), ("en", "")):
@@ -60,6 +61,19 @@ for _lang, _sfx in (("ja", ".ja"), ("en", "")):
         (_lang, "link", "+", "tools/linkcheck.py"): ROUND6,
         (_lang, "link", "+", "tools/restructure_check.py"): ROUND6,
         (_lang, "link", "+", "tools/selftest_gen.py"): ROUND6,
+        (_lang, "code", "+", "-c"): SRC7,
+        (_lang, "code", "+", "ConnectionFactoryImpl.getParametersForStartup"): SRC7,
+        (_lang, "code", "+", "PGC_S_CLIENT"): SRC7,
+        (_lang, "code", "+", "ProcessStartupPacket"): SRC7,
+        (_lang, "code", "+", "TimeZone"): SRC7,
+        (_lang, "code", "+", "process_startup_options"): SRC7,
+        (_lang, "number", "+", "42.7.15"): SRC7,
+        (_lang, "link", "+", "https://github.com/pgjdbc/pgjdbc/blob/REL42.7.15/pgjdbc/src/main/java/org/postgresql/core/v3/"
+                             "ConnectionFactoryImpl.java#L465-L502"): SRC7,
+        (_lang, "link", "+", "https://github.com/postgres/postgres/blob/REL_17_12/src/backend/tcop/backend_startup.c"
+                             "#L742-L786"): SRC7,
+        (_lang, "link", "+", "https://github.com/postgres/postgres/blob/REL_17_12/src/backend/utils/init/postinit.c"
+                             "#L1262-L1318"): SRC7,
     })
 EXPECTED[("ja", "link", "+", "FINDINGS.ja.md")] = MOVE
 EXPECTED[("en", "link", "+", "FINDINGS.md")] = MOVE

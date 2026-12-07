@@ -35,7 +35,7 @@
 | 4 | ENUM の比較演算子と MIN／MAX がラベルの文字列の順になる | A | 個別記載あり | [詳細](#no-4) |
 | 5 | ENUM の ORDER BY がラベルの文字列の順になる | A | 個別記載あり | [詳細](#no-5) |
 | 6 | timestamptz を文字列にすると UTC の時刻でオフセットが付かない | A | 個別記載あり（実測と食い違う） | [詳細](#no-6) |
-| 7 | pgJDBC で接続したセッションの TimeZone が UTC になる | A | 一般的な記載のみ | [詳細](#no-7) |
+| 7 | 接続時の TimeZone パラメータを使わず、pgJDBC のセッションが UTC で始まる | A | 一般的な記載のみ | [詳細](#no-7) |
 | 8 | `to_char` の日時の書式の一部を正しく扱わない | A | 記載なし | [詳細](#no-8) |
 | 9 | CHAR(n) を VARCHAR として扱い、空白で埋めない | A | 個別記載あり | [詳細](#no-9) |
 | 10 | `FOR KEY SHARE` がコミット前の非キー列の UPDATE を待つ | B | 記載なし | [詳細](#no-10) |
@@ -155,11 +155,17 @@ timestamptz を `::text`、`CAST(... AS varchar)`、`||`、`concat()`、`format(
 - 影響を受ける構成: 測った3つの構成のどれでも差が出た。セッションを Asia/Tokyo にした psql（第2ラウンド）、JVM を UTC にして `SET TIME ZONE 'Asia/Tokyo'` を送った pgJDBC（第2ラウンドの `P1Jdbc` の 6）、`SET TIME ZONE 'UTC'` を送った psql の3つ。UTC のセッションでは、TiDB が `2026-12-03 12:00:00`、PostgreSQL が `2026-12-03 12:00:00+00` を返し、オフセットの有無が違った。JVM を Asia/Tokyo にした pgJDBC では測っていない。[ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md)
 
 <a id="no-7"></a>
-### No. 7 pgJDBC で接続したセッションの TimeZone が UTC になる
+### No. 7 接続時の TimeZone パラメータを使わず、pgJDBC のセッションが UTC で始まる
 
-pgJDBC で接続したセッションの TimeZone が、JVM のタイムゾーンではなく UTC になる。JVM を Asia/Tokyo にして接続した直後の `SHOW TimeZone` は、PostgreSQL が `Asia/Tokyo`、TiDB が `UTC` を返す。URL に `options=-c%20TimeZone=Asia/Tokyo` を付けるか、接続後に `SET TIME ZONE 'Asia/Tokyo'` を送ると、TiDB のセッションも Asia/Tokyo になる（第3ラウンド）。ただし、そうしても No. 2 と No. 45 のずれは残る。
+pgJDBC で接続したセッションの TimeZone が、JVM のタイムゾーンではなく UTC になる。JVM を Asia/Tokyo にして接続した直後の `SHOW TimeZone` は、PostgreSQL が `Asia/Tokyo`、TiDB が `UTC` を返す。
 
 そのまま接続した場合、セッションのタイムゾーンを使う計算は UTC で行われることになる。timestamp の列の `DEFAULT LOCALTIMESTAMP` は、そのまま接続すると UTC の時刻（`LocalDateTime.now()` より約9時間前。分単位に丸めた差が -32400 秒）で入り、セッションを Asia/Tokyo にすると東京の時刻で入った（第4ラウンド）。日付の境目、`to_char`、`extract(hour ...)` などの計算は JDBC から試していない。
+
+JVM が Asia/Tokyo のとき、URL に `options=-c%20TimeZone=Asia/Tokyo` を付けた接続 (ii) では、接続直後の `SHOW TimeZone` が両方とも `Asia/Tokyo` だった（第3ラウンド）。JVM が UTC のときは、PostgreSQL 17 が `UTC`、TiDB が `Asia/Tokyo` だった（第6ラウンド）。接続後に `SET TIME ZONE 'Asia/Tokyo'` を送る接続 (iii) では、JVM がどちらのときも両方とも `Asia/Tokyo` になった（第3・第6ラウンド）。
+
+PostgreSQL では `options` で JVM のタイムゾーンと違う TimeZone を指定しても、セッションは JVM のタイムゾーンになる（第6ラウンドの (ii)）。JVM がどちらのときも2つのデータベースで同じ TimeZone になった接続は、接続後に `SET TIME ZONE` を送る (iii) だけだった。ただし、セッションを Asia/Tokyo にしても No. 2 と No. 45 のずれは残る。
+
+次の説明はソースから読んだもので、測ったのは上の結果だけ。pgJDBC 42.7.15 は起動パケットに JVM のタイムゾーンを `TimeZone` として必ず入れ、URL の `options` は別のパラメータとして送る（[`ConnectionFactoryImpl.getParametersForStartup`](https://github.com/pgjdbc/pgjdbc/blob/REL42.7.15/pgjdbc/src/main/java/org/postgresql/core/v3/ConnectionFactoryImpl.java#L465-L502)）。PostgreSQL 17.12 は起動パケットの `options` をほかのパラメータと分けて持ち（[`ProcessStartupPacket`](https://github.com/postgres/postgres/blob/REL_17_12/src/backend/tcop/backend_startup.c#L742-L786)）、`options` の `-c` を先に、ほかのパラメータを後に設定する（[`process_startup_options`](https://github.com/postgres/postgres/blob/REL_17_12/src/backend/utils/init/postinit.c#L1262-L1318)）。どちらも同じ優先度（`PGC_S_CLIENT`）で設定され、後から設定した値が残るので、セッションは JVM のタイムゾーンになる。TiDB のソースは読んでいない。上の結果からは、TiDB は起動パケットの `TimeZone` を使わず、`options` の `-c` は使っていると読める。
 
 - 危険度: A
 - レイヤー: 1（接続）
@@ -167,7 +173,7 @@ pgJDBC で接続したセッションの TimeZone が、JVM のタイムゾー�
 - 確度: 一部実測
 - 最小再現: [TzJdbc](results/tidb/r2_tz_jdbc_20261204-054802.txt)、[R3TzJdbc](results/tidb/r3_tz_jdbc_20261204-104618.txt)、[R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)
 - 報告候補: はい（未記載の差分）
-- 影響を受ける構成: JVM を Asia/Tokyo にしたときに差が出た。JVM を UTC にすると、そのまま接続した直後の `SHOW TimeZone` は両方とも `UTC`、`SET TIME ZONE 'Asia/Tokyo'` のあとは両方とも `Asia/Tokyo` で、差が出なかった。JVM を UTC にして URL に `options=-c%20TimeZone=Asia/Tokyo` を付けた接続では、接続直後の `SHOW TimeZone` が PostgreSQL では `UTC`、TiDB では `Asia/Tokyo` になった。[ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md)
+- 影響を受ける構成: JVM を Asia/Tokyo にしたときに差が出た。JVM を UTC にすると、そのまま接続した直後の `SHOW TimeZone` は両方とも `UTC`、`SET TIME ZONE 'Asia/Tokyo'` のあとは両方とも `Asia/Tokyo` で、差が出なかった。URL に `options` を付けた接続 (ii) では、JVM が UTC のときに差が出た。[ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md)
 
 <a id="no-8"></a>
 ### No. 8 `to_char` の日時の書式の一部を正しく扱わない
