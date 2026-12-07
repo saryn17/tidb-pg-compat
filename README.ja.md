@@ -117,3 +117,4 @@ python -I -X utf8 tools/selftest_gen.py
 
 - コード（`harness/`、`tools/`、`java/`、`apps/`、`sql/`）は MIT ライセンスです。[LICENSE](LICENSE) にあります。
 - 文書（`*.md` のファイル。`tools/` にあるページのテンプレートも含みます）とログ（`results/`）は CC BY 4.0 です。[LICENSE-docs](LICENSE-docs) にあります。
+- `results/tools/` にある第三者の JAR（pgJDBC、Flyway、Spring Boot）の javap 出力は、CC BY 4.0 の対象外です。それぞれのライブラリのライセンスに従います。pgJDBC は BSD 2-Clause License、Flyway と Spring Boot は Apache License 2.0 です。ファイルの一覧は [LICENSE-docs](LICENSE-docs) にあります。

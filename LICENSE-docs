@@ -5,3 +5,14 @@ repository are licensed under the Creative Commons Attribution 4.0
 International License (CC BY 4.0).
 
 The license: https://creativecommons.org/licenses/by/4.0/
+
+Exception: the three files below in results/tools/ are javap output of
+third-party JAR files. They are not under CC BY 4.0. Each follows the license
+of its library.
+
+- results/tools/pgjdbc-42.7.15_isolation_javap.txt: PostgreSQL JDBC Driver
+  (pgJDBC) 42.7.15, BSD 2-Clause License
+- results/tools/flyway-database-postgresql-12.11.0_javap.txt: Flyway 12.11.0,
+  Apache License 2.0
+- results/tools/spring-boot-jdbc-4.2.0_txmanager_javap.txt: Spring Boot 4.2.0,
+  Apache License 2.0
