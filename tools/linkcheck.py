@@ -7,10 +7,16 @@ Markdown link [text](target) whose target is not a URL must point to a tracked f
 files. A link with "#anchor" must also find the anchor in the document it points to (or in the same document, for
 "#anchor" alone). An anchor is an explicit <a id="..."></a>, or the id GitHub gives a heading (lower case, punctuation
 dropped, spaces to hyphens, "-1", "-2" for repeats).
+It also checks every bare URL (one written without <...> or [text](...)). GitHub links a bare URL up to the first
+space or '<', then drops a trailing ? ! . , : * _ ~, an unmatched ')' and an entity like &amp;. A URL followed by
+text with no space, such as "（https://example.com/）の", gets that text in its link. A bare URL whose link would hold
+a character that a URL does not use (RFC 3986) is reported. In a table row, a cell ends the URL at '|'. Text made
+only of characters a URL may use (ASCII letters, digits, "-", "/" and the like) cannot be told from the URL, and a
+run into such text is not reported.
 Links inside fenced code blocks and inline code are not links and are skipped. The templates tools/*.tpl.md are
 skipped: their links are written for the page generated at the repository root, and that page is checked instead.
-Prints each broken link and exits with 1 when there is one; prints the number of links checked and exits with 0
-otherwise.
+Prints each broken link and each such bare URL and exits with 1 when there is one; prints the numbers checked and
+exits with 0 otherwise.
 """
 import os
 import re
@@ -22,6 +28,13 @@ LINK = re.compile(r"(?<!!)\[(?:[^\[\]]|\[[^\]]*\])*\]\(([^()\s]+)\)")
 ANCHOR = re.compile(r'<a id="([^"]+)"></a>')
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 FENCE = re.compile(r"^\s*(```|~~~)")
+URL_START = re.compile(r"(?<![A-Za-z0-9])https?://|(?<![A-Za-z0-9/.\-])www\.", re.I)
+URL_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:/?#[]@!$&'()*+,;=%")
+WHOLE_LINK = re.compile(r"!?\[(?:[^\[\]]|\[[^\]]*\])*\]\((?:[^()\s]|\([^()\s]*\))*\)")
+ANGLE = re.compile(r"<(?:https?://|www\.)[^<>\s]*>", re.I)
+ATTR = re.compile(r'\b(?:href|src)="[^"]*"')
+REFDEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*\S+")
+ENTITY = re.compile(r"&[A-Za-z0-9]+;$")
 
 
 def tracked(root):
@@ -44,7 +57,34 @@ def prose_lines(text):
             inside = not inside
             continue
         if not inside:
-            yield n, re.sub(r"`[^`]*`", "", line)
+            yield n, re.sub(r"`[^`]*`", " ", line)
+
+
+def bare_urls(line):
+    """The bare URLs of a prose line, each as far as GitHub links it. Links and images (text and target), <...>
+    autolinks, href and src attributes and link reference definitions are not bare URLs. A link ends the URL before
+    it, as inline code does (prose_lines turns inline code into a space)."""
+    if REFDEF.match(line):
+        return []
+    s = ATTR.sub("", ANGLE.sub("<>", WHOLE_LINK.sub(" ", line)))
+    row = s.lstrip().startswith("|")
+    out = []
+    for m in URL_START.finditer(s):
+        j = m.start()
+        while j < len(s) and not s[j].isspace() and s[j] != "<" and not (row and s[j] == "|" and s[j - 1] != "\\"):
+            j += 1
+        url = s[m.start():j]
+        while url:
+            if url[-1] in "?!.,:*_~":
+                url = url[:-1]
+            elif url[-1] == ")" and url.count("(") < url.count(")"):
+                url = url[:-1]
+            elif ENTITY.search(url):
+                url = ENTITY.sub("", url)
+            else:
+                break
+        out.append(url)
+    return out
 
 
 def slug(heading):
@@ -87,10 +127,15 @@ def main():
                 cache[rel] = fh.read()
         return cache[rel]
 
-    bad, count = [], 0
+    bad, count, urls, runs = [], 0, 0, 0
     for doc in docs:
         base = os.path.dirname(doc)
         for n, line in prose_lines(text_of(doc)):
+            for url in bare_urls(line):
+                urls += 1
+                if any(c not in URL_CHARS for c in url):
+                    runs += 1
+                    bad.append(f"{doc}:{n}: bare URL runs into the text after it: {url}")
             for target in LINK.findall(line):
                 if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I):
                     continue  # a URL or mailto:
@@ -109,7 +154,8 @@ def main():
                         bad.append(f"{doc}:{n}: {target}: {rel} has no anchor {frag}")
     for b in bad:
         print(b)
-    print(f"linkcheck: {len(docs)} documents, {count} relative links, {len(bad)} broken")
+    print(f"linkcheck: {len(docs)} documents, {count} relative links, {len(bad) - runs} broken, "
+          f"{urls} bare URLs, {runs} running into the text after them")
     return 1 if bad else 0
 
 

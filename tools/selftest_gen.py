@@ -37,9 +37,12 @@ The report drafts (reports/) and their templates (tools/reports/) are kept on th
 published repository. Where tools/reports/ is absent, the report targets are skipped, and each skip is printed.
 Before the damaged runs, the undamaged copy must generate pages byte-identical to the ones in the repository, so a
 failure below is caused by the damage and not by the copy. Nothing in the repository is changed.
-At the end, tools/linkcheck.py runs on the repository (it must find no broken link), and then on a copy of the tracked
-files in which the first link from FINDINGS.md to a log in results/ points to a file that does not exist
+At the end, tools/linkcheck.py runs on the repository (it must find no broken link and no bare URL that runs into the
+text after it), and then on a copy of the tracked files, damaged in two ways one after the other. First, the first link
+from FINDINGS.md to a log in results/ points to a file that does not exist. Then FINDINGS.md is put back, and the URL
+of llms.txt in AUDIT-LOG.ja.md loses its <...>, so that it runs into the Japanese text after it
   link      -> exit code 1 and "no tracked file or folder"
+  bare URL  -> exit code 1, "bare URL runs into the text after it" for that URL, and no broken link
 Exit code 0 when every case behaves as described, 1 otherwise.
 """
 import glob
@@ -220,6 +223,15 @@ def link_cases(tmp):
     code, msg = linkcheck(work)
     ok = code == 1 and "no tracked file or folder" in msg
     print(f"linkcheck link: exit {code}, {'stopped by the intended check' if ok else 'FAIL'}: {msg.splitlines()[0]}")
+    failed += not ok
+    shutil.copyfile(os.path.join(ROOT, "FINDINGS.md"), os.path.join(work, "FINDINGS.md"))
+    url = "https://docs.pingcap.com/tidbcloud/starter-postgresql/llms.txt"
+    edit(os.path.join(work, "AUDIT-LOG.ja.md"), lambda text: text.replace(f"（<{url}>）の", f"（{url}）の", 1))
+    code, msg = linkcheck(work)
+    lines = msg.splitlines()
+    ok = (code == 1 and lines[0].startswith("AUDIT-LOG.ja.md:")
+          and f"bare URL runs into the text after it: {url}）の" in lines[0] and " 0 broken," in lines[-1])
+    print(f"linkcheck bare URL: exit {code}, {'stopped by the intended check' if ok else 'FAIL'}: {lines[0]}")
     return failed + (not ok)
 
 
