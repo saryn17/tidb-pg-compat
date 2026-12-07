@@ -1,0 +1,41 @@
+# r6_r3_tz_jdbc_utc -Duser.timezone=UTC java/R3TzJdbc.java
+# target: tidb
+# run at: 2026-12-07 12:56:26 JST (2026-12-07T03:56:26Z)
+# server: 170000 | PostgreSQL 17.0 (TiDB Cloud Starter with PostgreSQL compatibility. 20261201-0dbe462)
+# jdk image: eclipse-temurin:21-jdk (eclipse-temurin@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0) openjdk version "21.0.13.1" 2026-11-17 LTS / OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS) / OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)
+# driver: postgresql-42.7.15.jar
+
+JVM: user.timezone=UTC, default zone UTC
+== (i) connect as is
+  SHOW TimeZone right after connecting: UTC
+  M-06 timestamptz column, each insert means 2026-12-03 12:00 in Tokyo (epoch 1796266800)
+    a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796299200, difference 32400 s (+9 h 0 min)
+    b setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s (+9 h 0 min)
+    c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796299200, difference 32400 s (+9 h 0 min)
+    d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s (as meant)
+    e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796299200, difference 32400 s (+9 h 0 min)
+  M-07 timestamp (without time zone) column
+    1. DEFAULT CURRENT_TIMESTAMP: created_at minus the JVM's LocalDateTime.now(), rounded to the minute: 0 s (the same wall clock)
+    2. setObject(LocalDateTime 2026-12-03T12:00): getObject(LocalDateTime) 2026-12-03T12:00, ldt::text 2026-12-03 12:00:00
+== (ii) URL with options=-c%20TimeZone=Asia/Tokyo
+  SHOW TimeZone right after connecting: Asia/Tokyo
+  M-06 timestamptz column, each insert means 2026-12-03 12:00 in Tokyo (epoch 1796266800)
+    a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796299200, difference 32400 s (+9 h 0 min)
+    b setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s (+9 h 0 min)
+    c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796299200, difference 32400 s (+9 h 0 min)
+    d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s (as meant)
+    e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796299200, difference 32400 s (+9 h 0 min)
+== (iii) connect as is, then SET TIME ZONE 'Asia/Tokyo'
+  SHOW TimeZone right after connecting: UTC
+  SHOW TimeZone after SET TIME ZONE: Asia/Tokyo
+  M-06 timestamptz column, each insert means 2026-12-03 12:00 in Tokyo (epoch 1796266800)
+    a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796299200, difference 32400 s (+9 h 0 min)
+    b setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s (+9 h 0 min)
+    c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796299200, difference 32400 s (+9 h 0 min)
+    d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s (as meant)
+    e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796299200, difference 32400 s (+9 h 0 min)
+  M-07 timestamp (without time zone) column
+    1. DEFAULT CURRENT_TIMESTAMP: created_at minus the JVM's LocalDateTime.now(), rounded to the minute: 0 s (the same wall clock)
+    2. setObject(LocalDateTime 2026-12-03T12:00): getObject(LocalDateTime) 2026-12-03T12:00, ldt::text 2026-12-03 12:00:00
+
+# exit code: 0

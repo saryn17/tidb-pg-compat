@@ -13,6 +13,7 @@ import java.util.TimeZone;
 
 /**
  * Round 3 (audit M-06 and M-07). Run with -Duser.timezone=Asia/Tokyo.
+ * Round 6 also ran it, unchanged, with -Duser.timezone=UTC (ROUND6-RESULTS.md).
  *
  * Three ways to connect:
  *   (i)   as is

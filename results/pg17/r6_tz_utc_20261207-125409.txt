@@ -1,0 +1,176 @@
+# r6_tz_utc (sql/r6_tz_utc.sql)
+# target: pg17
+# run at: 2026-12-07 12:54:08 JST (2026-12-07T03:54:08Z)
+# server: 170012 | PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# psql client: postgres:17.12 (postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9)
+
+-- 第6ラウンド。セッションの TimeZone を UTC にして、r2_probe_tz.sql（No. 2）、r2_probe_tztext.sql（No. 6）、r3_ts_psql.sql（No. 45）と同じ確認をする
+-- 1〜4 は r2_probe_tz.sql の 1〜4 と同じ文（SET TIME ZONE の値だけが違う）。5 は r2_probe_tztext.sql の 1〜5 と同じ文。6 は r3_ts_psql.sql と同じ表の定義
+-- エポック秒: UTC の 12:00 は 1796299200、東京の 12:00 は 1796266800
+DROP TABLE IF EXISTS r6_tz;
+NOTICE:  00000: table "r6_tz" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1450
+DROP TABLE
+DROP TABLE IF EXISTS r6_tzt;
+NOTICE:  00000: table "r6_tzt" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1450
+DROP TABLE
+DROP TABLE IF EXISTS r6_ts;
+NOTICE:  00000: table "r6_ts" does not exist, skipping
+LOCATION:  DropErrorMsgNonExistent, tablecmds.c:1450
+DROP TABLE
+CREATE TABLE r6_tz (k TEXT PRIMARY KEY, t TIMESTAMPTZ, ts TIMESTAMP);
+CREATE TABLE
+SET TIME ZONE 'UTC';
+SET
+SHOW TimeZone;
+ TimeZone 
+----------
+ UTC
+(1 row)
+
+-- 1. 式
+SELECT '2026-12-03 12:00:00'::timestamptz AS naive_literal,
+       '2026-12-03 12:00:00+09'::timestamptz AS with_offset,
+       '2026-12-03 12:00:00'::timestamp::timestamptz AS via_timestamp,
+       '2026-12-03'::date::timestamptz AS via_date;
+     naive_literal      |      with_offset       |     via_timestamp      |        via_date        
+------------------------+------------------------+------------------------+------------------------
+ 2026-12-03 12:00:00+00 | 2026-12-03 03:00:00+00 | 2026-12-03 12:00:00+00 | 2026-12-03 00:00:00+00
+(1 row)
+
+-- 2. 列へ入れる
+INSERT INTO r6_tz (k, t) VALUES ('naive', '2026-12-03 12:00:00');
+INSERT 0 1
+INSERT INTO r6_tz (k, t) VALUES ('offset+09', '2026-12-03 12:00:00+09');
+INSERT 0 1
+INSERT INTO r6_tz (k, t) VALUES ('via_timestamp', '2026-12-03 12:00:00'::timestamp);
+INSERT 0 1
+INSERT INTO r6_tz (k, t, ts) VALUES ('ts_column', NULL, '2026-12-03 12:00:00');
+INSERT 0 1
+UPDATE r6_tz SET t = ts WHERE k = 'ts_column';
+UPDATE 1
+PREPARE r6_tz_ins(text, timestamptz) AS INSERT INTO r6_tz (k, t) VALUES ($1, $2);
+PREPARE
+EXECUTE r6_tz_ins('prepared', '2026-12-03 12:00:00');
+INSERT 0 1
+DEALLOCATE r6_tz_ins;
+DEALLOCATE
+-- 3. 入った時刻（UTC のエポック秒）
+SELECT k, t, extract(epoch FROM t) AS epoch_utc FROM r6_tz ORDER BY k;
+       k       |           t            |     epoch_utc     
+---------------+------------------------+-------------------
+ naive         | 2026-12-03 12:00:00+00 | 1796299200.000000
+ offset+09     | 2026-12-03 03:00:00+00 | 1796266800.000000
+ prepared      | 2026-12-03 12:00:00+00 | 1796299200.000000
+ ts_column     | 2026-12-03 12:00:00+00 | 1796299200.000000
+ via_timestamp | 2026-12-03 12:00:00+00 | 1796299200.000000
+(5 rows)
+
+-- 4. 条件で探す（UTC の 12:00 として入れた行が見つかるか）
+SELECT k FROM r6_tz WHERE t = '2026-12-03 12:00:00' ORDER BY k;
+       k       
+---------------
+ naive
+ prepared
+ ts_column
+ via_timestamp
+(4 rows)
+
+SELECT k FROM r6_tz WHERE t = '2026-12-03 12:00:00+00' ORDER BY k;
+       k       
+---------------
+ naive
+ prepared
+ ts_column
+ via_timestamp
+(4 rows)
+
+-- 5. timestamptz を文字列にする。値は 2026-12-03 12:00 UTC
+CREATE TABLE r6_tzt (id INT PRIMARY KEY, t TIMESTAMPTZ);
+CREATE TABLE
+INSERT INTO r6_tzt VALUES (1, '2026-12-03 12:00:00+00');
+INSERT 0 1
+SELECT t FROM r6_tzt;
+           t            
+------------------------
+ 2026-12-03 12:00:00+00
+(1 row)
+
+SELECT t::text AS cast_text, CAST(t AS varchar) AS cast_varchar FROM r6_tzt;
+       cast_text        |      cast_varchar      
+------------------------+------------------------
+ 2026-12-03 12:00:00+00 | 2026-12-03 12:00:00+00
+(1 row)
+
+SELECT 'at ' || t AS concat_op, concat('at ', t) AS concat_fn, format('%s', t) AS format_fn FROM r6_tzt;
+         concat_op         |         concat_fn         |       format_fn        
+---------------------------+---------------------------+------------------------
+ at 2026-12-03 12:00:00+00 | at 2026-12-03 12:00:00+00 | 2026-12-03 12:00:00+00
+(1 row)
+
+SELECT to_char(t, 'YYYY-MM-DD HH24:MI:SS') AS to_char_t FROM r6_tzt;
+      to_char_t      
+---------------------
+ 2026-12-03 12:00:00
+(1 row)
+
+SELECT to_json(t) AS to_json_t, json_build_object('t', t) AS json_obj FROM r6_tzt;
+          to_json_t          |              json_obj               
+-----------------------------+-------------------------------------
+ "2026-12-03T12:00:00+00:00" | {"t" : "2026-12-03T12:00:00+00:00"}
+(1 row)
+
+SELECT row_to_json(r) AS row_json FROM r6_tzt AS r;
+                 row_json                 
+------------------------------------------
+ {"id":1,"t":"2026-12-03T12:00:00+00:00"}
+(1 row)
+
+SELECT json_agg(t) AS json_agg_t FROM r6_tzt;
+          json_agg_t           
+-------------------------------
+ ["2026-12-03T12:00:00+00:00"]
+(1 row)
+
+SELECT jsonb_build_object('t', t) AS jsonb_obj FROM r6_tzt;
+             jsonb_obj              
+------------------------------------
+ {"t": "2026-12-03T12:00:00+00:00"}
+(1 row)
+
+SELECT t::text::timestamptz = t AS roundtrip_eq, t::text::timestamptz AS roundtrip FROM r6_tzt;
+ roundtrip_eq |       roundtrip        
+--------------+------------------------
+ t            | 2026-12-03 12:00:00+00
+(1 row)
+
+-- 6. タイムゾーンなしの timestamp 列の DEFAULT CURRENT_TIMESTAMP と、now()::timestamp
+-- 現在時刻そのものは実行のたびに変わるので出さない。UTC の壁時計（now() のエポック秒）との差を分で出す
+-- extract(epoch FROM timestamp) は、タイムゾーンなしの値を UTC の時刻として数える
+CREATE TABLE r6_ts (
+  id INT PRIMARY KEY,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ldt TIMESTAMP
+);
+CREATE TABLE
+INSERT INTO r6_ts (id) VALUES (1);
+INSERT 0 1
+SELECT
+  round((extract(epoch FROM created_at) - extract(epoch FROM now())) / 60)::int AS created_at_min,
+  round((extract(epoch FROM now()::timestamp) - extract(epoch FROM now())) / 60)::int AS now_ts_min,
+  round((extract(epoch FROM LOCALTIMESTAMP) - extract(epoch FROM now())) / 60)::int AS localtimestamp_min
+FROM r6_ts WHERE id = 1;
+ created_at_min | now_ts_min | localtimestamp_min 
+----------------+------------+--------------------
+              0 |          0 |                  0
+(1 row)
+
+DROP TABLE r6_ts;
+DROP TABLE
+DROP TABLE r6_tzt;
+DROP TABLE
+DROP TABLE r6_tz;
+DROP TABLE
+
+# psql exit code: 0
