@@ -2,7 +2,7 @@
 
 [English](FINDINGS.md) | **日本語**
 
-第1ラウンドから第4ラウンドまでに見つけた、PostgreSQL と結果が違う点の一覧。結果のページは、第1ラウンドが [RESULTS.md](RESULTS.ja.md)、第2ラウンドが [ROUND2-RESULTS.md](ROUND2-RESULTS.ja.md) と [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)、第2ラウンドの監査を受けて足した第3ラウンドが [ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)、第3ラウンドの監査を受けて足した第4ラウンドが [ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md)。No. 11 と No. 12 の手順を Aurora DSQL でも実行した結果は [ROUND5-RESULTS.md](ROUND5-RESULTS.ja.md)、No. 2、6、7、45、46 を JVM を UTC にして測り直した結果は [ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md) にある。一覧のあとに、各差分の詳細、公式ドキュメントと実測が食い違うもの、実務で特に注意する5件、報告するなら候補になるもの、やらなかった項目を載せた。
+第1ラウンドから第4ラウンドまでに見つけた、PostgreSQL と結果が違う点の一覧。結果のページは、第1ラウンドが [RESULTS.md](RESULTS.ja.md)、第2ラウンドが [ROUND2-RESULTS.md](ROUND2-RESULTS.ja.md)（目次。結果は7ページに分けてある）と [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)、第2ラウンドの監査を受けて足した第3ラウンドが [ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)、第3ラウンドの監査を受けて足した第4ラウンドが [ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md)。No. 11 と No. 12 の手順を Aurora DSQL でも実行した結果は [ROUND5-RESULTS.md](ROUND5-RESULTS.ja.md)、No. 2、6、7、45、46 を JVM を UTC にして測り直した結果は [ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md) にある。一覧のあとに、各差分の詳細、公式ドキュメントと実測が食い違うもの、実務で特に注意する5件、報告するなら候補になるもの、やらなかった項目を載せた。
 
 検証の進め方と、監査への対応の記録は [AUDIT-LOG.md](AUDIT-LOG.ja.md) にある。
 
@@ -714,7 +714,7 @@ PingCAP への正式な報告はしていない。報告するなら、次のも
 | P2 の 5.10（JSONB、MERGE、bytea） | 同上。JSONB は `jsonb_build_object` に timestamptz を入れた結果だけを見た（No. 6 の確認の一部） |
 | Spring Boot 以外のアプリ（Rails、Prisma など） | アプリは Spring Boot、JPA、Flyway の組み合わせ1つに絞った。ほかのフレームワークやドライバーでの動きは確かめていない |
 | PostgreSQL 18 からの pg_dump | 手元の pg_dump 17.12 は、PostgreSQL 18 に対しては `server version mismatch` で止まる。確かめたかったのは TiDB から取ったダンプを PostgreSQL に復元できるかなので、TiDB と PostgreSQL 17 で確かめた |
-| スケールゼロからの復帰、接続の切断と再接続 | 計画に入れていなかった。並列実験の途中で接続が切れたことは1回あった（ROUND2-RESULTS.md の並列実験の節） |
+| スケールゼロからの復帰、接続の切断と再接続 | 計画に入れていなかった。並列実験の途中で接続が切れたことは1回あった（[ROUND2-RESULTS-3.md](ROUND2-RESULTS-3.ja.md) の並列実験の節） |
 | LISTEN／NOTIFY の別セッション間の通知 | 同じセッションで通知を受け取れることだけを確かめた |
 | `idle_in_transaction_session_timeout` の既定値（5分）を実際に待つこと | 1秒に設定したときの動きが PostgreSQL と同じことを確かめ、既定値は `SHOW` で読んだ |
 | `pg_cancel_backend` と `pg_terminate_backend` | キャンセルは pgJDBC の `setQueryTimeout`（キャンセル要求を送る）で確かめた |

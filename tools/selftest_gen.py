@@ -35,6 +35,10 @@ Round 5 logs (results/dsql/mr-forupdate_RR_run*.json, two-session runs): ROUND5-
             (the three runs still match, so only the expected-value check can catch it)
 The report drafts (reports/) and their templates (tools/reports/) are kept on the author's machine and are not in the
 published repository. Where tools/reports/ is absent, the report targets are skipped, and each skip is printed.
+Round 2 pages: pages 1, 3, 5 and 6 get exit and missing on one set of TiDB logs each (errfields_2*, r2_txerror_2*,
+r2_p1_enum_2*, r2_p1_ident_2*); page 2 gets dmissing and dstatus on the r2-c7-returning RR runs; page 4 gets missing
+on the Spring logs (their expected exit code is 1, so exit does not apply). The contents page and page 7 are only
+generated undamaged and compared.
 Before the damaged runs, the undamaged copy must generate pages byte-identical to the ones in the repository, so a
 failure below is caused by the damage and not by the copy. Nothing in the repository is changed.
 At the end, tools/linkcheck.py runs on the repository (it must find no broken link and no bare URL that runs into the
@@ -63,6 +67,7 @@ REPORTS = [(f"tools/reports/{lang}/{name}.tpl.md", f"reports/{lang}/{name}.md", 
            for lang in ("ja", "en")
            for name, cases in (("01-tz-naive-input", FOUR), ("03-tz-to-timestamp", ALL),
                                ("04-jdbc-session-timezone", ALL))]
+GEN = ["exit", "missing"]
 TARGETS = [("results/tidb/r4_tz_jdbc_*.txt", [("tools/ROUND4.en.tpl.md", "ROUND4-RESULTS.md", ALL),
                                               ("tools/ROUND4.tpl.md", "ROUND4-RESULTS.ja.md", ALL)] + REPORTS),
            ("results/tidb/r3_tz_jdbc_*.txt", [("tools/ROUND3.en.tpl.md", "ROUND3-RESULTS.md", FOUR),
@@ -75,6 +80,14 @@ TARGETS = [("results/tidb/r4_tz_jdbc_*.txt", [("tools/ROUND4.en.tpl.md", "ROUND4
                                                      ("tools/ROUND6.tpl.md", "ROUND6-RESULTS.ja.md", FOUR)]),
            ("results/tidb/r6_tz_utc_*.txt", [("tools/ROUND6.en.tpl.md", "ROUND6-RESULTS.md", PSQL),
                                              ("tools/ROUND6.tpl.md", "ROUND6-RESULTS.ja.md", PSQL)])]
+TARGETS += [(pattern, [(f"tools/ROUND2{n}.en.tpl.md", f"ROUND2-RESULTS{n}.md", cases),
+                       (f"tools/ROUND2{n}.tpl.md", f"ROUND2-RESULTS{n}.ja.md", cases)])
+            for n, pattern, cases in (("", None, []), ("-1", "results/tidb/errfields_2*.txt", GEN),
+                                      ("-2", "results/tidb/r2-c7-returning_RR_run*.json", ["dmissing", "dstatus"]),
+                                      ("-3", "results/tidb/r2_txerror_2*.txt", GEN),
+                                      ("-4", "results/tidb/spring_all_2*.txt", ["missing"]),
+                                      ("-5", "results/tidb/r2_p1_enum_2*.txt", GEN),
+                                      ("-6", "results/tidb/r2_p1_ident_2*.txt", GEN), ("-7", None, []))]
 EXPECT = {"number": [["same:", "differ"], ["expectb:", "block (i)"]], "exit": [["exit code:", "expected 0"]],
           "missing": [["same:", "expected 3"]], "swap": [["expectb:", "block (i)"]],
           "value": [["expectb:", "block (i)"]], "dmissing": [["same:", "expected 3"]],

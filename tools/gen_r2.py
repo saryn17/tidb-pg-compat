@@ -3,7 +3,7 @@ report draft in reports/ from a template, taking every log excerpt straight from
 
   python -I -X utf8 tools/gen_r2.py . tools/ROUND2.en.tpl.md ROUND2-RESULTS.md
   python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.ja.md
-  (the same for ROUND3, ROUND4 and ROUND5)
+  (the same for ROUND2-1 to ROUND2-7 and ROUND3 to ROUND6)
 
 The text that placeholders write (run counts, "the same apart from LOCATION lines", the expected lines, the table of
 parallel runs) is in English when the template's name ends with ".en.tpl.md", and in Japanese otherwise.

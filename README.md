@@ -24,7 +24,7 @@ As a rule, each TiDB experiment was run 3 times (the result pages note the few t
 |---|---|
 | [FINDINGS.md](FINDINGS.md) | All differences, with severity, what the official docs say, and a link to the log |
 | [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md) | What changes for an application, scenario by scenario |
-| [RESULTS.md](RESULTS.md), [ROUND2](ROUND2-RESULTS.md), [ROUND3](ROUND3-RESULTS.md), [ROUND4](ROUND4-RESULTS.md) | PostgreSQL and TiDB output side by side, one page per round |
+| [RESULTS.md](RESULTS.md), [ROUND2](ROUND2-RESULTS.md), [ROUND3](ROUND3-RESULTS.md), [ROUND4](ROUND4-RESULTS.md) | PostgreSQL and TiDB output side by side. Round 2 has a contents page and 7 pages, the other rounds one page each |
 | [ROUND5](ROUND5-RESULTS.md) | The steps of findings No. 11 and No. 12 run on Aurora DSQL, next to PostgreSQL 17 and TiDB |
 | [ROUND6](ROUND6-RESULTS.md) | Findings No. 2, 6, 7, 45 and 46 measured again with the JVM in UTC (in psql, with the session in UTC) |
 | [AUDIT-LOG.md](AUDIT-LOG.md) | How the verification was done, and the response to each audit finding |
@@ -92,12 +92,14 @@ To rebuild the result pages from the logs (no database needed):
 ```sh
 python -I -X utf8 tools/gen_results.py . tools/RESULTS.en.tpl.md RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND2.en.tpl.md ROUND2-RESULTS.md
+for i in 1 2 3 4 5 6 7; do python -I -X utf8 tools/gen_r2.py . tools/ROUND2-$i.en.tpl.md ROUND2-RESULTS-$i.md; done
 python -I -X utf8 tools/gen_r2.py . tools/ROUND3.en.tpl.md ROUND3-RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND4.en.tpl.md ROUND4-RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND5.en.tpl.md ROUND5-RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND6.en.tpl.md ROUND6-RESULTS.md
 python -I -X utf8 tools/gen_results.py . tools/RESULTS.tpl.md RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.ja.md
+for i in 1 2 3 4 5 6 7; do python -I -X utf8 tools/gen_r2.py . tools/ROUND2-$i.tpl.md ROUND2-RESULTS-$i.ja.md; done
 python -I -X utf8 tools/gen_r2.py . tools/ROUND3.tpl.md ROUND3-RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND4.tpl.md ROUND4-RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND5.tpl.md ROUND5-RESULTS.ja.md

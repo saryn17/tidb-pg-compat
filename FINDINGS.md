@@ -2,7 +2,7 @@
 
 **English** | [日本語](FINDINGS.ja.md)
 
-Every point where TiDB gave a different result from PostgreSQL. They come from round 1 ([RESULTS.md](RESULTS.md)), round 2 ([ROUND2-RESULTS.md](ROUND2-RESULTS.md), [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md)), round 3, added after the round 2 audit ([ROUND3-RESULTS.md](ROUND3-RESULTS.md)), and round 4, added after the round 3 audit ([ROUND4-RESULTS.md](ROUND4-RESULTS.md)). The steps of No. 11 and No. 12 run on Aurora DSQL are in [ROUND5-RESULTS.md](ROUND5-RESULTS.md), and No. 2, 6, 7, 45 and 46 measured again with the JVM in UTC are in [ROUND6-RESULTS.md](ROUND6-RESULTS.md). After the summary come the details of each difference, where the official docs and the measurements disagree, five findings to watch in practice, the report candidates, and the items not done.
+Every point where TiDB gave a different result from PostgreSQL. They come from round 1 ([RESULTS.md](RESULTS.md)), round 2 ([ROUND2-RESULTS.md](ROUND2-RESULTS.md), a contents page for 7 result pages, and [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md)), round 3, added after the round 2 audit ([ROUND3-RESULTS.md](ROUND3-RESULTS.md)), and round 4, added after the round 3 audit ([ROUND4-RESULTS.md](ROUND4-RESULTS.md)). The steps of No. 11 and No. 12 run on Aurora DSQL are in [ROUND5-RESULTS.md](ROUND5-RESULTS.md), and No. 2, 6, 7, 45 and 46 measured again with the JVM in UTC are in [ROUND6-RESULTS.md](ROUND6-RESULTS.md). After the summary come the details of each difference, where the official docs and the measurements disagree, five findings to watch in practice, the report candidates, and the items not done.
 
 How the verification was done, and the record of the responses to the audits, are in [AUDIT-LOG.md](AUDIT-LOG.md).
 
@@ -714,7 +714,7 @@ Nothing that looked like a security problem was found. Row-level security and co
 | 5.10 in P2 (JSONB, MERGE, bytea) | As above. For JSONB we only looked at the result of putting a timestamptz into `jsonb_build_object` (part of checking No. 6) |
 | Apps other than Spring Boot (Rails, Prisma and others) | We built one app, with Spring Boot, JPA and Flyway. How other frameworks and drivers behave was not checked |
 | pg_dump from PostgreSQL 18 | The local pg_dump 17.12 refuses PostgreSQL 18 with `server version mismatch`. What we wanted to compare is whether a dump taken from TiDB restores into PostgreSQL, so we checked with TiDB and PostgreSQL 17 |
-| Resuming from scale-to-zero, dropped connections and reconnecting | Not in the plan. A connection dropped once during a parallel experiment (the parallel experiments section of ROUND2-RESULTS.md) |
+| Resuming from scale-to-zero, dropped connections and reconnecting | Not in the plan. A connection dropped once during a parallel experiment (the parallel experiments section of [ROUND2-RESULTS-3.md](ROUND2-RESULTS-3.md)) |
 | LISTEN/NOTIFY between different sessions | We only checked that a notification arrives in the same session |
 | Waiting out the default `idle_in_transaction_session_timeout` (5 minutes) | We checked that with 1 second it behaves as on PostgreSQL, and read the default with `SHOW` |
 | `pg_cancel_backend` and `pg_terminate_backend` | Cancellation was checked with pgJDBC's `setQueryTimeout` (which sends a cancel request) |

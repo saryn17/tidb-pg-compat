@@ -24,7 +24,7 @@ TiDB の実験は、原則として3回ずつ実行しました（1回だけ実�
 |---|---|
 | [FINDINGS.ja.md](FINDINGS.ja.md) | 見つけた差分の一覧。危険度、公式ドキュメントの記載、ログへのリンク付き |
 | [PRACTICAL-SCENARIOS.ja.md](PRACTICAL-SCENARIOS.ja.md) | アプリから見て何が変わるか。シナリオごと |
-| [RESULTS.ja.md](RESULTS.ja.md)、[ROUND2](ROUND2-RESULTS.ja.md)、[ROUND3](ROUND3-RESULTS.ja.md)、[ROUND4](ROUND4-RESULTS.ja.md) | PostgreSQL と TiDB の出力を並べたもの。ラウンドごとに1ページ |
+| [RESULTS.ja.md](RESULTS.ja.md)、[ROUND2](ROUND2-RESULTS.ja.md)、[ROUND3](ROUND3-RESULTS.ja.md)、[ROUND4](ROUND4-RESULTS.ja.md) | PostgreSQL と TiDB の出力を並べたもの。第2ラウンドは目次のページと7ページ、ほかはラウンドごとに1ページ |
 | [ROUND5](ROUND5-RESULTS.ja.md) | 発見 No. 11 と No. 12 の手順を Aurora DSQL でも実行し、PostgreSQL 17 と TiDB と並べたもの |
 | [ROUND6](ROUND6-RESULTS.ja.md) | 発見 No. 2、6、7、45、46 を、JVM を UTC にして（psql ではセッションを UTC にして）測り直したもの |
 | [AUDIT-LOG.ja.md](AUDIT-LOG.ja.md) | 検証の進め方と、監査の指摘ごとの対応 |
@@ -92,12 +92,14 @@ Docker、Python 3、PostgreSQL 互換の TiDB Cloud Starter のクラスタが�
 ```sh
 python -I -X utf8 tools/gen_results.py . tools/RESULTS.en.tpl.md RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND2.en.tpl.md ROUND2-RESULTS.md
+for i in 1 2 3 4 5 6 7; do python -I -X utf8 tools/gen_r2.py . tools/ROUND2-$i.en.tpl.md ROUND2-RESULTS-$i.md; done
 python -I -X utf8 tools/gen_r2.py . tools/ROUND3.en.tpl.md ROUND3-RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND4.en.tpl.md ROUND4-RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND5.en.tpl.md ROUND5-RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND6.en.tpl.md ROUND6-RESULTS.md
 python -I -X utf8 tools/gen_results.py . tools/RESULTS.tpl.md RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.ja.md
+for i in 1 2 3 4 5 6 7; do python -I -X utf8 tools/gen_r2.py . tools/ROUND2-$i.tpl.md ROUND2-RESULTS-$i.ja.md; done
 python -I -X utf8 tools/gen_r2.py . tools/ROUND3.tpl.md ROUND3-RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND4.tpl.md ROUND4-RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND5.tpl.md ROUND5-RESULTS.ja.md
