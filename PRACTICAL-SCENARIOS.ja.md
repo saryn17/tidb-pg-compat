@@ -2,7 +2,7 @@
 
 [English](PRACTICAL-SCENARIOS.md) | **日本語**
 
-第2ラウンドの検証のうち、「実務だと、例えばこういう時に問題が起きる」を実測で示した記録。指示書 §4.1 のテンプレートに沿って、シナリオごとに表、説明、2セッションのタイムラインを付けた。第2ラウンドの監査（2026-12-04）を受けて、シナリオ1、3、5、追加1、追加2と並列実験の書き方を直し、タイムゾーンのシナリオ（追加3）を足した。シナリオ3と追加3の実測は第3ラウンド（[ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)）で行った。第3ラウンドの監査（2026-12-04）を受けて、追加3の作成日時の比較と回避策を第4ラウンド（[ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md)）で確かめ、書き直した。第4ラウンドの監査（2026-12-04）を受けて、シナリオ4の公式記載、追加2の回避策、READ COMMITTED を使う回避策の条件、現在時刻との差の書き方を直した。監査の指摘ごとの対応は [AUDIT-LOG.md](AUDIT-LOG.ja.md) にある。
+第2ラウンドの検証のうち、「実務だと、例えばこういう時に問題が起きる」を実測で示した記録。シナリオごとに、表、説明、2セッションのタイムラインを付けた。第2ラウンドの監査（2026-12-04）を受けて、シナリオ1、3、5、追加1、追加2と並列実験の書き方を直し、タイムゾーンのシナリオ（追加3）を足した。シナリオ3と追加3の実測は第3ラウンド（[ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)）で行った。第3ラウンドの監査（2026-12-04）を受けて、追加3の作成日時の比較と回避策を第4ラウンド（[ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md)）で確かめ、書き直した。第4ラウンドの監査（2026-12-04）を受けて、シナリオ4の公式記載、追加2の回避策、READ COMMITTED を使う回避策の条件、現在時刻との差の書き方を直した。監査の指摘ごとの対応は [AUDIT-LOG.md](AUDIT-LOG.ja.md) にある。
 
 ## 読み方
 
@@ -11,7 +11,7 @@
 - 並列実験の回数（シナリオ1、13）は、成功率や衝突率として PostgreSQL と比べる数字ではない。PostgreSQL はローカルの Docker、TiDB は us-east-1 にあり、1文の往復にかかる時間が桁違いなので、同時に重なるトランザクションの数が違う。2セッションの実験のログで、待たずに終わった文について送信から完了までの時間の中央値を見ると、PostgreSQL 17 で 0.003 秒（763文）、TiDB で 0.236 秒（1982文）だった。比べられるのは、どの文でエラーが出るかと、最終値が成功件数と合うかだけ
 - アプリの実験は `apps/spring-jpa`（Spring Boot 4.2.0、Hibernate 7.4.15、Flyway 12.11.0、pgJDBC 42.7.15）で行った
 - 「PostgreSQL では」「TiDB では」の欄は実測。「業務への影響」は、その実測からアプリの動きを考えたもの
-- 危険度は指示書の基準で付けた（S: データが知らないうちにおかしくなる、A: エラーにならずに誤った結果になる、B: エラーは出るが場所や種類が違う、C: 運用やツール、D: 表示）
+- 危険度は [FINDINGS.md](FINDINGS.ja.md) の「読み方」の定義で付けた（S: データが知らないうちにおかしくなる、A: エラーにならずに誤った結果になる、B: エラーは出るが場所や種類が違う、C: 運用やツール、D: 表示）
 - 確度の「実測」はデータベースの応答を実測したもの。外部 API の呼び出しなど、データベースの外の動きは実行していない。その部分は表の中で「アプリの動き」と書いた
 - 回避策は、実測したと書いたもの以外は実測していない
 - 回避策の「READ COMMITTED を使う」は、業務に必要な分離レベルを READ COMMITTED で満たせる場合の選択肢。READ COMMITTED では、トランザクションの中で同じスナップショットを読み続ける保証が無くなる。今回のシナリオで差が消えたことは実測だが、既存のシステムに無条件には当てはめられない
@@ -31,7 +31,7 @@
 
 ## 一覧
 
-No. は指示書 §4.3 の「シナリオの種」の番号。「追加」は、その一覧に無かったもの。
+No. は、第2ラウンドを始めるときに決めたシナリオの候補の一覧の番号。「追加」は、その一覧に無かったもの。
 
 | No. | シナリオ | PostgreSQL との差分 | 危険度 | 確度 |
 |---|---|---|---|---|
@@ -245,7 +245,7 @@ READ COMMITTED では、手順8でどちらもジョブ3を返し、COMMIT が�
 | 業務への影響 | PostgreSQL では自動でやり直されていた引き落としが、TiDB ではエラー画面になる。該当するのは、DataSourceTransactionManager を手で登録している既存のアプリ。JdbcTemplate で書いた場合、UPDATE のあとに書いた処理は、TiDB では COMMIT の失敗より前に実行される（PostgreSQL では UPDATE で止まる）。JPA は COMMIT のときに UPDATE を送るので、この点は両方で同じ |
 | 危険度 | B（エラーは出る。出る場所と例外の型が違い、再試行の対象から外れる） |
 | 回避策 | JDBC だけのアプリは、Spring Boot が自動で作る JdbcTransactionManager を使う（Spring Boot 4.2.0 はトランザクションマネージャの Bean が無いときにこれを作る）。手で登録するなら `JdbcTransactionManager` にする。再試行の条件を、例外の型ではなく原因の SQLSTATE `40001` で判定する |
-| 確度 | 実測。回避策のうち、JdbcTransactionManager で再試行されることは実測。SQLSTATE で判定する方法は実測していない。第2ラウンドの指示書は「Spring Retry など」と書いていたが、実測したのは Spring Framework 自身の再試行の機能 |
+| 確度 | 実測。回避策のうち、JdbcTransactionManager で再試行されることは実測。SQLSTATE で判定する方法は実測していない。Spring Retry ライブラリは使っていない。実測したのは Spring Framework 自身の再試行の機能 |
 | 根拠 | Spring アプリの `retry` シナリオ（[PostgreSQL 17](results/pg17/spring_all_20261203-222702.txt)、[TiDB](results/tidb/spring_all_defaultschema_20261203-222146.txt)）、Spring Boot の自動構成の逆アセンブル（[javap](results/tools/spring-boot-jdbc-4.2.0_txmanager_javap.txt)） |
 
 残高を REPEATABLE READ で引き落とすメソッドに `@Retryable(includes = ConcurrencyFailureException.class)` を付け、衝突したら自動でやり直す場面です。1回目の途中で、別の接続が同じ行を更新してコミットします。PostgreSQL は UPDATE で `40001` を返し、3つのトランザクションマネージャのどれでも `CannotAcquireLockException` が届いて、2回目で成功しました。TiDB は COMMIT で `40001` を返します。JPA と JdbcTransactionManager は COMMIT の失敗も同じ例外に変換し、再試行されました。DataSourceTransactionManager では `TransactionSystemException` になり、再試行されずに呼び出しが失敗しました。

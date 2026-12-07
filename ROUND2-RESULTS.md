@@ -6023,7 +6023,7 @@ The same UPDATE in a REPEATABLE READ transaction (scenario 1). PostgreSQL gives 
 | tidb | [r2_par_upsert_20261203-230437.txt](results/tidb/r2_par_upsert_20261203-230437.txt) | ok: 800;  | sum(n) = expected sum ? true |
 | tidb | [r2_par_upsert_20261203-232010.txt](results/tidb/r2_par_upsert_20261203-232010.txt) | ok: 800;  | sum(n) = expected sum ? true |
 
-In the first TiDB run of `stock`, the connection dropped partway (2026-12-03 22:34 to 22:35 JST: `08003` 223 times, `08006` 8 times, and `UnknownHostException` on the connection for the final check). This met a stop condition of the brief (the service is unstable), so we stopped there, reported to the requester, and ran it again after being told to resume. The log of the dropped run is kept in [r2_par_stock_20261203-223512.txt](results/tidb/r2_par_stock_20261203-223512.txt) and is not in the table above.
+In the first TiDB run of `stock`, the connection dropped partway (2026-12-03 22:34 to 22:35 JST: `08003` 223 times, `08006` 8 times, and `UnknownHostException` on the connection for the final check). This met a stop condition set in advance (the service is unstable), so we stopped there, flagged it, and ran it again after being told to resume. The log of the dropped run is kept in [r2_par_stock_20261203-223512.txt](results/tidb/r2_par_stock_20261203-223512.txt) and is not in the table above.
 
 ---
 

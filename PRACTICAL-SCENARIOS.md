@@ -2,7 +2,7 @@
 
 **English** | [日本語](PRACTICAL-SCENARIOS.ja.md)
 
-The part of round 2 that shows, by measurement, "in practice, things go wrong in cases like this". Following the template in §4.1 of the brief, each scenario has a table, a description and a two-session timeline. After the round 2 audit (2026-12-04), the write-ups of scenarios 1, 3 and 5, extras 1 and 2 and the parallel experiments were fixed, and a time zone scenario (extra 3) was added. Scenario 3 and extra 3 were measured in round 3 ([ROUND3-RESULTS.md](ROUND3-RESULTS.md)). After the round 3 audit (2026-12-04), the comparison of creation times and the workaround in extra 3 were checked in round 4 ([ROUND4-RESULTS.md](ROUND4-RESULTS.md)) and rewritten. After the round 4 audit (2026-12-04), the official-docs entry of scenario 4, the workaround of extra 2, the conditions of the workarounds that use READ COMMITTED and the wording of differences from the current time were fixed. The response to each audit finding is in [AUDIT-LOG.md](AUDIT-LOG.md).
+The part of round 2 that shows, by measurement, "in practice, things go wrong in cases like this". Each scenario has a table, a description and a two-session timeline. After the round 2 audit (2026-12-04), the write-ups of scenarios 1, 3 and 5, extras 1 and 2 and the parallel experiments were fixed, and a time zone scenario (extra 3) was added. Scenario 3 and extra 3 were measured in round 3 ([ROUND3-RESULTS.md](ROUND3-RESULTS.md)). After the round 3 audit (2026-12-04), the comparison of creation times and the workaround in extra 3 were checked in round 4 ([ROUND4-RESULTS.md](ROUND4-RESULTS.md)) and rewritten. After the round 4 audit (2026-12-04), the official-docs entry of scenario 4, the workaround of extra 2, the conditions of the workarounds that use READ COMMITTED and the wording of differences from the current time were fixed. The response to each audit finding is in [AUDIT-LOG.md](AUDIT-LOG.md).
 
 ## How to read
 
@@ -11,7 +11,7 @@ The part of round 2 that shows, by measurement, "in practice, things go wrong in
 - The counts of the parallel experiments (scenarios 1, 13) are not numbers to compare with PostgreSQL as success or conflict rates. PostgreSQL is in local Docker and TiDB is in us-east-1, so the round-trip time of one statement differs by orders of magnitude, and so does the number of transactions that overlap in time. In the two-session logs, the median time from sending a statement that did not wait to its completion is 0.003 s on PostgreSQL 17 (763 statements) and 0.236 s on TiDB (1982 statements). What can be compared is which statement raises the error and whether the final value matches the number of successes
 - The app experiments used `apps/spring-jpa` (Spring Boot 4.2.0, Hibernate 7.4.15, Flyway 12.11.0, pgJDBC 42.7.15)
 - The "On PostgreSQL" and "On TiDB" rows are measured. "Impact on the business" is what we infer about the app's behavior from those measurements
-- Severity follows the brief's scale (S: data is silently corrupted, A: no error and a wrong result, B: an error is raised but at a different place or of a different kind, C: operations and tools, D: display)
+- Severity follows the definitions in "How to read" in [FINDINGS.md](FINDINGS.md) (S: data is silently corrupted, A: no error and a wrong result, B: an error is raised but at a different place or of a different kind, C: operations and tools, D: display)
 - "Measured" in Confidence means the database's responses were measured. Behavior outside the database, such as calls to external APIs, was not run. The tables call those parts "the app's behavior"
 - Workarounds were not measured unless the text says they were
 - The workaround "use READ COMMITTED" is an option when READ COMMITTED meets the isolation the business needs. READ COMMITTED drops the guarantee of reading the same snapshot throughout the transaction. That the difference disappeared in these scenarios is measured, but this cannot be applied to an existing system without conditions
@@ -31,7 +31,7 @@ The part of round 2 that shows, by measurement, "in practice, things go wrong in
 
 ## Summary
 
-No. is the number in the "scenario seeds" of §4.3 of the brief. "Extra" means not in the seeds.
+No. is the number in the list of candidate scenarios set at the start of round 2. "Extra" means not in that list.
 
 | No. | Scenario | Difference from PostgreSQL | Severity | Confidence |
 |---|---|---|---|---|
@@ -245,7 +245,7 @@ The logs of the parallel experiments record only the count of each kind of resul
 | Impact on the business | A debit that PostgreSQL retried automatically ends on an error screen on TiDB. Existing apps that register DataSourceTransactionManager by hand are affected. With JdbcTemplate, code written after the UPDATE runs on TiDB before the COMMIT fails (on PostgreSQL it stops at the UPDATE). JPA sends the UPDATE at COMMIT, so on this point both are the same |
 | Severity | B (an error is raised, but at a different place and with a different exception type, which takes it out of the retry) |
 | Workaround | Apps that use only JDBC should use the JdbcTransactionManager that Spring Boot creates automatically (Spring Boot 4.2.0 creates it when there is no transaction manager bean). If you register one by hand, make it `JdbcTransactionManager`. Decide whether to retry by the cause's SQLSTATE `40001`, not by the exception type |
-| Confidence | Measured. Of the workarounds, that JdbcTransactionManager retries is measured. Deciding by SQLSTATE was not measured. The round 2 brief said "Spring Retry and the like", but what was measured is Spring Framework's own retry feature |
+| Confidence | Measured. Of the workarounds, that JdbcTransactionManager retries is measured. Deciding by SQLSTATE was not measured. The Spring Retry library was not used. What was measured is Spring Framework's own retry feature |
 | Evidence | The `retry` scenario of the Spring app ([PostgreSQL 17](results/pg17/spring_all_20261203-222702.txt), [TiDB](results/tidb/spring_all_defaultschema_20261203-222146.txt)), disassembly of Spring Boot's autoconfiguration ([javap](results/tools/spring-boot-jdbc-4.2.0_txmanager_javap.txt)) |
 
 A method that debits a balance in REPEATABLE READ has `@Retryable(includes = ConcurrencyFailureException.class)`, so that it retries automatically on a conflict. Partway through the first attempt, another connection updates the same row and commits. PostgreSQL returns `40001` at the UPDATE. With each of the three transaction managers, `CannotAcquireLockException` arrived and the second attempt succeeded. TiDB returns `40001` at COMMIT. JPA and JdbcTransactionManager translate the COMMIT failure into the same exception, and the method was retried. With DataSourceTransactionManager it became `TransactionSystemException`, was not retried, and the call failed.
