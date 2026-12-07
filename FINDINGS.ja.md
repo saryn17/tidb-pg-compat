@@ -49,7 +49,7 @@
 | 18 | 列に入れない式では SMALLINT の範囲外の値が通る | B | 個別記載あり | [詳細](#no-18) |
 | 19 | NUMERIC の上限超えと NaN、Infinity が `22P02` になる | B | 個別記載あり | [詳細](#no-19) |
 | 20 | 時刻が 24:00:00 の timestamp が `22P02` になる | B | 記載なし | [詳細](#no-20) |
-| 21 | 括弧なしの `current_schema` などが構文エラーになる | C | 記載なし | [詳細](#no-21) |
+| 21 | 括弧なしの `current_schema` と `current_role` が構文エラーになる | C | 記載なし | [詳細](#no-21) |
 | 22 | `EXCLUDE USING gist` が構文エラーになる | C | 一般的な記載のみ | [詳細](#no-22) |
 | 23 | OVERRIDING SYSTEM VALUE が構文エラーになる | C | 記載なし | [詳細](#no-23) |
 | 24 | 制約定義の文字列が正規化されない | C | 一般的な記載のみ | [詳細](#no-24) |
@@ -330,7 +330,7 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 - 報告候補: はい（未記載の差分）
 
 <a id="no-21"></a>
-### No. 21 括弧なしの `current_schema` などが構文エラーになる
+### No. 21 括弧なしの `current_schema` と `current_role` が構文エラーになる
 
 括弧なしの `current_schema` と `current_role` が `42601` の構文エラーになる。`current_schema()`、`CURRENT_USER`、`session_user`、`current_catalog` などは通る。Flyway 12.11.0 は起動時に `SELECT current_schema` を送るので、設定を足さないと Spring Boot のアプリが起動しない（シナリオ6）。`spring.flyway.default-schema=public` を設定すると起動する。
 
