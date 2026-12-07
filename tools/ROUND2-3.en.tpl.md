@@ -2,9 +2,9 @@
 
 **English** | [日本語](ROUND2-RESULTS-3.ja.md)
 
-This page has the results of the parallel experiments with 8 sessions, errors in a transaction, and DDL that is accepted but has no effect (areas 3.2, 5.1 and 5.2). The environment, the other pages, and how the log excerpts and checks are made are on the [round 2 contents page](ROUND2-RESULTS.md).
+This page has the results of the parallel experiments with 8 sessions, errors in a transaction, and DDL that is accepted but has no effect. The environment, the other pages, and how the log excerpts and checks are made are on the [round 2 contents page](ROUND2-RESULTS.md).
 
-## 3.2: parallel experiments (8 sessions, 100 times each)
+## Parallel experiments (8 sessions, 100 times each)
 
 With `java/Parallel.java`, 8 sessions each updated the same row 100 times. The counts vary from run to run, so the 3 runs were not compared for a match. What was compared is the kinds of results (which statement gave which error) and a check of the final value. "Check" in the tables says whether the final value matches the value computed from the number of successes.
 
@@ -62,7 +62,7 @@ In the first TiDB run of `stock`, the connection dropped partway (2026-12-03 22:
 
 ---
 
-## 5.1: errors in a transaction
+## Errors in a transaction
 
 ### SQL (`sql/r2_txerror.sql`)
 
@@ -112,7 +112,7 @@ TiDB ([r2_txerror_jdbc_20261203-215040.txt](results/tidb/r2_txerror_jdbc_2026120
 
 ---
 
-## 5.2: DDL that is accepted but has no effect
+## DDL that is accepted but has no effect
 
 ### Constraints and DDL (`sql/r2_ddl.sql`)
 

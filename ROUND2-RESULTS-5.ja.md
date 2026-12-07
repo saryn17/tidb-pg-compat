@@ -2,13 +2,13 @@
 
 [English](ROUND2-RESULTS-5.md) | **日本語**
 
-このページは、ENUM、型、数値、日時の扱いを psql と JDBC で測った結果（区分 P1 の前半）。環境、ほかのページ、ログの抜粋と照合の作り方は、[第2ラウンドの目次](ROUND2-RESULTS.ja.md)にある。
+このページは、ENUM、型、数値、日時の扱いを psql と JDBC で測った結果。環境、ほかのページ、ログの抜粋と照合の作り方は、[第2ラウンドの目次](ROUND2-RESULTS.ja.md)にある。
 
-## P1
+## ENUM、型、数値、日時
 
-P1 の確認（3.3〜3.5、5.3〜5.8）。1セッションの SQL は psql で、JDBC から見えるものは Java で、2セッションのものは [ROUND2-RESULTS-2.md](ROUND2-RESULTS-2.ja.md) の実験と同じハーネスで実行した。TiDB は3回、PostgreSQL 17 と 18 は1回ずつ。P1 の結果を詳しく見るための確認（`r2_probe_numlit`、`r2_probe_tz`、`r2_probe_tztext`、`TzJdbc`、`MetaJdbc`）も、この節に入れた。
+このページと [ROUND2-RESULTS-6.md](ROUND2-RESULTS-6.ja.md) の確認は、1セッションの SQL を psql で、JDBC から見えるものを Java で、2セッションのものを [ROUND2-RESULTS-2.md](ROUND2-RESULTS-2.ja.md) の実験と同じハーネスで実行した。TiDB は3回、PostgreSQL 17 と 18 は1回ずつ。結果を詳しく見るための確認（`r2_probe_numlit`、`r2_probe_tz`、`r2_probe_tztext`、`TzJdbc`、`MetaJdbc`）も、この2ページに入れた。
 
-### 3.3 ENUM（`sql/r2_p1_enum.sql`）
+### ENUM（`sql/r2_p1_enum.sql`）
 
 宣言順は low < medium < high、ラベルの文字列順は high < low < medium。TiDB では、比較演算子、ORDER BY、min／max、greatest／least が文字列の順で動いた。インデックスを作っても変わらない（`BETWEEN 'low' AND 'medium'` は、2つの順で結果が同じになる組み合わせなので差が出ない）。`enum_range`、`enum_first`、`enum_last` は `42883`。`ALTER TYPE ... ADD VALUE` の BEFORE／AFTER は受け付け、`pg_enum.enumsortorder` は宣言の順に 1 から振り直される。比較は文字列の順のまま。
 
@@ -490,7 +490,7 @@ DROP TYPE
 # psql exit code: 0
 ```
 
-### 3.4 型（`sql/r2_p1_types.sql`）
+### 型（`sql/r2_p1_types.sql`）
 
 `pg_typeof(1::smallint)` が integer になる。SMALLINT の列そのものは smallint だが、`v::smallint` や `v + v` などの式は integer になり、範囲を超えてもエラーにならない（`v + v` が 65534、`32768::smallint` が 32768、`'40000'::smallint` が 40000）。`2147483648::smallint` は `integer out of range`。列への代入は第1ラウンドの Case 1 と同じで、範囲外は拒否された。
 
@@ -842,7 +842,7 @@ DROP TABLE
 # psql exit code: 0
 ```
 
-### 5.5 数値（`sql/r2_p1_numeric.sql`）
+### 数値（`sql/r2_p1_numeric.sql`）
 
 0 による割り算、整数の割り算と剰余、丸め、税込金額、按分は同じ。違ったのは3か所。`12345.6::numeric(5,2)` の `22003` に DETAIL が無い。`1e20::numeric * 1e20` が `22003 numeric field overflow: result of multiplication exceeds numeric capacity`（PostgreSQL は 41 桁の値を返す）。`'NaN'::numeric` が `22P02`。
 
@@ -1170,7 +1170,7 @@ DROP TABLE
 # psql exit code: 0
 ```
 
-### 5.5 数値の桁数と指数表記（`sql/r2_probe_numlit.sql`）
+### 数値の桁数と指数表記（`sql/r2_probe_numlit.sql`）
 
 `r2_p1_types` と `r2_p1_numeric` の結果を詳しく見るための確認。TiDB の NUMERIC は、整数部が `79228162514264337593543950335`（2 の 96 乗から 1 を引いた値）までで、それを超えると `22P02 invalid input syntax for type numeric` になる。`1e29` 以上の指数表記のリテラルも同じエラーになる。有効桁が29桁ほどを超える値は、エラーなしで丸めて保存する。NUMERIC(38,20) の列に `'123456789012345678.12345678901234567890'` を入れると `123456789012345678.12345678901` になり、小数第12位から後が消える。精度を指定しない NUMERIC の列でも同じで、小数40桁の値は28桁に丸められた。送った値の定数も同じように丸められるので、SQL の中で `=` で比べると t になる。`'Infinity'::numeric` も `22P02`。
 
@@ -1643,7 +1643,7 @@ DROP TABLE
 # psql exit code: 0
 ```
 
-### 5.6 日時（`sql/r2_p1_datetime.sql`）
+### 日時（`sql/r2_p1_datetime.sql`）
 
 `now()` がトランザクションの中で一定なこと、`clock_timestamp()` と `statement_timestamp()` が進むこと、月末と閏年の計算、`age`、`to_char` の数値の書式、`infinity`、INTERVAL の計算は同じ。違ったもの:
 
@@ -2064,7 +2064,7 @@ DROP TABLE
 # psql exit code: 0
 ```
 
-### 5.6 オフセットの無い日時と timestamptz（`sql/r2_probe_tz.sql`）
+### オフセットの無い日時と timestamptz（`sql/r2_probe_tz.sql`）
 
 `r2_p1_datetime` の結果を詳しく見るための確認。セッションを Asia/Tokyo にして、東京の正午のつもりの `'2026-12-03 12:00:00'` を timestamptz の列に5つの経路で入れ、入った時刻を UTC のエポック秒で比べた。PostgreSQL は5つとも 1796266800（東京の 12:00）。TiDB はオフセット付き（`+09`）だけが 1796266800 で、リテラル、`::timestamp` を経たもの、timestamp の列からの代入、PREPARE の引数の4つは 1796299200（UTC の 12:00、東京の 21:00）になった。エラーは出ない。
 
@@ -2291,7 +2291,7 @@ DROP TABLE
 # psql exit code: 0
 ```
 
-### 5.6 timestamptz を文字列にする（`sql/r2_probe_tztext.sql`）
+### timestamptz を文字列にする（`sql/r2_probe_tztext.sql`）
 
 JDBC の確認（[ROUND2-RESULTS-6.md](ROUND2-RESULTS-6.ja.md) の `P1Jdbc` の 6）で、Asia/Tokyo のセッションの `t::text` が TiDB では `2026-12-03 12:00:00` になった。この確認は、ほかの文字列や JSON への変換でも同じかを見る。値は 2026-12-03 12:00 UTC（東京の 21:00）。`to_char`、`to_json`、`json_build_object`、`row_to_json`、`json_agg`、`jsonb_build_object` は、PostgreSQL と同じく東京の時刻を返した。`::text`、`CAST(t AS varchar)`、`||`、`concat()`、`format('%s')` は、TiDB では UTC の時刻をオフセット無しで返した（`2026-12-03 12:00:00`。PostgreSQL は `2026-12-03 21:00:00+09`）。America/New_York でも `::text` は `2026-12-03 12:00:00` のまま。`t::text::timestamptz = t` は両方とも t（TiDB は入力の側も UTC として読むので、往復すると元に戻る）。
 
@@ -2485,7 +2485,7 @@ DROP TABLE
 # psql exit code: 0
 ```
 
-### 5.6 JVM が日本時間のときの JDBC（`java/TzJdbc.java`）
+### JVM が日本時間のときの JDBC（`java/TzJdbc.java`）
 
 JVM の既定のタイムゾーンを Asia/Tokyo にして接続した。接続直後の `SHOW TimeZone` は、PostgreSQL が JVM と同じ `Asia/Tokyo`（サーバーの既定は `Etc/UTC`）、TiDB は `UTC`。東京の 12:00 のつもりの値を5つの方法で timestamptz の列に入れ、もう1行には `LOCALTIMESTAMP` を入れた。
 

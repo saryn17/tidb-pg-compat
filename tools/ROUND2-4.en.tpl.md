@@ -2,9 +2,9 @@
 
 **English** | [日本語](ROUND2-RESULTS-4.ja.md)
 
-This page has the results of starting the Spring Boot, JPA and Flyway app (`apps/spring-jpa`), its exceptions and its retries (area ②). The environment, the other pages, and how the log excerpts and checks are made are on the [round 2 contents page](ROUND2-RESULTS.md).
+This page has the results of starting the Spring Boot, JPA and Flyway app (`apps/spring-jpa`), its exceptions and its retries. The environment, the other pages, and how the log excerpts and checks are made are on the [round 2 contents page](ROUND2-RESULTS.md).
 
-## ②: Spring Boot app (`apps/spring-jpa`)
+## Spring Boot app (`apps/spring-jpa`)
 
 One startup of the app runs, in order, scenarios 2 (@Version), 5 (constraint names), 6 (migration at startup) and 8 (swallowed exceptions), the exception and retry for 40001 at COMMIT, and ENUM extraction. How to read the results is in [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md).
 
@@ -52,9 +52,9 @@ TiDB ([spring_all_defaultschema_20261203-222146.txt](results/tidb/spring_all_def
 {{sbody:results/tidb/spring_all_defaultschema_20261203-222146.txt}}
 ```
 
-### Startup with `ddl-auto=validate` (3.5)
+### Startup with `ddl-auto=validate`
 
-With Hibernate's `ddl-auto=validate`, the entities were checked against the table definitions after the migration (3.5). On TiDB, `spring.flyway.default-schema=public` was added too.
+With Hibernate's `ddl-auto=validate`, the entities were checked against the table definitions after the migration. On TiDB, `spring.flyway.default-schema=public` was added too.
 
 | Item | Content |
 |---|---|

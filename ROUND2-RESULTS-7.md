@@ -4,7 +4,7 @@
 
 This page has the results of running round 1's Cases 1 to 7 again on TiDB, compared with round 1. The environment, the other pages, and how the log excerpts and checks are made are on the [round 2 contents page](ROUND2-RESULTS.md).
 
-## Stage 5: rerunning round 1's Cases 1 to 7 on TiDB
+## Rerunning round 1's Cases 1 to 7 on TiDB
 
 At the end of round 2, round 1's Cases 1 to 7 were run on TiDB once each and compared with the first TiDB run of round 1. The build was `20261201-0dbe462`, the same as in round 1 (round 1's logs have no version line, so it was compared with the `version()` in [env_20261203-171516.txt](results/tidb/env_20261203-171516.txt), taken right before Case 1). The log file names start with `s5_` to keep them apart from round 1's logs.
 

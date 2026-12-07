@@ -2,13 +2,13 @@
 
 **English** | [日本語](ROUND2-RESULTS-2.ja.md)
 
-This page has the results of sending statements in turn from two sessions: what the app sees before COMMIT, and how locks and 40001 behave (areas P0-3 and 3.2). The environment, the other pages, and how the log excerpts and checks are made are on the [round 2 contents page](ROUND2-RESULTS.md).
+This page has the results of sending statements in turn from two sessions: what the app sees before COMMIT, and how locks and 40001 behave. The environment, the other pages, and how the log excerpts and checks are made are on the [round 2 contents page](ROUND2-RESULTS.md).
 
-## P0-3 and 3.2: two-session experiments
+## Two-session experiments
 
 Experiments with two sessions (some with three). Each scenario was run in REPEATABLE READ and in READ COMMITTED. The steps are in `harness/scenarios.py`, and the log has the SQL sent at each step. In the tables, "PostgreSQL 17 vs TiDB" gives the check result where they match and a summary of the difference where they differ.
 
-### What the app sees before COMMIT (P0-3)
+### What the app sees before COMMIT
 
 TiDB's REPEATABLE READ returns 40001 at COMMIT (round 1). The checks here look at what values the app receives before the COMMIT.
 
@@ -436,7 +436,7 @@ INSERT 0 1
 # psql exit code: 0
 ```
 
-### Control experiments (3.2)
+### Control experiments
 
 The hypothesis that TiDB turns lock conflicts in REPEATABLE READ into 40001 at COMMIT was tested by changing one condition at a time. Some of the experiments use a third session C.
 
@@ -1824,7 +1824,7 @@ INSERT 0 2
 # psql exit code: 0
 ```
 
-### Lock kinds, NOWAIT, SKIP LOCKED (3.2)
+### Lock kinds, NOWAIT, SKIP LOCKED
 
 In `r2-lockwait-*`, B reads `WHERE v = 0` with a lock while A has changed the row and not yet committed (a form with a wait). In `r2-lockchanged-*`, A changes the row and commits after B has taken its snapshot, and then B reads with a lock (a form without a wait).
 
@@ -3682,7 +3682,7 @@ INSERT 0 1
 # psql exit code: 0
 ```
 
-### Business patterns (3.2, ②)
+### Business patterns
 
 The steps that the practical scenarios are built on, using database responses only. What apps do with them is in [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md).
 

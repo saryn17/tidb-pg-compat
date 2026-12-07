@@ -2,9 +2,9 @@
 
 [English](ROUND2-RESULTS-4.md) | **日本語**
 
-このページは、Spring Boot、JPA、Flyway のアプリ（`apps/spring-jpa`）の起動、例外、再試行を測った結果（区分 ②）。環境、ほかのページ、ログの抜粋と照合の作り方は、[第2ラウンドの目次](ROUND2-RESULTS.ja.md)にある。
+このページは、Spring Boot、JPA、Flyway のアプリ（`apps/spring-jpa`）の起動、例外、再試行を測った結果。環境、ほかのページ、ログの抜粋と照合の作り方は、[第2ラウンドの目次](ROUND2-RESULTS.ja.md)にある。
 
-## ②: Spring Boot のアプリ（`apps/spring-jpa`）
+## Spring Boot のアプリ（`apps/spring-jpa`）
 
 このアプリは、シナリオ2（@Version）、5（制約名）、6（起動時のマイグレーション）、8（例外の握りつぶし）、COMMIT 時の 40001 の例外と再試行、ENUM の抽出を、1回の起動で順に実行する。結果の読み方は [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)。
 
@@ -52,9 +52,9 @@ TiDB（[spring_all_defaultschema_20261203-222146.txt](results/tidb/spring_all_de
 {{sbody:results/tidb/spring_all_defaultschema_20261203-222146.txt}}
 ```
 
-### `ddl-auto=validate` で起動（3.5）
+### `ddl-auto=validate` で起動
 
-Hibernate の `ddl-auto=validate` で、マイグレーションの後にエンティティとテーブルの定義を照合させた（3.5）。TiDB では `spring.flyway.default-schema=public` も足した。
+Hibernate の `ddl-auto=validate` で、マイグレーションの後にエンティティとテーブルの定義を照合させた。TiDB では `spring.flyway.default-schema=public` も足した。
 
 | 項目 | 内容 |
 |---|---|

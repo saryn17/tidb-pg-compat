@@ -30,15 +30,15 @@ PostgreSQL 18.7 の環境（`results/pg18/env_20261203-181402.txt`）:
 
 ## 一覧
 
-| 区分 | 実験 | PostgreSQL 17 と TiDB の差分 | FINDINGS | ページ |
-|---|---|---|---|---|
-| P0-1 | 第1ラウンドの Case を PostgreSQL 18.7 で | PostgreSQL 18 は Case 3 のカタログの行だけ 17 と違う。ほかは 17 と同じ | No. 25、31 | [1](ROUND2-RESULTS-1.ja.md) |
-| P0-2 | エラーの全欄（23505、23503、23502、23514、22001、22003、55P03、40001、40P01） | テーブル制約の違反で SCHEMA、TABLE、COLUMN、CONSTRAINT の欄が空。LOCATION の欄が無い。一部の DETAIL が無い。40001 は COMMIT で出る。40P01 を受けるセッションが違う | No. 12、16、34、35、37 | [1](ROUND2-RESULTS-1.ja.md) |
-| P0-3 | COMMIT の前にアプリに見えるもの | REPEATABLE READ で、UPDATE と `FOR UPDATE` が古い値を返して成功し、COMMIT で 40001 | No. 11、12 | [2](ROUND2-RESULTS-2.ja.md) |
-| 3.2 | 対照実験、ロックの種類、業務の形 | REPEATABLE READ で、ロックを取る読み取りと UPDATE がスナップショットの値で成功し、ON CONFLICT DO UPDATE はコミット済みの行の値で成功し、どれも COMMIT で 40001。PostgreSQL では成功する組み合わせが TiDB で失敗するものがある。`FOR KEY SHARE` が非キー列の更新を待つ。READ COMMITTED は `FOR KEY SHARE` 以外は同じ | No. 10〜14 | [2](ROUND2-RESULTS-2.ja.md) |
-| 3.2 | 並列実験 | 自動コミットと READ COMMITTED は同じ。REPEATABLE READ は 40001 が COMMIT で出る。最終値は成功件数と一致。回数は PostgreSQL と比べる数字ではない（[ROUND2-RESULTS-3.md](ROUND2-RESULTS-3.ja.md) の並列実験の節） | No. 12 | [3](ROUND2-RESULTS-3.ja.md) |
-| 5.1 | トランザクション中のエラー | 失敗状態、SAVEPOINT、JDBC の commit() は同じ。トランザクション外の COMMIT で WARNING が出ない | No. 38 | [3](ROUND2-RESULTS-3.ja.md) |
-| 5.2 | 受け付けても指定どおりに動かない DDL | DEFERRABLE UNIQUE が、文の終わりや COMMIT まで検査を遅らせない。EXCLUDE と OVERRIDING SYSTEM VALUE が構文エラー。遅延外部キーと文単位トリガーは PostgreSQL と同じ（公式の記載とは違う）。行レベルセキュリティは PostgreSQL と同じ結果 | No. 17、22、23、33、34、40 | [3](ROUND2-RESULTS-3.ja.md) |
-| ② | Spring Boot のアプリ | 設定なしでは Flyway が止まる。COMMIT 時の 40001 が DataSourceTransactionManager で再試行されない。pgJDBC の制約名が null | No. 15、16、21 | [4](ROUND2-RESULTS-4.ja.md) |
-| P1 | ENUM、型、数値、日時、識別子、セッション、メタデータ、JDBC、pg_dump、採番、アドバイザリーロック | オフセットの無い日時を UTC として読み、timestamptz の文字列化も UTC でオフセット無し。JDBC の接続のセッションが UTC。NUMERIC は有効桁が約29桁で、超えると丸めるか `22P02`。ENUM の比較と関数、`to_char` の日時の書式、`to_date`、CHAR の空白、照合順序 `C`、既定のタイムアウト、JDBC の `getPrimaryKeys` などが違う。アドバイザリーロック、LISTEN／NOTIFY（同じセッション）、採番（2セッション・少数回の範囲）、`lock_timeout`、pg_dump で取ったダンプの PostgreSQL への復元、`ddl-auto=validate` は同じ | No. 2〜9、18〜20、24、26〜30、35、41〜44 | [5](ROUND2-RESULTS-5.ja.md)、[6](ROUND2-RESULTS-6.ja.md) |
-| 段階5 | 第1ラウンドの Case 1〜7 の再実行 | 第1ラウンドと同じ。Case 3 は、残したテーブルの CHECK 制約の分だけ `check_constraints` の行が増えた | なし | [7](ROUND2-RESULTS-7.ja.md) |
+| 実験 | PostgreSQL 17 と TiDB の差分 | FINDINGS | ページ |
+|---|---|---|---|
+| 第1ラウンドの Case を PostgreSQL 18.7 で | PostgreSQL 18 は Case 3 のカタログの行だけ 17 と違う。ほかは 17 と同じ | No. 25、31 | [1](ROUND2-RESULTS-1.ja.md) |
+| エラーの全欄（23505、23503、23502、23514、22001、22003、55P03、40001、40P01） | テーブル制約の違反で SCHEMA、TABLE、COLUMN、CONSTRAINT の欄が空。LOCATION の欄が無い。一部の DETAIL が無い。40001 は COMMIT で出る。40P01 を受けるセッションが違う | No. 12、16、34、35、37 | [1](ROUND2-RESULTS-1.ja.md) |
+| COMMIT の前にアプリに見えるもの | REPEATABLE READ で、UPDATE と `FOR UPDATE` が古い値を返して成功し、COMMIT で 40001 | No. 11、12 | [2](ROUND2-RESULTS-2.ja.md) |
+| 対照実験、ロックの種類、業務の形 | REPEATABLE READ で、ロックを取る読み取りと UPDATE がスナップショットの値で成功し、ON CONFLICT DO UPDATE はコミット済みの行の値で成功し、どれも COMMIT で 40001。PostgreSQL では成功する組み合わせが TiDB で失敗するものがある。`FOR KEY SHARE` が非キー列の更新を待つ。READ COMMITTED は `FOR KEY SHARE` 以外は同じ | No. 10〜14 | [2](ROUND2-RESULTS-2.ja.md) |
+| 並列実験 | 自動コミットと READ COMMITTED は同じ。REPEATABLE READ は 40001 が COMMIT で出る。最終値は成功件数と一致。回数は PostgreSQL と比べる数字ではない（[ROUND2-RESULTS-3.md](ROUND2-RESULTS-3.ja.md) の並列実験の節） | No. 12 | [3](ROUND2-RESULTS-3.ja.md) |
+| トランザクション中のエラー | 失敗状態、SAVEPOINT、JDBC の commit() は同じ。トランザクション外の COMMIT で WARNING が出ない | No. 38 | [3](ROUND2-RESULTS-3.ja.md) |
+| 受け付けても指定どおりに動かない DDL | DEFERRABLE UNIQUE が、文の終わりや COMMIT まで検査を遅らせない。EXCLUDE と OVERRIDING SYSTEM VALUE が構文エラー。遅延外部キーと文単位トリガーは PostgreSQL と同じ（公式の記載とは違う）。行レベルセキュリティは PostgreSQL と同じ結果 | No. 17、22、23、33、34、40 | [3](ROUND2-RESULTS-3.ja.md) |
+| Spring Boot のアプリ | 設定なしでは Flyway が止まる。COMMIT 時の 40001 が DataSourceTransactionManager で再試行されない。pgJDBC の制約名が null | No. 15、16、21 | [4](ROUND2-RESULTS-4.ja.md) |
+| ENUM、型、数値、日時、識別子、セッション、メタデータ、JDBC、pg_dump、採番、アドバイザリーロック | オフセットの無い日時を UTC として読み、timestamptz の文字列化も UTC でオフセット無し。JDBC の接続のセッションが UTC。NUMERIC は有効桁が約29桁で、超えると丸めるか `22P02`。ENUM の比較と関数、`to_char` の日時の書式、`to_date`、CHAR の空白、照合順序 `C`、既定のタイムアウト、JDBC の `getPrimaryKeys` などが違う。アドバイザリーロック、LISTEN／NOTIFY（同じセッション）、採番（2セッション・少数回の範囲）、`lock_timeout`、pg_dump で取ったダンプの PostgreSQL への復元、`ddl-auto=validate` は同じ | No. 2〜9、18〜20、24、26〜30、35、41〜44 | [5](ROUND2-RESULTS-5.ja.md)、[6](ROUND2-RESULTS-6.ja.md) |
+| 第1ラウンドの Case 1〜7 の再実行 | 第1ラウンドと同じ。Case 3 は、残したテーブルの CHECK 制約の分だけ `check_constraints` の行が増えた | なし | [7](ROUND2-RESULTS-7.ja.md) |

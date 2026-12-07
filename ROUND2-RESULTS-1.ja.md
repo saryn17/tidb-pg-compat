@@ -2,9 +2,9 @@
 
 [English](ROUND2-RESULTS-1.md) | **日本語**
 
-このページは、第1ラウンドの Case を PostgreSQL 18.7 で実行した出力と、エラーの全欄を測った結果（区分 P0-1、P0-2）。環境、ほかのページ、ログの抜粋と照合の作り方は、[第2ラウンドの目次](ROUND2-RESULTS.ja.md)にある。
+このページは、第1ラウンドの Case を PostgreSQL 18.7 で実行した出力と、エラーの全欄を測った結果。環境、ほかのページ、ログの抜粋と照合の作り方は、[第2ラウンドの目次](ROUND2-RESULTS.ja.md)にある。
 
-## P0-1: 第1ラウンドの Case を PostgreSQL 18.7 で
+## 第1ラウンドの Case を PostgreSQL 18.7 で
 
 第1ラウンドの Case 1〜8 と追加確認を、PostgreSQL 18.7 で実行した。PostgreSQL 17.12 の出力と、LOCATION の行（ソースの行番号がバージョンで違う）を除いて照合した。違ったのは Case 3 だけ。
 
@@ -124,7 +124,7 @@ ORDER BY constraint_name;
 
 ---
 
-## P0-2: エラーの全欄
+## エラーの全欄
 
 ### `java/ErrFields.java`
 

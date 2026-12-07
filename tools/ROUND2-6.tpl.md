@@ -2,13 +2,13 @@
 
 [English](ROUND2-RESULTS-6.md) | **日本語**
 
-このページは、識別子、セッションの設定、メタデータ、JDBC の DatabaseMetaData、pg_dump、2セッションのアドバイザリーロック、`lock_timeout`、採番を測った結果（区分 P1 の後半）。環境、ほかのページ、ログの抜粋と照合の作り方は、[第2ラウンドの目次](ROUND2-RESULTS.ja.md)にある。
+このページは、識別子、セッションの設定、メタデータ、JDBC の DatabaseMetaData、pg_dump、2セッションのアドバイザリーロック、`lock_timeout`、採番を測った結果。環境、ほかのページ、ログの抜粋と照合の作り方は、[第2ラウンドの目次](ROUND2-RESULTS.ja.md)にある。
 
-## P1（続き）
+## 識別子、セッション、メタデータ、JDBC、pg_dump、2セッションの確認
 
-P1 の実行のしかたと回数は、[ROUND2-RESULTS-5.md](ROUND2-RESULTS-5.ja.md) の P1 の冒頭にある。
+実行のしかたと回数は、[ROUND2-RESULTS-5.md](ROUND2-RESULTS-5.ja.md) の冒頭にある。
 
-### 5.4 識別子、スキーマ、照合順序（`sql/r2_p1_ident.sql`）
+### 識別子、スキーマ、照合順序（`sql/r2_p1_ident.sql`）
 
 識別子の大文字小文字、スキーマと `search_path`、文字列の末尾の空白の比較、LIKE／ILIKE、NULL の並び順は同じ。違ったもの:
 
@@ -34,7 +34,7 @@ TiDB（[r2_p1_ident_20261204-053820.txt](results/tidb/r2_p1_ident_20261204-05382
 {{body:results/tidb/r2_p1_ident_20261204-053820.txt}}
 ```
 
-### 5.3・5.8 アドバイザリーロック、LISTEN／NOTIFY、READ ONLY、タイムアウト（`sql/r2_p1_session.sql`）
+### アドバイザリーロック、LISTEN／NOTIFY、READ ONLY、タイムアウト（`sql/r2_p1_session.sql`）
 
 アドバイザリーロックの関数、同じセッションでの LISTEN／NOTIFY（通知を受け取る）、READ ONLY のトランザクションと `default_transaction_read_only`、`statement_timeout` を 1 秒にしたときの `57014`、`idle_in_transaction_session_timeout` を 1 秒にしたときに接続が切られること（`25P03`）は同じ。違ったもの:
 
@@ -63,7 +63,7 @@ TiDB（[r2_p1_session_20261204-053840.txt](results/tidb/r2_p1_session_20261204-0
 {{body:results/tidb/r2_p1_session_20261204-053840.txt}}
 ```
 
-### 3.5 メタデータ（`sql/r2_p1_meta.sql`）
+### メタデータ（`sql/r2_p1_meta.sql`）
 
 `information_schema.columns`、主キー・外部キー・UNIQUE の制約の行、`key_column_usage`、`referential_constraints`、`pg_attribute`、`pg_indexes`、`pg_get_serial_sequence` は、CHAR と REAL の列を除いて同じ。違ったもの:
 
@@ -90,7 +90,7 @@ TiDB（[r2_p1_meta_20261204-053852.txt](results/tidb/r2_p1_meta_20261204-053852.
 {{body:results/tidb/r2_p1_meta_20261204-053852.txt}}
 ```
 
-### 3.3〜3.5、5.8 の JDBC（`java/P1Jdbc.java`）
+### JDBC から見た ENUM、型、タイムアウト、プリペアド文、日時、メタデータ（`java/P1Jdbc.java`）
 
 pgJDBC から見たもの。部分ごとに、ドライバーが返した値か、エラーを出力した。PostgreSQL と同じだったのは、ENUM の値の `getObject`／`getString`、`setQueryTimeout(2)` で `57014` になり接続を使い続けられること、PreparedStatement を7回使った後に ALTER TABLE で列を足してさらに2回使った結果、`getTables` の行、`getColumns` の CHAR と REAL 以外の行。違ったもの:
 
@@ -120,9 +120,9 @@ TiDB（[p1jdbc_20261204-053912.txt](results/tidb/p1jdbc_20261204-053912.txt)）:
 {{body:results/tidb/p1jdbc_20261204-053912.txt}}
 ```
 
-### 3.5 JDBC の DatabaseMetaData を1つずつ（`java/MetaJdbc.java`）
+### JDBC の DatabaseMetaData を1つずつ（`java/MetaJdbc.java`）
 
-`P1Jdbc` の 7 が `getPrimaryKeys` のエラーで止まったので、JDBC の DatabaseMetaData の呼び出しを1つずつ実行した。TiDB では `getPrimaryKeys`、`getIndexInfo`、`getBestRowIdentifier` が `42883`（`information_schema._pg_expandarray` が無い）。`getSchemas` の行数、`getTables`、`getColumns`、`getImportedKeys`、`getExportedKeys`、`getCrossReference`、`getVersionColumns`、`getTablePrivileges`、`getColumnPrivileges`、`getProcedures`、`getTypeInfo` は PostgreSQL と同じ。`getFunctions` で `pg_catalog.lower` を引くと、PostgreSQL は3行、TiDB は1行。どのツールがこの3つの呼び出しを使うかは確かめていない。Spring アプリの `ddl-auto=validate` は TiDB でも通った（[ROUND2-RESULTS-4.md](ROUND2-RESULTS-4.ja.md) の②の節）。
+`P1Jdbc` の 7 が `getPrimaryKeys` のエラーで止まったので、JDBC の DatabaseMetaData の呼び出しを1つずつ実行した。TiDB では `getPrimaryKeys`、`getIndexInfo`、`getBestRowIdentifier` が `42883`（`information_schema._pg_expandarray` が無い）。`getSchemas` の行数、`getTables`、`getColumns`、`getImportedKeys`、`getExportedKeys`、`getCrossReference`、`getVersionColumns`、`getTablePrivileges`、`getColumnPrivileges`、`getProcedures`、`getTypeInfo` は PostgreSQL と同じ。`getFunctions` で `pg_catalog.lower` を引くと、PostgreSQL は3行、TiDB は1行。どのツールがこの3つの呼び出しを使うかは確かめていない。Spring アプリの `ddl-auto=validate` は TiDB でも通った（[ROUND2-RESULTS-4.md](ROUND2-RESULTS-4.ja.md) の `ddl-auto=validate` の節）。
 
 | 項目 | 内容 |
 |---|---|
@@ -143,7 +143,7 @@ TiDB（[r2_meta_jdbc_20261204-055422.txt](results/tidb/r2_meta_jdbc_20261204-055
 {{body:results/tidb/r2_meta_jdbc_20261204-055422.txt}}
 ```
 
-### 3.5 pg_dump と PostgreSQL への復元（`harness/run_dump.py`）
+### pg_dump と PostgreSQL への復元（`harness/run_dump.py`）
 
 pg_dump 17.12 で `public.r2_dump*` だけをスキーマとデータに分けて取り、PostgreSQL 17 の空のデータベースに psql で戻した。TiDB から取ったダンプは、エラーなしで戻った（テーブル2つ、シーケンス、VIEW、索引、制約、データ）。ダンプの中身の違いは、`SET default_table_access_method = heap;` が無いこと、CHECK と VIEW の式の括弧（`CHECK ((qty >= 0))` が `CHECK (qty >= 0)`、`WHERE (qty > 0)` が `WHERE qty > 0`）、`Dumped from database version` が `17.0` なこと。
 

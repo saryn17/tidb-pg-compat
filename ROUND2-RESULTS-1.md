@@ -2,9 +2,9 @@
 
 **English** | [日本語](ROUND2-RESULTS-1.ja.md)
 
-This page has the output of round 1's cases on PostgreSQL 18.7 and the measured error fields (areas P0-1 and P0-2). The environment, the other pages, and how the log excerpts and checks are made are on the [round 2 contents page](ROUND2-RESULTS.md).
+This page has the output of round 1's cases on PostgreSQL 18.7 and the measured error fields. The environment, the other pages, and how the log excerpts and checks are made are on the [round 2 contents page](ROUND2-RESULTS.md).
 
-## P0-1: the round 1 cases on PostgreSQL 18.7
+## The round 1 cases on PostgreSQL 18.7
 
 Round 1's Cases 1 to 8 and the extra checks were run on PostgreSQL 18.7. The output was compared with PostgreSQL 17.12's, leaving out the LOCATION lines (the source line numbers differ between versions). Only Case 3 differed.
 
@@ -124,7 +124,7 @@ ORDER BY constraint_name;
 
 ---
 
-## P0-2: all error fields
+## All error fields
 
 ### `java/ErrFields.java`
 

@@ -58,6 +58,8 @@ DELETED_ONLY = {
 METHOD = "README gained the section on the method (runs, checks at generation, expected exit codes)"
 FIX_RECORD = "the record of corrections at the end of the page was removed"
 INTRO = "the sentences on how the round came about were removed from the introduction (dates and item numbers)"
+AREA = ("the area labels of the plan (P0-1, 3.2, ②, P1 and others) were removed from the headings, the text and the "
+        "contents table")
 TZ_FIX = ("the workaround of extra 3 now uses the round 6 results: it sends SET TIME ZONE after connecting and no "
           "longer gives the URL options; it cites No. 7, the round 6 page and its logs")
 EXPECTED = {}
@@ -98,6 +100,9 @@ for _lang, _sfx in (("ja", ".ja"), ("en", "")):
         (_lang, "ROUND2-RESULTS", "code", "-", "r2_tz_jdbc"): FIX_RECORD,
         (_lang, "ROUND2-RESULTS", "number", "-", "4.2"): "the item numbers of the plan were removed",
         (_lang, "ROUND2-RESULTS", "number", "-", "4.3"): "the item numbers of the plan were removed",
+        (_lang, "ROUND2-RESULTS", "number", "-", "3.2"): AREA,
+        (_lang, "ROUND2-RESULTS", "number", "-", "5.1"): AREA,
+        (_lang, "ROUND2-RESULTS", "number", "-", "5.2"): AREA,
         (_lang, "ROUND2-RESULTS", "link", "+", f"ROUND2-RESULTS{_sfx}.md"): "the split pages link to the contents page",
         (_lang, "ROUND3-RESULTS", "code", "-", "M-07"): ("an expected-value check names the output line by its text "
                                                         "instead of its label; both match the same lines of the logs"),

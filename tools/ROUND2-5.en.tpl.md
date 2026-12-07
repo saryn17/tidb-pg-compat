@@ -2,13 +2,13 @@
 
 **English** | [日本語](ROUND2-RESULTS-5.ja.md)
 
-This page has the results of ENUM, types, numbers and date-times, measured with psql and JDBC (first half of area P1). The environment, the other pages, and how the log excerpts and checks are made are on the [round 2 contents page](ROUND2-RESULTS.md).
+This page has the results of ENUM, types, numbers and date-times, measured with psql and JDBC. The environment, the other pages, and how the log excerpts and checks are made are on the [round 2 contents page](ROUND2-RESULTS.md).
 
-## P1
+## ENUM, types, numbers, date-times
 
-The P1 checks (3.3 to 3.5, 5.3 to 5.8). Single-session SQL was run with psql, what JDBC sees with Java, and the two-session cases with the same runner as the experiments in [ROUND2-RESULTS-2.md](ROUND2-RESULTS-2.md). TiDB was run 3 times, PostgreSQL 17 and 18 once each. The checks that look closer at the P1 results (`r2_probe_numlit`, `r2_probe_tz`, `r2_probe_tztext`, `TzJdbc`, `MetaJdbc`) are in this section too.
+On this page and on [ROUND2-RESULTS-6.md](ROUND2-RESULTS-6.md), single-session SQL was run with psql, what JDBC sees with Java, and the two-session cases with the same runner as the experiments in [ROUND2-RESULTS-2.md](ROUND2-RESULTS-2.md). TiDB was run 3 times, PostgreSQL 17 and 18 once each. The checks that look closer at these results (`r2_probe_numlit`, `r2_probe_tz`, `r2_probe_tztext`, `TzJdbc`, `MetaJdbc`) are on these two pages too.
 
-### 3.3 ENUM (`sql/r2_p1_enum.sql`)
+### ENUM (`sql/r2_p1_enum.sql`)
 
 The declared order is low < medium < high, and the string order of the labels is high < low < medium. On TiDB, comparison operators, ORDER BY, min/max and greatest/least followed the string order. An index does not change this (`BETWEEN 'low' AND 'medium'` shows no difference, because both orders give the same result for this pair). `enum_range`, `enum_first` and `enum_last` give `42883`. The BEFORE/AFTER of `ALTER TYPE ... ADD VALUE` are accepted, and `pg_enum.enumsortorder` is renumbered from 1 in the declared order. Comparison stays in string order.
 
@@ -31,7 +31,7 @@ TiDB ([r2_p1_enum_20261204-053724.txt](results/tidb/r2_p1_enum_20261204-053724.t
 {{body:results/tidb/r2_p1_enum_20261204-053724.txt}}
 ```
 
-### 3.4 Types (`sql/r2_p1_types.sql`)
+### Types (`sql/r2_p1_types.sql`)
 
 `pg_typeof(1::smallint)` is integer. A SMALLINT column itself is smallint, but expressions such as `v::smallint` and `v + v` are integer and give no error when out of range (`v + v` is 65534, `32768::smallint` is 32768, `'40000'::smallint` is 40000). `2147483648::smallint` gives `integer out of range`. Assignment to the column is the same as round 1's Case 1, and out-of-range values were rejected.
 
@@ -56,7 +56,7 @@ TiDB ([r2_p1_types_20261204-053736.txt](results/tidb/r2_p1_types_20261204-053736
 {{body:results/tidb/r2_p1_types_20261204-053736.txt}}
 ```
 
-### 5.5 Numbers (`sql/r2_p1_numeric.sql`)
+### Numbers (`sql/r2_p1_numeric.sql`)
 
 Division by zero, integer division and remainder, rounding, tax-inclusive amounts and pro-rating are the same. There were 3 differences. The `22003` for `12345.6::numeric(5,2)` has no DETAIL. `1e20::numeric * 1e20` gives `22003 numeric field overflow: result of multiplication exceeds numeric capacity` (PostgreSQL returns a 41-digit value). `'NaN'::numeric` gives `22P02`.
 
@@ -79,7 +79,7 @@ TiDB ([r2_p1_numeric_20261204-053746.txt](results/tidb/r2_p1_numeric_20261204-05
 {{body:results/tidb/r2_p1_numeric_20261204-053746.txt}}
 ```
 
-### 5.5 Digits of numbers and exponent notation (`sql/r2_probe_numlit.sql`)
+### Digits of numbers and exponent notation (`sql/r2_probe_numlit.sql`)
 
 A closer look at the results of `r2_p1_types` and `r2_p1_numeric`. TiDB's NUMERIC goes up to an integer part of `79228162514264337593543950335` (2 to the power 96, minus 1), and beyond that gives `22P02 invalid input syntax for type numeric`. Literals in exponent notation from `1e29` up give the same error. Values with more than about 29 significant digits are rounded and stored without an error. Putting `'123456789012345678.12345678901234567890'` into a NUMERIC(38,20) column gives `123456789012345678.12345678901`, and everything from decimal place 12 on is lost. A NUMERIC column without a precision behaves the same, and a value with 40 decimal places was rounded to 28. The constant in the sent value is rounded the same way, so comparing them with `=` in SQL gives t. `'Infinity'::numeric` also gives `22P02`.
 
@@ -104,7 +104,7 @@ TiDB ([r2_probe_numlit_20261204-055854.txt](results/tidb/r2_probe_numlit_2026120
 {{body:results/tidb/r2_probe_numlit_20261204-055854.txt}}
 ```
 
-### 5.6 Date-times (`sql/r2_p1_datetime.sql`)
+### Date-times (`sql/r2_p1_datetime.sql`)
 
 `now()` staying fixed within a transaction, `clock_timestamp()` and `statement_timestamp()` moving on, month-end and leap-year arithmetic, `age`, the number patterns of `to_char`, `infinity`, and INTERVAL arithmetic are the same. What differed:
 
@@ -134,7 +134,7 @@ TiDB ([r2_p1_datetime_20261204-053800.txt](results/tidb/r2_p1_datetime_20261204-
 {{body:results/tidb/r2_p1_datetime_20261204-053800.txt}}
 ```
 
-### 5.6 Date-times without an offset and timestamptz (`sql/r2_probe_tz.sql`)
+### Date-times without an offset and timestamptz (`sql/r2_probe_tz.sql`)
 
 A closer look at the results of `r2_p1_datetime`. With the session at Asia/Tokyo, `'2026-12-03 12:00:00'`, meant as noon in Tokyo, was put into a timestamptz column by 5 routes, and the stored times were compared as UTC epoch seconds. On PostgreSQL all 5 are 1796266800 (12:00 in Tokyo). On TiDB only the one with an offset (`+09`) is 1796266800. The other 4 (the literal, the value through `::timestamp`, assignment from a timestamp column, and a PREPARE argument) are 1796299200 (12:00 UTC, 21:00 in Tokyo). There is no error.
 
@@ -159,7 +159,7 @@ TiDB ([r2_probe_tz_20261204-054619.txt](results/tidb/r2_probe_tz_20261204-054619
 {{body:results/tidb/r2_probe_tz_20261204-054619.txt}}
 ```
 
-### 5.6 Converting timestamptz to a string (`sql/r2_probe_tztext.sql`)
+### Converting timestamptz to a string (`sql/r2_probe_tztext.sql`)
 
 In the JDBC check (item 6 of `P1Jdbc` in [ROUND2-RESULTS-6.md](ROUND2-RESULTS-6.md)), `t::text` in an Asia/Tokyo session was `2026-12-03 12:00:00` on TiDB. This check looks at whether other conversions to text and JSON give the same. The value is 2026-12-03 12:00 UTC (21:00 in Tokyo). `to_char`, `to_json`, `json_build_object`, `row_to_json`, `json_agg` and `jsonb_build_object` returned the Tokyo time, as on PostgreSQL. On TiDB, `::text`, `CAST(t AS varchar)`, `||`, `concat()` and `format('%s')` returned the UTC time without an offset (`2026-12-03 12:00:00`; PostgreSQL: `2026-12-03 21:00:00+09`). In America/New_York, `::text` stays `2026-12-03 12:00:00`. `t::text::timestamptz = t` is t on both (TiDB also reads the input side as UTC, so the round trip gives back the original).
 
@@ -182,7 +182,7 @@ TiDB ([r2_probe_tztext_20261204-060253.txt](results/tidb/r2_probe_tztext_2026120
 {{body:results/tidb/r2_probe_tztext_20261204-060253.txt}}
 ```
 
-### 5.6 JDBC with the JVM on Japan time (`java/TzJdbc.java`)
+### JDBC with the JVM on Japan time (`java/TzJdbc.java`)
 
 The JVM's default time zone was set to Asia/Tokyo before connecting. Right after connecting, `SHOW TimeZone` is `Asia/Tokyo` on PostgreSQL, the same as the JVM (the server default is `Etc/UTC`), and `UTC` on TiDB. A value meant as 12:00 in Tokyo was put into a timestamptz column in 5 ways, and 1 more row got `LOCALTIMESTAMP`.
 

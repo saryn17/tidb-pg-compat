@@ -2,13 +2,13 @@
 
 **English** | [日本語](ROUND2-RESULTS-6.ja.md)
 
-This page has the results of identifiers, session settings, metadata, JDBC's DatabaseMetaData, pg_dump, and the two-session checks of advisory locks, `lock_timeout` and sequences (second half of area P1). The environment, the other pages, and how the log excerpts and checks are made are on the [round 2 contents page](ROUND2-RESULTS.md).
+This page has the results of identifiers, session settings, metadata, JDBC's DatabaseMetaData, pg_dump, and the two-session checks of advisory locks, `lock_timeout` and sequences. The environment, the other pages, and how the log excerpts and checks are made are on the [round 2 contents page](ROUND2-RESULTS.md).
 
-## P1 (continued)
+## Identifiers, sessions, metadata, JDBC, pg_dump, two-session checks
 
-How P1 was run, and how many times, is at the start of P1 in [ROUND2-RESULTS-5.md](ROUND2-RESULTS-5.md).
+How these checks were run, and how many times, is at the start of [ROUND2-RESULTS-5.md](ROUND2-RESULTS-5.md).
 
-### 5.4 Identifiers, schemas, collation (`sql/r2_p1_ident.sql`)
+### Identifiers, schemas, collation (`sql/r2_p1_ident.sql`)
 
 The case of identifiers, schemas and `search_path`, comparison of strings with trailing spaces, LIKE/ILIKE, and the position of NULLs in ordering are the same. What differed:
 
@@ -663,7 +663,7 @@ DROP TABLE
 # psql exit code: 0
 ```
 
-### 5.3 and 5.8 Advisory locks, LISTEN/NOTIFY, READ ONLY, timeouts (`sql/r2_p1_session.sql`)
+### Advisory locks, LISTEN/NOTIFY, READ ONLY, timeouts (`sql/r2_p1_session.sql`)
 
 The advisory lock functions, LISTEN/NOTIFY in the same session (the notification arrives), READ ONLY transactions and `default_transaction_read_only`, `57014` with `statement_timeout` at 1 second, and the connection being closed (`25P03`) with `idle_in_transaction_session_timeout` at 1 second are the same. What differed:
 
@@ -1154,7 +1154,7 @@ connection to server was lost
 # psql exit code: 2
 ```
 
-### 3.5 Metadata (`sql/r2_p1_meta.sql`)
+### Metadata (`sql/r2_p1_meta.sql`)
 
 `information_schema.columns`, the rows of primary key, foreign key and UNIQUE constraints, `key_column_usage`, `referential_constraints`, `pg_attribute`, `pg_indexes` and `pg_get_serial_sequence` are the same apart from the CHAR and REAL columns. What differed:
 
@@ -1445,7 +1445,7 @@ DROP TYPE
 # psql exit code: 0
 ```
 
-### JDBC for 3.3 to 3.5 and 5.8 (`java/P1Jdbc.java`)
+### ENUM, types, timeouts, prepared statements, date-times and metadata seen from JDBC (`java/P1Jdbc.java`)
 
 What pgJDBC sees. Each part prints what the driver returned or the error it raised. The same as PostgreSQL: `getObject`/`getString` of ENUM values, `setQueryTimeout(2)` giving `57014` with the connection still usable, the results of using a PreparedStatement 7 times, adding a column with ALTER TABLE and using it 2 more times, the rows of `getTables`, and the rows of `getColumns` other than CHAR and REAL. What differed:
 
@@ -1595,9 +1595,9 @@ TiDB ([p1jdbc_20261204-053912.txt](results/tidb/p1jdbc_20261204-053912.txt)):
 # exit code: 0
 ```
 
-### 3.5 JDBC DatabaseMetaData one call at a time (`java/MetaJdbc.java`)
+### JDBC DatabaseMetaData one call at a time (`java/MetaJdbc.java`)
 
-Item 7 of `P1Jdbc` stopped at the `getPrimaryKeys` error, so the JDBC DatabaseMetaData calls were run one at a time. On TiDB, `getPrimaryKeys`, `getIndexInfo` and `getBestRowIdentifier` give `42883` (there is no `information_schema._pg_expandarray`). The row count of `getSchemas`, `getTables`, `getColumns`, `getImportedKeys`, `getExportedKeys`, `getCrossReference`, `getVersionColumns`, `getTablePrivileges`, `getColumnPrivileges`, `getProcedures` and `getTypeInfo` are the same as on PostgreSQL. Looking up `pg_catalog.lower` with `getFunctions` gives 3 rows on PostgreSQL and 1 row on TiDB. Which tools use these 3 calls has not been checked. The Spring app's `ddl-auto=validate` passed on TiDB too (section ② in [ROUND2-RESULTS-4.md](ROUND2-RESULTS-4.md)).
+Item 7 of `P1Jdbc` stopped at the `getPrimaryKeys` error, so the JDBC DatabaseMetaData calls were run one at a time. On TiDB, `getPrimaryKeys`, `getIndexInfo` and `getBestRowIdentifier` give `42883` (there is no `information_schema._pg_expandarray`). The row count of `getSchemas`, `getTables`, `getColumns`, `getImportedKeys`, `getExportedKeys`, `getCrossReference`, `getVersionColumns`, `getTablePrivileges`, `getColumnPrivileges`, `getProcedures` and `getTypeInfo` are the same as on PostgreSQL. Looking up `pg_catalog.lower` with `getFunctions` gives 3 rows on PostgreSQL and 1 row on TiDB. Which tools use these 3 calls has not been checked. The Spring app's `ddl-auto=validate` passed on TiDB too (the `ddl-auto=validate` section of [ROUND2-RESULTS-4.md](ROUND2-RESULTS-4.md)).
 
 | Item | Content |
 |---|---|
@@ -1721,7 +1721,7 @@ TiDB ([r2_meta_jdbc_20261204-055422.txt](results/tidb/r2_meta_jdbc_20261204-0554
 # exit code: 0
 ```
 
-### 3.5 pg_dump and restoring into PostgreSQL (`harness/run_dump.py`)
+### pg_dump and restoring into PostgreSQL (`harness/run_dump.py`)
 
 With pg_dump 17.12, only `public.r2_dump*` was dumped, schema and data separately, and restored with psql into an empty PostgreSQL 17 database. The dump taken from TiDB restored without errors (2 tables, a sequence, a VIEW, indexes, constraints, data). The differences in the dump contents: there is no `SET default_table_access_method = heap;`, the parentheses in CHECK and VIEW expressions differ (`CHECK ((qty >= 0))` becomes `CHECK (qty >= 0)`, `WHERE (qty > 0)` becomes `WHERE qty > 0`), and `Dumped from database version` is `17.0`.
 
