@@ -2,7 +2,7 @@
 
 [English](FINDINGS.md) | **日本語**
 
-第1ラウンドから第4ラウンドまでに見つけた、PostgreSQL と結果が違う点の一覧。結果のページは、第1ラウンドが [RESULTS.md](RESULTS.ja.md)、第2ラウンドが [ROUND2-RESULTS.md](ROUND2-RESULTS.ja.md)（目次。結果は7ページに分けてある）と [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)、第3ラウンドが [ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)、第4ラウンドが [ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md)。No. 11 と No. 12 の手順を Aurora DSQL でも実行した結果は [ROUND5-RESULTS.md](ROUND5-RESULTS.ja.md)、No. 2、6、7、45、46 を JVM を UTC にして測った結果は [ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md) にある。一覧のあとに、各差分の詳細、公式ドキュメントと実測が食い違うもの、実務で特に注意する5件、やらなかった項目を載せた。
+第1ラウンドから第4ラウンドまでに見つけた、PostgreSQL と結果が違う点の一覧。結果のページは、第1ラウンドが [RESULTS.md](RESULTS.ja.md)、第2ラウンドが [ROUND2-RESULTS.md](ROUND2-RESULTS.ja.md)（目次。結果は7ページに分けてある）と [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)、第3ラウンドが [ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)、第4ラウンドが [ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md)。No. 11 と No. 12 の手順を Aurora DSQL でも実行した結果は [ROUND5-RESULTS.md](ROUND5-RESULTS.ja.md)、No. 2、6、7、45、46 を JVM を UTC にして測った結果は [ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md) にある。一覧のあとに、タイムゾーンのまとめ、各差分の詳細、公式ドキュメントと実測が食い違うもの、実務で特に注意する5件、やらなかった項目を載せた。
 
 検証の方法は [README.md](README.ja.md#検証の方法) にある。
 
@@ -77,6 +77,35 @@
 | 44 | メタデータの細かな違い | D | 一般的な記載のみ | [詳細](#no-44) |
 
 セキュリティ上の問題らしきものは見つからなかった（行レベルセキュリティと列単位の GRANT は、ロールを2つ作って確かめた範囲で PostgreSQL 17 と同じ結果だった。違いは `GRANT` の応答タグだけで、No. 40 に入れた）。
+
+## タイムゾーンのまとめ
+
+Asia/Tokyo のセッションで測った日時の変換と操作。JDBC の行は、JVM を Asia/Tokyo にし、接続のあとに `SET TIME ZONE 'Asia/Tokyo'` を送った接続で測った（No. 7 の行を除く）。ログは TiDB と PostgreSQL 17 のそれぞれ1回目。
+
+| 変換・操作 | Asia/Tokyo のセッションでの TiDB の結果 | PostgreSQL との差の有無 | 関係する No. | ログ |
+|---|---|---|---|---|
+| オフセットの無い文字列を timestamptz にする（`'2026-12-03 12:00:00'::timestamptz`） | `2026-12-03 21:00:00+09`（UTC の 12:00） | あり。PostgreSQL は `2026-12-03 12:00:00+09` | 2 | [TiDB](results/tidb/r2_probe_tz_20261204-054619.txt)、[PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt) |
+| オフセットの無い文字列を timestamptz の列に入れる（リテラル、PREPARE の引数） | UTC の 12:00 で入る（エポック秒 1796299200） | あり。PostgreSQL は東京の 12:00（1796266800） | 2 | [TiDB](results/tidb/r2_probe_tz_20261204-054619.txt)、[PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt) |
+| timestamp を timestamptz にする（`::timestamp::timestamptz`、timestamp の列からの代入） | UTC の 12:00 になる | あり。PostgreSQL は東京の 12:00 | 2 | [TiDB](results/tidb/r2_probe_tz_20261204-054619.txt)、[PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt) |
+| オフセットの無い文字列で探す（`WHERE t = '2026-12-03 12:00:00'`） | UTC の 12:00 で入った4行を返し、東京の 12:00 で入った行を返さない | あり。PostgreSQL は5行を返す | 2 | [TiDB](results/tidb/r2_probe_tz_20261204-054619.txt)、[PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt) |
+| オフセット付きの文字列を timestamptz にする（`'2026-12-03 12:00:00+09'`） | 東京の 12:00 | なし | なし | [TiDB](results/tidb/r2_probe_tz_20261204-054619.txt)、[PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt) |
+| date を timestamptz にする（`'2026-12-03'::date::timestamptz`） | `2026-12-03 00:00:00+09` | なし | なし | [TiDB](results/tidb/r2_probe_tz_20261204-054619.txt)、[PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt) |
+| timestamptz の列をそのまま読む（psql の表示） | `2026-12-03 21:00:00+09`（値は UTC の 12:00） | なし | なし | [TiDB](results/tidb/r2_probe_tztext_20261204-060253.txt)、[PostgreSQL 17](results/pg17/r2_probe_tztext_20261204-060243.txt) |
+| timestamptz を文字列にする（`::text`、`CAST(t AS varchar)`、`\|\|`、`concat()`、`format('%s')`） | `2026-12-03 12:00:00`（UTC の時刻で、オフセットが付かない） | あり。PostgreSQL は `2026-12-03 21:00:00+09` | 6 | [TiDB](results/tidb/r2_probe_tztext_20261204-060253.txt)、[PostgreSQL 17](results/pg17/r2_probe_tztext_20261204-060243.txt) |
+| timestamptz を `to_char` で文字列にする | `2026-12-03 21:00:00` | なし | なし | [TiDB](results/tidb/r2_probe_tztext_20261204-060253.txt)、[PostgreSQL 17](results/pg17/r2_probe_tztext_20261204-060243.txt) |
+| timestamptz を JSON にする（`to_json`、`json_build_object`、`row_to_json`、`json_agg`、`jsonb_build_object`） | `2026-12-03T21:00:00+09:00` | なし | なし | [TiDB](results/tidb/r2_probe_tztext_20261204-060253.txt)、[PostgreSQL 17](results/pg17/r2_probe_tztext_20261204-060243.txt) |
+| 文字列にした値を timestamptz に戻して比べる（`t::text::timestamptz = t`） | `t` | なし | 6 | [TiDB](results/tidb/r2_probe_tztext_20261204-060253.txt)、[PostgreSQL 17](results/pg17/r2_probe_tztext_20261204-060243.txt) |
+| `now()` を timestamp にする（`now()::timestamp`） | 東京の現在時刻より9時間前（UTC の時刻） | あり。PostgreSQL は東京の現在時刻 | 45 | [TiDB](results/tidb/r3_ts_psql_20261204-104722.txt)、[PostgreSQL 17](results/pg17/r3_ts_psql_20261204-104527.txt) |
+| timestamp の列の `DEFAULT CURRENT_TIMESTAMP` | 東京の現在時刻より9時間前（UTC の時刻） | あり。PostgreSQL は東京の現在時刻 | 45 | [TiDB](results/tidb/r3_ts_psql_20261204-104722.txt)、[PostgreSQL 17](results/pg17/r3_ts_psql_20261204-104527.txt)。[TiDB](results/tidb/r4_ts_psql_20261204-190459.txt)、[PostgreSQL 17](results/pg17/r4_ts_psql_20261204-190245.txt) |
+| `LOCALTIMESTAMP`、timestamp の列の `DEFAULT LOCALTIMESTAMP` | 東京の現在時刻 | なし | なし | [TiDB](results/tidb/r3_ts_psql_20261204-104722.txt)、[PostgreSQL 17](results/pg17/r3_ts_psql_20261204-104527.txt)。[TiDB](results/tidb/r4_ts_psql_20261204-190459.txt)、[PostgreSQL 17](results/pg17/r4_ts_psql_20261204-190245.txt) |
+| `now() AT TIME ZONE 'Asia/Tokyo'`、それを DEFAULT にした timestamp の列 | 東京の現在時刻 | なし | なし | [TiDB](results/tidb/r3_ts_psql_20261204-104722.txt)、[PostgreSQL 17](results/pg17/r3_ts_psql_20261204-104527.txt)。[TiDB](results/tidb/r4_ts_psql_20261204-190459.txt)、[PostgreSQL 17](results/pg17/r4_ts_psql_20261204-190245.txt) |
+| JDBC で timestamptz の列に `setObject(LocalDateTime)` で入れる。SQL 文中のオフセットの無いリテラルも同じ | UTC の 12:00 で入る（+32400 秒） | あり。PostgreSQL は東京の 12:00 | 2 | [TiDB](results/tidb/r3_tz_jdbc_20261204-104618.txt)、[PostgreSQL 17](results/pg17/r3_tz_jdbc_20261204-104510.txt) |
+| JDBC で timestamptz の列に `setString` で入れる | 受け付けて、UTC の 12:00 で入る（+32400 秒） | あり。PostgreSQL は `42804` で拒否する | 46 | [TiDB](results/tidb/r3_tz_jdbc_20261204-104618.txt)、[PostgreSQL 17](results/pg17/r3_tz_jdbc_20261204-104510.txt) |
+| JDBC で timestamptz の列に `setTimestamp`、`setObject(OffsetDateTime)` で入れる | 東京の 12:00 で入る | なし | なし | [TiDB](results/tidb/r3_tz_jdbc_20261204-104618.txt)、[PostgreSQL 17](results/pg17/r3_tz_jdbc_20261204-104510.txt) |
+| JDBC で timestamp の列に `setObject(LocalDateTime)` で入れて読み戻す | `2026-12-03T12:00` のまま | なし | なし | [TiDB](results/tidb/r3_tz_jdbc_20261204-104618.txt)、[PostgreSQL 17](results/pg17/r3_tz_jdbc_20261204-104510.txt) |
+| pgJDBC でそのまま接続する（JVM は Asia/Tokyo） | セッションの TimeZone が `UTC` | あり。PostgreSQL は `Asia/Tokyo` | 7 | [TiDB](results/tidb/r3_tz_jdbc_20261204-104618.txt)、[PostgreSQL 17](results/pg17/r3_tz_jdbc_20261204-104510.txt) |
+
+差が出た日時の値は、どれも東京の時刻ではなく UTC の時刻だった（東京の時刻との差は9時間）。オフセットを書いた入力、timestamptz の表示、`to_char`、JSON、`LOCALTIMESTAMP`、`AT TIME ZONE` では差が出なかった。
 
 ## 各差分の詳細
 

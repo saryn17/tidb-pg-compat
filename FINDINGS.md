@@ -2,7 +2,7 @@
 
 **English** | [日本語](FINDINGS.ja.md)
 
-Every point where TiDB gave a different result from PostgreSQL. They come from round 1 ([RESULTS.md](RESULTS.md)), round 2 ([ROUND2-RESULTS.md](ROUND2-RESULTS.md), a contents page for 7 result pages, and [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md)), round 3 ([ROUND3-RESULTS.md](ROUND3-RESULTS.md)) and round 4 ([ROUND4-RESULTS.md](ROUND4-RESULTS.md)). The steps of No. 11 and No. 12 run on Aurora DSQL are in [ROUND5-RESULTS.md](ROUND5-RESULTS.md), and No. 2, 6, 7, 45 and 46 measured with the JVM in UTC are in [ROUND6-RESULTS.md](ROUND6-RESULTS.md). After the summary come the details of each difference, where the official docs and the measurements disagree, five findings to watch in practice, and the items not done.
+Every point where TiDB gave a different result from PostgreSQL. They come from round 1 ([RESULTS.md](RESULTS.md)), round 2 ([ROUND2-RESULTS.md](ROUND2-RESULTS.md), a contents page for 7 result pages, and [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md)), round 3 ([ROUND3-RESULTS.md](ROUND3-RESULTS.md)) and round 4 ([ROUND4-RESULTS.md](ROUND4-RESULTS.md)). The steps of No. 11 and No. 12 run on Aurora DSQL are in [ROUND5-RESULTS.md](ROUND5-RESULTS.md), and No. 2, 6, 7, 45 and 46 measured with the JVM in UTC are in [ROUND6-RESULTS.md](ROUND6-RESULTS.md). After the summary come a time zone summary, the details of each difference, where the official docs and the measurements disagree, five findings to watch in practice, and the items not done.
 
 The method is in [README.md](README.md#method).
 
@@ -77,6 +77,35 @@ The method is in [README.md](README.md#method).
 | 44 | Small metadata differences | D | General statement only | [Details](#no-44) |
 
 Nothing that looked like a security problem was found. Row-level security and column-level GRANT, checked with two roles, gave the same results as PostgreSQL 17. The only difference was the `GRANT` command tag, listed as No. 40.
+
+## Time zone summary
+
+Conversions and operations on dates and times, measured in a session set to Asia/Tokyo. The JDBC rows were measured with the JVM in Asia/Tokyo, on a connection that sends `SET TIME ZONE 'Asia/Tokyo'` after connecting (except the No. 7 row). The logs are the first run on TiDB and the first on PostgreSQL 17.
+
+| Conversion or operation | TiDB result in an Asia/Tokyo session | Differs from PostgreSQL | Related No. | Logs |
+|---|---|---|---|---|
+| A string without an offset to timestamptz (`'2026-12-03 12:00:00'::timestamptz`) | `2026-12-03 21:00:00+09` (12:00 UTC) | Yes. PostgreSQL: `2026-12-03 12:00:00+09` | 2 | [TiDB](results/tidb/r2_probe_tz_20261204-054619.txt), [PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt) |
+| A string without an offset into a timestamptz column (a literal, a PREPARE argument) | Stored as 12:00 UTC (epoch 1796299200) | Yes. PostgreSQL: 12:00 in Tokyo (1796266800) | 2 | [TiDB](results/tidb/r2_probe_tz_20261204-054619.txt), [PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt) |
+| timestamp to timestamptz (`::timestamp::timestamptz`, assignment from a timestamp column) | 12:00 UTC | Yes. PostgreSQL: 12:00 in Tokyo | 2 | [TiDB](results/tidb/r2_probe_tz_20261204-054619.txt), [PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt) |
+| A search with a string without an offset (`WHERE t = '2026-12-03 12:00:00'`) | Returns the 4 rows stored as 12:00 UTC, and not the row stored as 12:00 in Tokyo | Yes. PostgreSQL returns 5 rows | 2 | [TiDB](results/tidb/r2_probe_tz_20261204-054619.txt), [PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt) |
+| A string with an offset to timestamptz (`'2026-12-03 12:00:00+09'`) | 12:00 in Tokyo | No | None | [TiDB](results/tidb/r2_probe_tz_20261204-054619.txt), [PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt) |
+| date to timestamptz (`'2026-12-03'::date::timestamptz`) | `2026-12-03 00:00:00+09` | No | None | [TiDB](results/tidb/r2_probe_tz_20261204-054619.txt), [PostgreSQL 17](results/pg17/r2_probe_tz_20261204-054605.txt) |
+| Reading a timestamptz column as is (psql display) | `2026-12-03 21:00:00+09` (the value is 12:00 UTC) | No | None | [TiDB](results/tidb/r2_probe_tztext_20261204-060253.txt), [PostgreSQL 17](results/pg17/r2_probe_tztext_20261204-060243.txt) |
+| timestamptz to a string (`::text`, `CAST(t AS varchar)`, `\|\|`, `concat()`, `format('%s')`) | `2026-12-03 12:00:00` (UTC time, with no offset) | Yes. PostgreSQL: `2026-12-03 21:00:00+09` | 6 | [TiDB](results/tidb/r2_probe_tztext_20261204-060253.txt), [PostgreSQL 17](results/pg17/r2_probe_tztext_20261204-060243.txt) |
+| timestamptz to a string with `to_char` | `2026-12-03 21:00:00` | No | None | [TiDB](results/tidb/r2_probe_tztext_20261204-060253.txt), [PostgreSQL 17](results/pg17/r2_probe_tztext_20261204-060243.txt) |
+| timestamptz to JSON (`to_json`, `json_build_object`, `row_to_json`, `json_agg`, `jsonb_build_object`) | `2026-12-03T21:00:00+09:00` | No | None | [TiDB](results/tidb/r2_probe_tztext_20261204-060253.txt), [PostgreSQL 17](results/pg17/r2_probe_tztext_20261204-060243.txt) |
+| The string back to timestamptz, compared (`t::text::timestamptz = t`) | `t` | No | 6 | [TiDB](results/tidb/r2_probe_tztext_20261204-060253.txt), [PostgreSQL 17](results/pg17/r2_probe_tztext_20261204-060243.txt) |
+| `now()` to timestamp (`now()::timestamp`) | 9 hours earlier than the current time in Tokyo (UTC time) | Yes. PostgreSQL: the current time in Tokyo | 45 | [TiDB](results/tidb/r3_ts_psql_20261204-104722.txt), [PostgreSQL 17](results/pg17/r3_ts_psql_20261204-104527.txt) |
+| `DEFAULT CURRENT_TIMESTAMP` of a timestamp column | 9 hours earlier than the current time in Tokyo (UTC time) | Yes. PostgreSQL: the current time in Tokyo | 45 | [TiDB](results/tidb/r3_ts_psql_20261204-104722.txt), [PostgreSQL 17](results/pg17/r3_ts_psql_20261204-104527.txt); [TiDB](results/tidb/r4_ts_psql_20261204-190459.txt), [PostgreSQL 17](results/pg17/r4_ts_psql_20261204-190245.txt) |
+| `LOCALTIMESTAMP`, and `DEFAULT LOCALTIMESTAMP` of a timestamp column | The current time in Tokyo | No | None | [TiDB](results/tidb/r3_ts_psql_20261204-104722.txt), [PostgreSQL 17](results/pg17/r3_ts_psql_20261204-104527.txt); [TiDB](results/tidb/r4_ts_psql_20261204-190459.txt), [PostgreSQL 17](results/pg17/r4_ts_psql_20261204-190245.txt) |
+| `now() AT TIME ZONE 'Asia/Tokyo'`, and a timestamp column with it as DEFAULT | The current time in Tokyo | No | None | [TiDB](results/tidb/r3_ts_psql_20261204-104722.txt), [PostgreSQL 17](results/pg17/r3_ts_psql_20261204-104527.txt); [TiDB](results/tidb/r4_ts_psql_20261204-190459.txt), [PostgreSQL 17](results/pg17/r4_ts_psql_20261204-190245.txt) |
+| JDBC, `setObject(LocalDateTime)` into a timestamptz column; the same for a literal without an offset in the SQL text | Stored as 12:00 UTC (+32400 s) | Yes. PostgreSQL: 12:00 in Tokyo | 2 | [TiDB](results/tidb/r3_tz_jdbc_20261204-104618.txt), [PostgreSQL 17](results/pg17/r3_tz_jdbc_20261204-104510.txt) |
+| JDBC, `setString` into a timestamptz column | Accepted and stored as 12:00 UTC (+32400 s) | Yes. PostgreSQL rejects it with `42804` | 46 | [TiDB](results/tidb/r3_tz_jdbc_20261204-104618.txt), [PostgreSQL 17](results/pg17/r3_tz_jdbc_20261204-104510.txt) |
+| JDBC, `setTimestamp` and `setObject(OffsetDateTime)` into a timestamptz column | Stored as 12:00 in Tokyo | No | None | [TiDB](results/tidb/r3_tz_jdbc_20261204-104618.txt), [PostgreSQL 17](results/pg17/r3_tz_jdbc_20261204-104510.txt) |
+| JDBC, `setObject(LocalDateTime)` into a timestamp column, read back | Stays `2026-12-03T12:00` | No | None | [TiDB](results/tidb/r3_tz_jdbc_20261204-104618.txt), [PostgreSQL 17](results/pg17/r3_tz_jdbc_20261204-104510.txt) |
+| A plain pgJDBC connection (the JVM in Asia/Tokyo) | The session's TimeZone is `UTC` | Yes. PostgreSQL: `Asia/Tokyo` | 7 | [TiDB](results/tidb/r3_tz_jdbc_20261204-104618.txt), [PostgreSQL 17](results/pg17/r3_tz_jdbc_20261204-104510.txt) |
+
+Every date and time value that differed was UTC time instead of Tokyo time (9 hours from Tokyo time). Input with an offset, the display of timestamptz, `to_char`, JSON, `LOCALTIMESTAMP` and `AT TIME ZONE` showed no difference.
 
 ## Details of each difference
 
