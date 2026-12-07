@@ -30,6 +30,9 @@ The report drafts (reports/) and their templates (tools/reports/) are kept on th
 published repository. Where tools/reports/ is absent, the report targets are skipped, and each skip is printed.
 Before the damaged runs, the undamaged copy must generate pages byte-identical to the ones in the repository, so a
 failure below is caused by the damage and not by the copy. Nothing in the repository is changed.
+At the end, tools/linkcheck.py runs on the repository (it must find no broken link), and then on a copy of the tracked
+files in which the first link from FINDINGS.md to a log in results/ points to a file that does not exist
+  link      -> exit code 1 and "no tracked file or folder"
 Exit code 0 when every case behaves as described, 1 otherwise.
 """
 import glob
@@ -173,6 +176,33 @@ def fresh_copy(tmp):
     return work
 
 
+def linkcheck(root):
+    p = subprocess.run([sys.executable, "-I", "-X", "utf8", os.path.join(ROOT, "tools", "linkcheck.py"), root],
+                       capture_output=True, text=True, encoding="utf-8")
+    return p.returncode, (p.stdout + p.stderr).strip()
+
+
+def link_cases(tmp):
+    """linkcheck on the repository, then on a copy of the tracked files with one link broken. The number of failures."""
+    failed = 0
+    code, msg = linkcheck(ROOT)
+    ok = code == 0
+    print(f"linkcheck on the repository: exit {code}, {'no broken link' if ok else 'FAIL'}: {msg.splitlines()[-1]}")
+    failed += not ok
+    work = os.path.join(tmp, "links")
+    files = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], capture_output=True, check=True).stdout
+    for rel in files.decode("utf-8").split("\0"):
+        if rel:
+            os.makedirs(os.path.dirname(os.path.join(work, rel)), exist_ok=True)
+            shutil.copyfile(os.path.join(ROOT, rel), os.path.join(work, rel))
+    edit(os.path.join(work, "FINDINGS.md"), lambda text: re.sub(r"\]\((results/[^)]+)\.txt\)", r"](\1-missing.txt)",
+                                                                   text, count=1))
+    code, msg = linkcheck(work)
+    ok = code == 1 and "no tracked file or folder" in msg
+    print(f"linkcheck link: exit {code}, {'stopped by the intended check' if ok else 'FAIL'}: {msg.splitlines()[0]}")
+    return failed + (not ok)
+
+
 def main():
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -208,6 +238,7 @@ def main():
                     ok = code != 0 and any(all(w in last for w in words) for words in EXPECT[case])
                     print(f"{page} {case}: exit {code}, {'stopped by the intended check' if ok else 'FAIL'}: {last}")
                     failed += not ok
+        failed += link_cases(tmp)
     print(f"{'0 failed' if not failed else f'{failed} failed'}")
     return 1 if failed else 0
 
