@@ -15203,7 +15203,7 @@ ORDER BY constraint_name;
 
 ## Correction record
 
-On 2026-12-04, after the round 2 audit, we fixed the following (the response to each point is at the end of [FINDINGS.md](FINDINGS.md)).
+On 2026-12-04, after the round 2 audit, we fixed the following (the response to each point is in "Response to the round 2 audit" in [AUDIT-LOG.md](AUDIT-LOG.md)).
 
 - Added to the summary and to the parallel experiments section that the parallel counts are not numbers to compare with PostgreSQL (M-03)
 - Limited the conclusion on numbering to "the same within 2 sessions and a few rounds" (M-18)

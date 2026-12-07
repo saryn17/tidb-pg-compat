@@ -4,7 +4,7 @@
 
 The record of measurements added after the audit of the round 2 deliverables (consolidated audit, 2026-12-04). They answer M-06 and M-07 (which apps the time zone claims apply to), M-17 (rewriting the job queue scenario) and M-30 (checking expected values by script). The format is the same as [ROUND2-RESULTS.md](ROUND2-RESULTS.md), and the log excerpts were embedded by script from the files in `results/`. The 3-run match, the match with PostgreSQL 17 and the expected values were checked by script at generation. If any of them does not hold, generation stops. An expected-value check looks at whether a given line is there, is not, or how many times it appears. In the JDBC logs, the check is done per connection-method block ((i) to (iii)). In the other logs (psql, two-session experiments), it does not look at which condition a line belongs to. The number of logs (3) and the exit code at the end of each log (0) are checked too. After the round 4 audit (2026-12-04), the JDBC expected values were changed to per-block checks, the checks of the number of logs and of the exit codes were added, and the difference for `DEFAULT CURRENT_TIMESTAMP` is now written as "about 9 hours earlier (the difference rounded to the minute is -32400 s)".
 
-The response to each audit finding is in "Response to the round 2 audit" in [FINDINGS.md](FINDINGS.md).
+The response to each audit finding is in "Response to the round 2 audit" in [AUDIT-LOG.md](AUDIT-LOG.md).
 
 ## Environment
 

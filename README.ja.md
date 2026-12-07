@@ -29,7 +29,7 @@ TiDB の実験は、原則として3回ずつ実行しました（1回だけ実�
 
 ## 主な発見
 
-アプリへの影響が大きい5つです。[FINDINGS.ja.md](FINDINGS.ja.md) の「実務危険度トップ5」から取りました。
+アプリへの影響が大きい5つです。[FINDINGS.ja.md](FINDINGS.ja.md) の「実務で特に注意する5件」から取りました。
 
 1. オフセットの無い日時を `timestamptz` にすると、セッションの TimeZone に関係なく UTC として保存されます。Asia/Tokyo のセッションで `'2026-12-03 12:00:00'` を入れると、東京の 21:00 になります。エラーは出ません（No. 2）
 2. `timestamptz` を `timestamp` に変換すると、UTC の日時になります。`DEFAULT CURRENT_TIMESTAMP` の `timestamp` の列には、Asia/Tokyo のセッションでも東京より9時間前の時刻が入ります（No. 45）
