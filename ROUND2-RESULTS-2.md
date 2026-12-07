@@ -10,7 +10,7 @@ Experiments with two sessions (some with three). Each scenario was run in REPEAT
 
 ### What the app sees before COMMIT (P0-3)
 
-Round 1 showed that TiDB's REPEATABLE READ returns 40001 at COMMIT. This looks at what values the app receives before that.
+TiDB's REPEATABLE READ returns 40001 at COMMIT (round 1). The checks here look at what values the app receives before the COMMIT.
 
 ### `r2-c7-returning`
 
@@ -438,7 +438,7 @@ INSERT 0 1
 
 ### Control experiments (3.2)
 
-The round 1 hypothesis (TiDB turns lock conflicts in REPEATABLE READ into 40001 at COMMIT) was tested by changing one condition at a time. Experiments with a third session C were added to the control experiments that review 2 proposed.
+The hypothesis that TiDB turns lock conflicts in REPEATABLE READ into 40001 at COMMIT was tested by changing one condition at a time. Some of the experiments use a third session C.
 
 ### `r2-cx-plain`
 
@@ -3684,7 +3684,7 @@ INSERT 0 1
 
 ### Business patterns (3.2, ②)
 
-Seeds of the scenarios in §4.3 of the brief, built from database responses only. What apps do with them is in [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md).
+The steps that the practical scenarios are built on, using database responses only. What apps do with them is in [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md).
 
 ### `r2-stock`
 
@@ -4683,7 +4683,7 @@ After worker B has taken its snapshot, A finishes job 1 and commits, and then B 
 | Item | Content |
 |---|---|
 | Run at | PostgreSQL 17 2026-12-03 18:28:00 JST (2026-12-03T09:28:00Z) / TiDB 2026-12-03 19:05:19 JST (2026-12-03T10:05:19Z) |
-| PostgreSQL 17 vs TiDB | On PostgreSQL, B's `SKIP LOCKED` read gives `40001`. TiDB returns the finished job 1, and COMMIT gives `40001`. The audit pointed out that the premise of B reading a count before taking a job is somewhat contrived. In round 3 we changed it to a form that processes 2 jobs in a row in one transaction (`r3-queue-batch`) and ran it again. The same difference appeared ([ROUND3-RESULTS.md](ROUND3-RESULTS.md)) |
+| PostgreSQL 17 vs TiDB | On PostgreSQL, B's `SKIP LOCKED` read gives `40001`. TiDB returns the finished job 1, and COMMIT gives `40001`. The same difference appeared in a form that processes 2 jobs in a row in one transaction (`r3-queue-batch`, round 3; [ROUND3-RESULTS.md](ROUND3-RESULTS.md)) |
 | Reproduced on TiDB | 3 runs match in the SQL, output and waiting of every step: `results/tidb/r2-queue-stale_RR_run1_20261203-190530.txt`, `results/tidb/r2-queue-stale_RR_run2_20261203-190541.txt`, `results/tidb/r2-queue-stale_RR_run3_20261203-190551.txt` |
 | PostgreSQL 18 vs 17 | The same apart from LOCATION lines (checked by script) |
 

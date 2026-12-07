@@ -2,7 +2,7 @@
 .env
 *.env
 
-# local notes (brief, plan, handoff)
+# local notes
 .work/
 
 # editor settings

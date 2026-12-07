@@ -1,5 +1,5 @@
-"""Fill ROUND2-RESULTS.md to ROUND5-RESULTS.md (English), their Japanese versions *.ja.md, or a
-report draft in reports/ from a template, taking every log excerpt straight from results/.
+"""Fill a result page (ROUND2-RESULTS.md, ROUND2-RESULTS-1.md to ROUND2-RESULTS-7.md, ROUND3-RESULTS.md to
+ROUND6-RESULTS.md, or their Japanese versions *.ja.md) from a template, taking every log excerpt straight from results/.
 
   python -I -X utf8 tools/gen_r2.py . tools/ROUND2.en.tpl.md ROUND2-RESULTS.md
   python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.ja.md
@@ -37,14 +37,14 @@ Placeholders (REL is a path relative to the repo root)
 Every log a placeholder reads is checked first (tools/logcheck.py): a text log must end with its exit-code line and
 every exit code must be the experiment's expected value (0 unless logcheck.EXPECTED_EXIT says otherwise); a
 two-session log must have status ok (round 1 logs, which have no status, must have no incomplete step).
-For the report drafts in reports/ (tools/run_reports.sh), which are written in Japanese and in English:
+Placeholders that write little or nothing (of these, only checkb is used by the templates in tools/):
   {{part:REL :: START :: END}}  the lines of a log from the line containing START up to the line containing END.
   {{buildid:GLOB}} {{nsame:GLOB :: N}} {{nssame:GLOB :: N}}  the build name only; the number of identical runs
                      only (nssame for Spring logs, as ssame).
   {{check:...}} {{checkl:...}} {{checkeq:...}}  as expect, expectl and eq, but they write nothing. Like expect and
                      expectl, check and checkl look at whether a line is there and how many, not at its condition.
-  {{checkb:GLOB :: BLOCK :: WANT...}}  as expectb, but writes nothing. Reports 01, 03 and 04 use it for every claim
-                     they make about the JDBC logs of round 4, so each claim is checked in its connection mode's block.
+  {{checkb:GLOB :: BLOCK :: WANT...}}  as expectb, but writes nothing. ROUND6 uses it for a claim about a JDBC log
+                     that it links to but does not quote, so the claim is checked in its connection mode's block.
   {{checkparteq:RELA|RELB :: START :: END}}  the same part of two logs is identical apart from LOCATION lines and
                      psql's error-field NAME lines; writes nothing.
 Normalisation for same/eq: the header block, "does not exist, skipping" notices, server PIDs, and the random
@@ -460,7 +460,7 @@ ERRFIELD = re.compile(r"^(SCHEMA|TABLE|COLUMN|DATATYPE|CONSTRAINT) NAME:  ")  # 
 def checkparteq(arg):
     """{{checkparteq:RELA|RELB :: START :: END}}: the same part of two logs is identical apart from LOCATION lines,
     "does not exist, skipping" notices and psql's SCHEMA/TABLE/COLUMN/DATATYPE/CONSTRAINT NAME lines (TiDB leaves
-    those error fields empty, which a report about them shows on its own). Writes nothing; stops when they differ."""
+    those error fields empty, which a page about them shows on its own). Writes nothing; stops when they differ."""
     rels, start, end = [p.strip() for p in arg.split(" :: ")]
     a, b = rels.split("|")
     pa, pb = ([l for l in norm_lines(part(f"{r} :: {start} :: {end}").splitlines(), True) if not ERRFIELD.match(l)]

@@ -2,15 +2,15 @@
 
 **English** | [日本語](PRACTICAL-SCENARIOS.ja.md)
 
-The part of round 2 that shows, by measurement, "in practice, things go wrong in cases like this". Each scenario has a table, a description and a two-session timeline. After the round 2 audit (2026-12-04), the write-ups of scenarios 1, 3 and 5, extras 1 and 2 and the parallel experiments were fixed, and a time zone scenario (extra 3) was added. Scenario 3 and extra 3 were measured in round 3 ([ROUND3-RESULTS.md](ROUND3-RESULTS.md)). After the round 3 audit (2026-12-04), the comparison of creation times and the workaround in extra 3 were checked in round 4 ([ROUND4-RESULTS.md](ROUND4-RESULTS.md)) and rewritten. After the round 4 audit (2026-12-04), the official-docs entry of scenario 4, the workaround of extra 2, the conditions of the workarounds that use READ COMMITTED and the wording of differences from the current time were fixed. The response to each audit finding is in [AUDIT-LOG.md](AUDIT-LOG.md).
+This page has the results of measuring, scenario by scenario (mostly in round 2), "in practice, things go wrong in cases like this". Each scenario has a table, a description and a two-session timeline. Part of scenario 3 and extra 3 was measured in round 3 ([ROUND3-RESULTS.md](ROUND3-RESULTS.md)), and the comparison of creation times and the workaround in extra 3 in round 4 ([ROUND4-RESULTS.md](ROUND4-RESULTS.md)).
 
 ## How to read
 
-- Compared: PostgreSQL 17.12 and PostgreSQL 18.7 (both in local Docker) and TiDB Cloud Starter (PostgreSQL compatible, us-east-1, build `20261201-0dbe462`). In the scenarios run in round 2, PostgreSQL 17.12 and 18.7 gave the same results. The counts of the parallel experiments vary from run to run, but which statements raised errors and the check of the final values were the same. The steps added in rounds 3 and 4 (`r3-queue-batch` in scenario 3, and the timestamp column and JDBC in extra 3) ran on PostgreSQL 17 and TiDB
+- Compared: PostgreSQL 17.12 and PostgreSQL 18.7 (both in local Docker) and TiDB Cloud Starter (PostgreSQL compatible, us-east-1, build `20261201-0dbe462`). In the scenarios run in round 2, PostgreSQL 17.12 and 18.7 gave the same results. The counts of the parallel experiments vary from run to run, but which statements raised errors and the check of the final values were the same. The steps of rounds 3 and 4 (`r3-queue-batch` in scenario 3, and the timestamp column and JDBC in extra 3) ran on PostgreSQL 17 and TiDB
 - TiDB was run 3 times and gave the same result each time. For the parallel experiments (8 sessions × 100 times), the 3 runs were compared not by counts but by which kinds of statements raise errors and whether the final value matches the number of successes. In the first run of the parallel experiment that decrements stock in autocommit, the connection to TiDB dropped partway ([that log](results/tidb/r2_par_stock_20261203-223512.txt)), so it was run again
 - The counts of the parallel experiments (scenarios 1, 13) are not numbers to compare with PostgreSQL as success or conflict rates. PostgreSQL is in local Docker and TiDB is in us-east-1, so the round-trip time of one statement differs by orders of magnitude, and so does the number of transactions that overlap in time. In the two-session logs, the median time from sending a statement that did not wait to its completion is 0.003 s on PostgreSQL 17 (763 statements) and 0.236 s on TiDB (1982 statements). What can be compared is which statement raises the error and whether the final value matches the number of successes
 - The app experiments used `apps/spring-jpa` (Spring Boot 4.2.0, Hibernate 7.4.15, Flyway 12.11.0, pgJDBC 42.7.15)
-- The "On PostgreSQL" and "On TiDB" rows are measured. "Impact on the business" is what we infer about the app's behavior from those measurements
+- The "On PostgreSQL" and "On TiDB" rows are measured. "Impact on the business" is the app's behavior as inferred from those measurements
 - Severity follows the definitions in "How to read" in [FINDINGS.md](FINDINGS.md) (S: data is silently corrupted, A: no error and a wrong result, B: an error is raised but at a different place or of a different kind, C: operations and tools, D: display)
 - "Measured" in Confidence means the database's responses were measured. Behavior outside the database, such as calls to external APIs, was not run. The tables call those parts "the app's behavior"
 - Workarounds were not measured unless the text says they were
@@ -31,7 +31,7 @@ The part of round 2 that shows, by measurement, "in practice, things go wrong in
 
 ## Summary
 
-No. is the number in the list of candidate scenarios set at the start of round 2. "Extra" means not in that list.
+No. is the number in the list of candidate scenarios. "Extra" means not in that list.
 
 | No. | Scenario | Difference from PostgreSQL | Severity | Confidence |
 |---|---|---|---|---|
@@ -88,7 +88,7 @@ Steps 1 to 4 are from `r2_probe_tz`, 5 from `r3_ts_psql` and `r4_ts_psql`, and 6
 | Item | Content |
 |---|---|
 | Scenario | Use the tasks with priority "medium" or higher for a list or notifications |
-| System and goal | In task management, the priority is an ENUM type (declared in the order `low`, `medium`, `high`). We want to pick out "medium or higher" and send notifications |
+| System and goal | In task management, the priority is an ENUM type (declared in the order `low`, `medium`, `high`). The goal is to pick out "medium or higher" and send notifications |
 | Typical code | `CREATE TYPE priority AS ENUM ('low', 'medium', 'high');` → `SELECT ... FROM tasks WHERE priority >= 'medium';`, `ORDER BY priority DESC`, `max(priority)` |
 | On PostgreSQL | Compares in the declared order. `>= 'medium'` returns high and medium. Descending order is high, medium, low. The maximum is high |
 | On TiDB | Compares in the order of the label text (high < low < medium). `>= 'medium'` returns only medium. Descending order is medium, low, high. The maximum is medium. None of these raises an error |
@@ -179,7 +179,7 @@ Job queues commonly use `FOR UPDATE SKIP LOCKED` to take, one at a time, jobs th
 
 Say a REPEATABLE READ worker B processes jobs in a row in one transaction. While B processes job 1, worker A takes job 2, finishes it and commits. When B finishes job 1 and goes for the next, PostgreSQL returns `40001` at that statement. TiDB returns job 2 to B, because job 2 is `new` in the data as of the start of B's transaction. If B processes it, work that leaves effects outside the database, such as sending email, runs twice. B's later COMMIT then fails with `40001`.
 
-When two workers each take one job at the same time, both isolation levels behaved as on PostgreSQL. Round 2 showed the same difference with steps in which B reads the number of remaining jobs before taking one (`r2-queue-stale`). The audit pointed out that this setup was somewhat contrived, so it was changed to processing in a row in one transaction and run again.
+When two workers each take one job at the same time, both isolation levels behaved as on PostgreSQL. Steps in which B reads the number of remaining jobs before taking one (`r2-queue-stale`) showed the same difference.
 
 Timeline (REPEATABLE READ, jobs 1 to 3 are `new`):
 
@@ -298,7 +298,7 @@ Timeline (in one session; member m1 / n1 is already registered):
 | System and goal | The display order of menus or categories is in a `pos` column, with UNIQUE to prevent duplicates. A drag operation should swap two positions |
 | Typical code | `pos INT UNIQUE DEFERRABLE INITIALLY IMMEDIATE` and `UPDATE items SET pos = 3 - pos;`. Or `INITIALLY DEFERRED` and two UPDATEs, one per row, in one transaction |
 | On PostgreSQL | A DEFERRABLE UNIQUE is checked all at once at the end of the statement (INITIALLY IMMEDIATE) or at COMMIT (INITIALLY DEFERRED). Both swaps succeeded |
-| On TiDB | DEFERRABLE is accepted, but we observed that the check is not deferred to the end of the statement or to COMMIT. In both the one-statement swap and the two-statement swap, the first UPDATE fails with `23505`, and the data stays as it was before the swap |
+| On TiDB | DEFERRABLE is accepted, but the check was not deferred to the end of the statement or to COMMIT. In both the one-statement swap and the two-statement swap, the first UPDATE fails with `23505`, and the data stays as it was before the swap |
 | Impact on the business | The reorder operation fails with an error. The data stays as it was before the swap |
 | Severity | B (an operation that succeeds on PostgreSQL fails. The error comes at a different place) |
 | Workaround | Keep the UNIQUE and swap through a temporary value that does not collide with other rows, in the same transaction (for example, set row 1 to a temporary value, row 2 to 1, and then row 1 to 2). If a negative number is used as the temporary value, check that `pos` has no CHECK constraint (such as `pos > 0`) and that the value does not collide with existing data. If other processes reorder the same list at the same time, consider serializing them. These steps were not measured. Dropping the UNIQUE and checking for duplicates in the app is not a workaround, because two concurrent transactions can both decide there is no duplicate and write the same value |

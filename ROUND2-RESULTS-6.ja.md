@@ -668,7 +668,7 @@ DROP TABLE
 アドバイザリーロックの関数、同じセッションでの LISTEN／NOTIFY（通知を受け取る）、READ ONLY のトランザクションと `default_transaction_read_only`、`statement_timeout` を 1 秒にしたときの `57014`、`idle_in_transaction_session_timeout` を 1 秒にしたときに接続が切られること（`25P03`）は同じ。違ったもの:
 
 - 持っていないアドバイザリーロックを外したときの WARNING が無い
-- 既定の `statement_timeout` が `43200000ms`（12時間）、`idle_in_transaction_session_timeout` が `300000ms`（5分）。PostgreSQL の既定はどちらも 0（無制限）。既定のままなら、トランザクションを開いたまま5分何もしない接続は切られるはず（5分待つ実験はしていない）。見た公式のページ（互換性、型、FAQ）には、この既定値の記載が無い。第3ラウンドの監査の後に取った2つのページは既定値を書いていて、このインスタンスで観測した値と違う。Session Parameters のページ（https://docs.pingcap.com/tidbcloud/pg-session-parameters/ ）は `statement_timeout` の既定値を `60000ms`、Limits and Constraints のページ（https://docs.pingcap.com/tidbcloud/pg-limits-constraints/ ）は表の "Statement timeout" の行に "60 seconds by default"、"Idle transaction timeout" の行に "600 seconds (10 minutes) by default" と書く。インスタンスごとの設定で上書きされている可能性があり、どちらが本来の既定値かは確かめていない（FINDINGS.md の No. 30）
+- 既定の `statement_timeout` が `43200000ms`（12時間）、`idle_in_transaction_session_timeout` が `300000ms`（5分）。PostgreSQL の既定はどちらも 0（無制限）。既定のままなら、トランザクションを開いたまま5分何もしない接続は切られるはず（5分待つ実験はしていない）。互換性ページ、型のページ、FAQ には、この既定値の記載が無い。2026-12-04 に取得した次の2つのページは既定値を書いていて、このインスタンスで観測した値と違う。Session Parameters のページ（https://docs.pingcap.com/tidbcloud/pg-session-parameters/ ）は `statement_timeout` の既定値を `60000ms`、Limits and Constraints のページ（https://docs.pingcap.com/tidbcloud/pg-limits-constraints/ ）は表の "Statement timeout" の行に "60 seconds by default"、"Idle transaction timeout" の行に "600 seconds (10 minutes) by default" と書く。インスタンスごとの設定で上書きされている可能性があり、どちらが本来の既定値かは確かめていない（FINDINGS.md の No. 30）
 - 接続が切られたときの psql の表示が `SSL connection has been closed unexpectedly`（TLS で接続しているため）
 
 LISTEN／NOTIFY は、別のセッションへの通知を確かめていない。

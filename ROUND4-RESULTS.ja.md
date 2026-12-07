@@ -1,10 +1,8 @@
-# 検証結果（第4ラウンド）: 第3ラウンドの監査で足した実測
+# 検証結果（第4ラウンド）: timestamp の列の DEFAULT と `stringtype=unspecified`
 
 [English](ROUND4-RESULTS.md) | **日本語**
 
-第3ラウンドの成果物への監査（第3ラウンド統合監査指摘書、2026-12-04）を受けて足した実測の記録。指摘書の F-01（DEFAULT で入った時刻とアプリが入れた時刻を同じ列で比べる）、F-02（回避策の `LOCALTIMESTAMP` と `now() AT TIME ZONE 'Asia/Tokyo'` を列の DEFAULT に置いた形）、F-04（出力に監査の番号を出さない）、F-06（`tidb_version()`）、F-07（pgJDBC の `stringtype=unspecified`）に当たる。形式は [ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md) と同じで、ログの抜粋は `results/` のファイルから機械的に埋め込んだ。3回一致と期待値の確認は、生成のときに機械で照合した。どれかが成り立たなければ生成が止まる。期待値の確認は、決めた行があるか、無いか、何行あるかを見る。JDBC のログでは、接続方式（(i)〜(iv)）のブロックごとに照合した。psql のログでは、どの条件の行かまでは見ていない。ログの本数（3本）と、ログの末尾の終了コード（0）も照合する。
-
-監査の指摘ごとの対応は [AUDIT-LOG.md](AUDIT-LOG.ja.md) の「第3ラウンド監査への対応」にある。第4ラウンドの監査（2026-12-04）を受けて、JDBC の期待値をブロックごとの照合に変え、本数と終了コードの照合を足し、現在時刻との差の書き方を「約9時間前（分単位に丸めた差が -32400 秒）」に直した（「第4ラウンド監査への対応」）。
+このページは、timestamp の列で、DEFAULT で入った時刻とアプリが入れた時刻を比べた結果。`LOCALTIMESTAMP` と `now() AT TIME ZONE 'Asia/Tokyo'` を列の DEFAULT に置いた形、`tidb_version()`、pgJDBC の `stringtype=unspecified` も測った。形式は [ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md) と同じで、ログの抜粋は `results/` のファイルから機械的に埋め込んだ。3回一致と期待値の確認は、生成のときに機械で照合した。どれかが成り立たなければ生成が止まる。期待値の確認は、決めた行があるか、無いか、何行あるかを見る。JDBC のログでは、接続方式（(i)〜(iv)）のブロックごとに照合した。psql のログでは、どの条件の行かまでは見ていない。ログの本数（3本）と、ログの末尾の終了コード（0）も照合する。
 
 ## 環境
 
@@ -49,7 +47,7 @@ JDBC の接続は第3ラウンドと同じ3通り（(i) そのまま、(ii) URL 
 
 ## JDBC: timestamp の列の DEFAULT と、同じ列のアプリの時刻
 
-プログラムは [java/R4TzDefaults.java](java/R4TzDefaults.java)。(i)〜(iii) のそれぞれで、timestamptz の列に5通りで入れたあと（第3ラウンドと同じ）、`r4_ts` の1行目を3つの DEFAULT で入れ、それぞれと `LocalDateTime.now()` の差を出す。2行目は `created_at` に `setObject(LocalDateTime.now())` を入れ、1行目の `created_at` との差を出す。(iv) では timestamptz の列に `setString` で入れる。出力には監査の番号を出さない。
+プログラムは [java/R4TzDefaults.java](java/R4TzDefaults.java)。(i)〜(iii) のそれぞれで、timestamptz の列に5通りで入れたあと（第3ラウンドと同じ）、`r4_ts` の1行目を3つの DEFAULT で入れ、それぞれと `LocalDateTime.now()` の差を出す。2行目は `created_at` に `setObject(LocalDateTime.now())` を入れ、1行目の `created_at` との差を出す。(iv) では timestamptz の列に `setString` で入れる。
 
 - PostgreSQL 17: 3回の出力が一致: `results/pg17/r4_tz_jdbc_20261204-190231.txt`、`results/pg17/r4_tz_jdbc_20261204-190236.txt`、`results/pg17/r4_tz_jdbc_20261204-190241.txt`
 - TiDB: 3回の出力が一致: `results/tidb/r4_tz_jdbc_20261204-190354.txt`、`results/tidb/r4_tz_jdbc_20261204-190422.txt`、`results/tidb/r4_tz_jdbc_20261204-190450.txt`
@@ -64,7 +62,7 @@ JDBC の接続は第3ラウンドと同じ3通り（(i) そのまま、(ii) URL 
   - (iii) のブロックに、`SHOW TimeZone right after connecting: UTC` という行がある、`SHOW TimeZone after SET TIME ZONE: Asia/Tokyo` という行がある、`a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796299200, difference 32400 s` を含む行がある、`b setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s` を含む行がある、`c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s` を含む行がある、`d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s` を含む行がある、`e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796299200, difference 32400 s` を含む行がある、`created_at DEFAULT CURRENT_TIMESTAMP: -32400 s` という行がある、`c_local DEFAULT LOCALTIMESTAMP: 0 s (the same wall clock)` という行がある、`c_at_tz DEFAULT (now() AT TIME ZONE 'Asia/Tokyo'): 0 s (the same wall clock)` という行がある、`same column created_at: row 1 (the default) minus row 2 (setObject(LocalDateTime.now())), rounded to the minute: -32400 s` という行がある、`error` を含む行が無い（ログ3本で確認）
   - (iv) のブロックに、`SHOW TimeZone right after connecting: UTC` という行がある、`SHOW TimeZone after SET TIME ZONE` を含む行が無い、`b setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s (+9 h 0 min)` という行がある、`error` を含む行が無い（ログ3本で確認）
 
-timestamptz の列への5通りの入力は、第3ラウンド（[ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md) の M-06）と同じ結果だった。TiDB は、上の期待値のとおり (i)〜(iii) のどのブロックでも a、b、e が +32400 秒、c、d が差0で、(iv) の b も +32400 秒。エポック秒は第3ラウンドで確かめた値と同じ。PostgreSQL 17 は、(i)〜(iii) で `setString` が `42804`、ほかの4通りが差0で、これも第3ラウンドと同じ。(iv) では `setString` が差0で入った。
+timestamptz の列への5通りの入力は、第3ラウンド（[ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md) の JDBC の節）と同じ結果だった。TiDB は、上の期待値のとおり (i)〜(iii) のどのブロックでも a、b、e が +32400 秒、c、d が差0で、(iv) の b も +32400 秒。エポック秒は第3ラウンドで確かめた値と同じ。PostgreSQL 17 は、(i)〜(iii) で `setString` が `42804`、ほかの4通りが差0で、これも第3ラウンドと同じ。(iv) では `setString` が差0で入った。
 
 TiDB の1回目（`results/tidb/r4_tz_jdbc_20261204-190354.txt`）:
 

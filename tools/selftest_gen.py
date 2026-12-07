@@ -18,8 +18,7 @@ that damage:
   value     in all three logs, only the "c_local DEFAULT LOCALTIMESTAMP" lines of (i) and (ii) swapped; the
             "SHOW TimeZone" lines stay, so only a check of that value in its block can catch it
                                                                         -> "expectb:" ... "block (i)"
-Round 4 logs (results/tidb/r4_tz_jdbc_*.txt): ROUND4-RESULTS.md, ROUND4-RESULTS.ja.md and the report drafts 03 and
-04 (ja, en) get all five; report 01 gets the first four, as it makes no claim about the swapped value. Round 3 logs
+Round 4 logs (results/tidb/r4_tz_jdbc_*.txt): ROUND4-RESULTS.md and ROUND4-RESULTS.ja.md get all five. Round 3 logs
 (results/tidb/r3_tz_jdbc_*.txt): ROUND3-RESULTS.md and ROUND3-RESULTS.ja.md get the first four; the value lines of
 their blocks are the same in (i) and (ii), so swapping them changes nothing.
 Round 6 logs, with the JVM in UTC: the TiDB logs of R4TzDefaults (results/tidb/r6_r4_tz_jdbc_utc_*.txt) get all five
@@ -33,8 +32,6 @@ Round 5 logs (results/dsql/mr-forupdate_RR_run*.json, two-session runs): ROUND5-
   dstatus   in all three logs, the run's status set to failed          -> "status:" ... "has status"
   dexpect   in all three logs, step 9's 40001 error replaced by COMMIT  -> "expect:" ... "step 9"
             (the three runs still match, so only the expected-value check can catch it)
-The report drafts (reports/) and their templates (tools/reports/) are kept on the author's machine and are not in the
-published repository. Where tools/reports/ is absent, the report targets are skipped, and each skip is printed.
 Round 2 pages: pages 1, 3, 5 and 6 get exit and missing on one set of TiDB logs each (errfields_2*, r2_txerror_2*,
 r2_p1_enum_2*, r2_p1_ident_2*); page 2 gets dmissing and dstatus on the r2-c7-returning RR runs; page 4 gets missing
 on the Spring logs (their expected exit code is 1, so exit does not apply). The contents page and page 7 are only
@@ -43,8 +40,9 @@ Before the damaged runs, the undamaged copy must generate pages byte-identical t
 failure below is caused by the damage and not by the copy. Nothing in the repository is changed.
 At the end, tools/linkcheck.py runs on the repository (it must find no broken link and no bare URL that runs into the
 text after it), and then on a copy of the tracked files, damaged in two ways one after the other. First, the first link
-from FINDINGS.md to a log in results/ points to a file that does not exist. Then FINDINGS.md is put back, and the URL
-of llms.txt in AUDIT-LOG.ja.md loses its <...>, so that it runs into the Japanese text after it
+from FINDINGS.md to a log in results/ points to a file that does not exist. Then FINDINGS.md is put back, and a line
+with a bare URL that runs into Japanese text ("https://docs.pingcap.com/tidbcloud/postgresql-compatibility/の一覧") is
+added at the end of README.ja.md
   link      -> exit code 1 and "no tracked file or folder"
   bare URL  -> exit code 1, "bare URL runs into the text after it" for that URL, and no broken link
 Exit code 0 when every case behaves as described, 1 otherwise.
@@ -63,13 +61,9 @@ FOUR = ["number", "exit", "missing", "swap"]
 ALL = FOUR + ["value"]
 DSQL = ["dmissing", "dvalue", "dwait", "dstatus", "dexpect"]
 PSQL = ["number", "exit", "missing"]
-REPORTS = [(f"tools/reports/{lang}/{name}.tpl.md", f"reports/{lang}/{name}.md", cases)
-           for lang in ("ja", "en")
-           for name, cases in (("01-tz-naive-input", FOUR), ("03-tz-to-timestamp", ALL),
-                               ("04-jdbc-session-timezone", ALL))]
 GEN = ["exit", "missing"]
 TARGETS = [("results/tidb/r4_tz_jdbc_*.txt", [("tools/ROUND4.en.tpl.md", "ROUND4-RESULTS.md", ALL),
-                                              ("tools/ROUND4.tpl.md", "ROUND4-RESULTS.ja.md", ALL)] + REPORTS),
+                                              ("tools/ROUND4.tpl.md", "ROUND4-RESULTS.ja.md", ALL)]),
            ("results/tidb/r3_tz_jdbc_*.txt", [("tools/ROUND3.en.tpl.md", "ROUND3-RESULTS.md", FOUR),
                                               ("tools/ROUND3.tpl.md", "ROUND3-RESULTS.ja.md", FOUR)]),
            ("results/dsql/mr-forupdate_RR_run*.json", [("tools/ROUND5.en.tpl.md", "ROUND5-RESULTS.md", DSQL),
@@ -238,12 +232,12 @@ def link_cases(tmp):
     print(f"linkcheck link: exit {code}, {'stopped by the intended check' if ok else 'FAIL'}: {msg.splitlines()[0]}")
     failed += not ok
     shutil.copyfile(os.path.join(ROOT, "FINDINGS.md"), os.path.join(work, "FINDINGS.md"))
-    url = "https://docs.pingcap.com/tidbcloud/starter-postgresql/llms.txt"
-    edit(os.path.join(work, "AUDIT-LOG.ja.md"), lambda text: text.replace(f"（<{url}>）の", f"（{url}）の", 1))
+    url = "https://docs.pingcap.com/tidbcloud/postgresql-compatibility/"
+    edit(os.path.join(work, "README.ja.md"), lambda text: text + f"\n{url}の一覧\n")
     code, msg = linkcheck(work)
     lines = msg.splitlines()
-    ok = (code == 1 and lines[0].startswith("AUDIT-LOG.ja.md:")
-          and f"bare URL runs into the text after it: {url}）の" in lines[0] and " 0 broken," in lines[-1])
+    ok = (code == 1 and lines[0].startswith("README.ja.md:")
+          and f"bare URL runs into the text after it: {url}の一覧" in lines[0] and " 0 broken," in lines[-1])
     print(f"linkcheck bare URL: exit {code}, {'stopped by the intended check' if ok else 'FAIL'}: {lines[0]}")
     return failed + (not ok)
 
@@ -256,9 +250,6 @@ def main():
             work = fresh_copy(tmp)
             ok_pages = []
             for template, page, cases in pages:
-                if template.startswith("tools/reports/") and not os.path.exists(os.path.join(ROOT, template)):
-                    print(f"{page}: skipped, {template} is not in this checkout")
-                    continue
                 code, msg = generate(work, template, out)
                 with open(os.path.join(ROOT, page), "rb") as a, open(out, "rb") as b:
                     same_bytes = code == 0 and a.read() == b.read()

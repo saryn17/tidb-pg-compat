@@ -2,16 +2,16 @@
 
 [English](FINDINGS.md) | **日本語**
 
-第1ラウンドから第4ラウンドまでに見つけた、PostgreSQL と結果が違う点の一覧。結果のページは、第1ラウンドが [RESULTS.md](RESULTS.ja.md)、第2ラウンドが [ROUND2-RESULTS.md](ROUND2-RESULTS.ja.md)（目次。結果は7ページに分けてある）と [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)、第2ラウンドの監査を受けて足した第3ラウンドが [ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)、第3ラウンドの監査を受けて足した第4ラウンドが [ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md)。No. 11 と No. 12 の手順を Aurora DSQL でも実行した結果は [ROUND5-RESULTS.md](ROUND5-RESULTS.ja.md)、No. 2、6、7、45、46 を JVM を UTC にして測り直した結果は [ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md) にある。一覧のあとに、各差分の詳細、公式ドキュメントと実測が食い違うもの、実務で特に注意する5件、報告するなら候補になるもの、やらなかった項目を載せた。
+第1ラウンドから第4ラウンドまでに見つけた、PostgreSQL と結果が違う点の一覧。結果のページは、第1ラウンドが [RESULTS.md](RESULTS.ja.md)、第2ラウンドが [ROUND2-RESULTS.md](ROUND2-RESULTS.ja.md)（目次。結果は7ページに分けてある）と [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)、第3ラウンドが [ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)、第4ラウンドが [ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md)。No. 11 と No. 12 の手順を Aurora DSQL でも実行した結果は [ROUND5-RESULTS.md](ROUND5-RESULTS.ja.md)、No. 2、6、7、45、46 を JVM を UTC にして測った結果は [ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md) にある。一覧のあとに、各差分の詳細、公式ドキュメントと実測が食い違うもの、実務で特に注意する5件、やらなかった項目を載せた。
 
-検証の進め方と、監査への対応の記録は [AUDIT-LOG.md](AUDIT-LOG.ja.md) にある。
+検証の方法は [README.md](README.ja.md#検証の方法) にある。
 
 ## 読み方
 
 - 比べたのは PostgreSQL 17.12、PostgreSQL 18.7（どちらもローカルの Docker）と、TiDB Cloud Starter（PostgreSQL 互換、us-east-1、ビルド `20261201-0dbe462`、`server_version_num` 170000）
 - 「差分」は PostgreSQL 17.12 と結果が違うものを指す。PostgreSQL 18.7 で実行したログ119件を、17.12 の同じ名前のログとスクリプトで比べた（[tools/sweep1718.py](tools/sweep1718.py)。LOCATION 行は比べていない）。違いが出たのは9件で、内訳は NOT NULL 制約のメタデータ（Case 3。No. 25 と No. 31）、バージョンの表示（5件）、エラーの LOCATION の欄の行番号と関数名、およびデッドロックのトランザクション番号、手元の pg_dump 17.12 が 18.7 に対応していないこと、第1ラウンドの Java の実行用プログラムが JDK のバージョンを出力していたこと。NOT NULL 制約のメタデータを除けば、試した SQL の結果の意味は 17.12 と同じだった
 - TiDB では各実験を3回実行し、3回とも同じ結果だった（pg_dump の出力は、毎回変わる `\restrict` の鍵を除いて同じ）。例外として、第1ラウンドの環境の確認、第2ラウンドの段階5の再実行、第4ラウンドの `tidb_version()` は1回だけ実行した（それぞれの結果のページに書いた）。並列実験は成功や失敗の件数が毎回変わるので、エラーの出る文の種類と、最終値が成功件数と合うかを比べた
-- レイヤーは記事の構成に合わせた5つで、1 接続、2 構文、3 意味、4 メタデータ（カタログ、エラーの欄、ツール）、5 トランザクション
+- レイヤーは次の5つで、1 接続、2 構文、3 意味、4 メタデータ（カタログ、エラーの欄、ツール）、5 トランザクション
 - 番号は発見ごとに決まった番号で、ほかの文書から参照している。一覧は危険度の順（S、A、B、C、D）に並べ、同じ危険度の中は番号の順にした。詳細は番号の順に並べた。危険度ごとの数は S が4、A が7、B が11、C が11、D が13
 - 危険度は、アプリが影響の出る書き方をしたときの重さで付けた。段階は次の5つ
   - S: データが知らないうちにおかしくなる、消える、ほかの人に見える
@@ -20,10 +20,10 @@
   - C: 運用やツールに関わる。PostgreSQL では成功する文が TiDB ではどの値でもエラーになるもの（構文や関数が無い）は、最初に動かしたときに気付くので C にした。値によってだけエラーになるものは B にした
   - D: 表示やメッセージの違い
 - 危険度は、データベースに残る状態と、アプリが受け取る結果で付けた。外部のシステムへの副作用（メール、決済 API など）は危険度に含めていない
-- 「公式記載」は TiDB の公式ドキュメントに何が書かれているかの分類で、個別記載あり（その挙動を具体的に書いている）、一般的な記載のみ（その挙動を含む節に一般的な説明だけがある）、記載なしの3つに分けた。各発見に、分類の根拠にした節へのリンクを付けた（引用は載せていない）。照らし合わせたページは、[互換性ページ](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/)、[型のページ](https://docs.pingcap.com/tidbcloud/pg-data-types/)、[トランザクションのページ](https://docs.pingcap.com/tidbcloud/pg-transactions-copy/)、[FAQ](https://docs.pingcap.com/tidbcloud/pg-faq/)、[拡張機能のページ](https://docs.pingcap.com/tidbcloud/pg-extensions-overview/)、「[PostgreSQL Session Parameters](https://docs.pingcap.com/tidbcloud/pg-session-parameters/)」、「[PostgreSQL Limits and Constraints](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/)」。どの発見をいつどのページと照らし合わせたかは、[AUDIT-LOG.md](AUDIT-LOG.ja.md) の「検証の進め方」にある。ドキュメントが PostgreSQL と同じ挙動を書いているのに実測と合わないものは、分類の後ろの括弧に「実測と食い違う」と書いた
+- 「公式記載」は TiDB の公式ドキュメントに何が書かれているかの分類で、個別記載あり（その挙動を具体的に書いている）、一般的な記載のみ（その挙動を含む節に一般的な説明だけがある）、記載なしの3つに分けた。各発見に、分類の根拠にした節へのリンクを付けた（引用は載せていない）。ドキュメントが PostgreSQL と同じ挙動を書いているのに実測と合わないものは、分類の後ろの括弧に「実測と食い違う」と書いた
+- 照らし合わせたページは、[互換性ページ](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/)、[型のページ](https://docs.pingcap.com/tidbcloud/pg-data-types/)、[トランザクションのページ](https://docs.pingcap.com/tidbcloud/pg-transactions-copy/)、[FAQ](https://docs.pingcap.com/tidbcloud/pg-faq/)、[拡張機能のページ](https://docs.pingcap.com/tidbcloud/pg-extensions-overview/)、「[PostgreSQL Session Parameters](https://docs.pingcap.com/tidbcloud/pg-session-parameters/)」、「[PostgreSQL Limits and Constraints](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/)」。No. 2、3、6〜9、19、20、26〜30、41〜44 は、互換性ページ、型のページ、FAQ と照らし合わせた。No. 45 は、2026-12-04 に取得した互換性ページ、型のページ、トランザクションのページ、FAQ の本文と照らし合わせた。No. 1〜44 のうちほかの行は、互換性ページ、型のページ、トランザクションのページ、FAQ、拡張機能のページと照らし合わせた。全行を、2026-12-04 に取得した Session Parameters と Limits and Constraints のページとも照らし合わせた
 - 「確度」は、データベースの応答を実測したものを「実測」、アプリやライブラリの動きのうち動かしていない部分を含むものを「一部実測」とした
 - 「最小再現」は TiDB のログへのリンクで、実行した SQL と出力がそのまま入っている。2セッションの実験のログには、どのセッションがどの順で文を送ったかと、その時刻も入っている
-- 「報告候補」は、報告するとしたら、公式ドキュメントの誤り、未記載の差分、バグらしきものの3種類のどれに当たるかを示す
 
 ## 一覧
 
@@ -76,6 +76,8 @@
 | 43 | 持っていないアドバイザリーロックを外しても警告が出ない | D | 記載なし | [詳細](#no-43) |
 | 44 | メタデータの細かな違い | D | 一般的な記載のみ | [詳細](#no-44) |
 
+セキュリティ上の問題らしきものは見つからなかった（行レベルセキュリティと列単位の GRANT は、ロールを2つ作って確かめた範囲で PostgreSQL 17 と同じ結果だった。違いは `GRANT` の応答タグだけで、No. 40 に入れた）。
+
 ## 各差分の詳細
 
 <a id="no-1"></a>
@@ -88,7 +90,6 @@ SERIALIZABLE を指定しても Write Skew を防げない。当直表の例（C
 - 公式記載: 個別記載あり（SSI に対応していないことと、REPEATABLE READ に下げること。Write Skew が起きることは書いていない）。根拠: [互換性ページの Transaction isolation](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#transaction-isolation)
 - 確度: 実測
 - 最小再現: [Case 5](results/tidb/case5_S_run1_20261203-171638.txt)
-- 報告候補: いいえ（記載あり）
 
 <a id="no-2"></a>
 ### No. 2 オフセットの無い timestamptz の入力が UTC として扱われる
@@ -102,7 +103,6 @@ SERIALIZABLE を指定しても Write Skew を防げない。当直表の例（C
 - 公式記載: 個別記載あり（Session Parameters のページ: セッションのタイムゾーンは TIMESTAMPTZ の値の解釈に影響する。実測と食い違う）。根拠: [Session Parameters のページの Time zone](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#time-zone)
 - 確度: 実測
 - 最小再現: [r2_probe_tz](results/tidb/r2_probe_tz_20261204-054619.txt)（主証拠）、[R3TzJdbc](results/tidb/r3_tz_jdbc_20261204-104618.txt)、[R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)
-- 報告候補: はい（バグらしきもの。Session Parameters のページの記載とも合わない）
 - 影響を受ける構成: 差が出たのは、セッションを Asia/Tokyo にした psql、JVM を Asia/Tokyo にした pgJDBC（第3・第4ラウンド）、JVM を UTC にして接続後に `SET TIME ZONE 'Asia/Tokyo'` を送った pgJDBC。JVM とセッションがどちらも UTC のとき（`SET TIME ZONE 'UTC'` を送った psql と、JVM を UTC にした pgJDBC でそのまま接続した場合と、URL に `stringtype=unspecified` を付けて `setString` で入れた場合）は差が出なかった。[ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md)
 
 <a id="no-3"></a>
@@ -115,7 +115,6 @@ NUMERIC の有効桁は約29桁で、それを超える値をエラーにせず�
 - 公式記載: 個別記載あり（係数は96ビット、小数部は28桁まで、宣言した精度にかかわらず適用されること、丸めの例）。根拠: [型のページの Numeric types](https://docs.pingcap.com/tidbcloud/pg-data-types/#numeric-types)
 - 確度: 実測
 - 最小再現: [r2_probe_numlit](results/tidb/r2_probe_numlit_20261204-055854.txt)
-- 報告候補: いいえ（記載あり）
 
 <a id="no-4"></a>
 ### No. 4 ENUM の比較演算子と MIN／MAX がラベルの文字列の順になる
@@ -127,7 +126,6 @@ ENUM の比較演算子、MIN／MAX、greatest／least が、宣言の順では�
 - 公式記載: 個別記載あり（Limits and Constraints のページ: 比較と並べ替えには、宣言の順ではなくラベルの文字列を使う。MIN／MAX と greatest／least は挙げていない。互換性ページは並び順についての1文だけ）。根拠: [Limits and Constraints のページの Custom type constraints](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/#custom-type-constraints)、[互換性ページの DDL and schema behavior](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#ddl-and-schema-behavior)
 - 確度: 実測
 - 最小再現: [Case 2](results/tidb/case2_enum_20261203-171601.txt)、[r2_p1_enum](results/tidb/r2_p1_enum_20261204-053724.txt)
-- 報告候補: はい（文書改善。互換性ページにも比較の順を書くよう依頼する）
 
 <a id="no-5"></a>
 ### No. 5 ENUM の ORDER BY がラベルの文字列の順になる
@@ -139,7 +137,6 @@ ENUM の ORDER BY がラベルの文字列の順（high → low → medium）に
 - 公式記載: 個別記載あり。根拠: [互換性ページの DDL and schema behavior](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#ddl-and-schema-behavior)、[Limits and Constraints のページの Custom type constraints](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/#custom-type-constraints)
 - 確度: 実測
 - 最小再現: [Case 2](results/tidb/case2_enum_20261203-171601.txt)
-- 報告候補: いいえ（記載あり）
 
 <a id="no-6"></a>
 ### No. 6 timestamptz を文字列にすると UTC の時刻でオフセットが付かない
@@ -151,7 +148,6 @@ timestamptz を `::text`、`CAST(... AS varchar)`、`||`、`concat()`、`format(
 - 公式記載: 個別記載あり（Session Parameters のページ: セッションのタイムゾーンは TIMESTAMPTZ の値の表示に影響する。実測と食い違う）。根拠: [Session Parameters のページの Time zone](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#time-zone)
 - 確度: 実測
 - 最小再現: [r2_probe_tztext](results/tidb/r2_probe_tztext_20261204-060253.txt)、[P1Jdbc の 6](results/tidb/p1jdbc_20261204-053912.txt)
-- 報告候補: はい（バグらしきもの。No. 2、45 とは別に報告し、相互に参照する。Session Parameters のページの記載とも合わない）
 - 影響を受ける構成: 測った3つの構成のどれでも差が出た。セッションを Asia/Tokyo にした psql（第2ラウンド）、JVM を UTC にして `SET TIME ZONE 'Asia/Tokyo'` を送った pgJDBC（第2ラウンドの `P1Jdbc` の 6）、`SET TIME ZONE 'UTC'` を送った psql の3つ。UTC のセッションでは、TiDB が `2026-12-03 12:00:00`、PostgreSQL が `2026-12-03 12:00:00+00` を返し、オフセットの有無が違った。JVM を Asia/Tokyo にした pgJDBC では測っていない。[ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md)
 
 <a id="no-7"></a>
@@ -172,7 +168,6 @@ PostgreSQL では `options` で JVM のタイムゾーンと違う TimeZone を�
 - 公式記載: 一般的な記載のみ（Session Parameters のページに `timezone` の既定値 `UTC`。接続時に送る TimeZone を使わないことは書いていない）。根拠: [Session Parameters のページの Common PostgreSQL-compatible parameters](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#common-postgresql-compatible-parameters)
 - 確度: 一部実測
 - 最小再現: [TzJdbc](results/tidb/r2_tz_jdbc_20261204-054802.txt)、[R3TzJdbc](results/tidb/r3_tz_jdbc_20261204-104618.txt)、[R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)
-- 報告候補: はい（未記載の差分）
 - 影響を受ける構成: JVM を Asia/Tokyo にしたときに差が出た。JVM を UTC にすると、そのまま接続した直後の `SHOW TimeZone` は両方とも `UTC`、`SET TIME ZONE 'Asia/Tokyo'` のあとは両方とも `Asia/Tokyo` で、差が出なかった。URL に `options` を付けた接続 (ii) では、JVM が UTC のときに差が出た。[ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md)
 
 <a id="no-8"></a>
@@ -185,7 +180,6 @@ PostgreSQL では `options` で JVM のタイムゾーンと違う TimeZone を�
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [r2_p1_datetime の 4](results/tidb/r2_p1_datetime_20261204-053800.txt)
-- 報告候補: はい（バグらしきもの）
 
 <a id="no-9"></a>
 ### No. 9 CHAR(n) を VARCHAR として扱い、空白で埋めない
@@ -197,7 +191,6 @@ CHAR(n) を VARCHAR として扱い、空白で埋めない。`'a'::char(3) = 'a
 - 公式記載: 個別記載あり（空白で埋めないこと、空白で埋めた文字列との比較の結果が違う場合があること）。根拠: [互換性ページの Data types](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#data-types)
 - 確度: 実測
 - 最小再現: [r2_p1_types の 5](results/tidb/r2_p1_types_20261204-053736.txt)
-- 報告候補: いいえ（記載あり）
 
 <a id="no-10"></a>
 ### No. 10 `FOR KEY SHARE` がコミット前の非キー列の UPDATE を待つ
@@ -211,7 +204,6 @@ CHAR(n) を VARCHAR として扱い、空白で埋めない。`'a'::char(3) = 'a
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [READ COMMITTED](results/tidb/r2-lockwait-keyshare_RC_run1_20261203-184949.txt)、[REPEATABLE READ](results/tidb/r2-lockwait-keyshare_RR_run1_20261203-184900.txt)
-- 報告候補: はい（未記載の差分）
 
 <a id="no-11"></a>
 ### No. 11 REPEATABLE READ のロックを取る読み取りが古い値で成功する
@@ -226,7 +218,6 @@ Aurora DSQL でも、`FOR UPDATE` はほかのセッションが変更する前�
 - 公式記載: 一般的な記載のみ（明示的な行ロックを使えば特定の不変条件を守れる、という一般的な説明）。根拠: [互換性ページの Transaction isolation](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#transaction-isolation)
 - 確度: 実測
 - 最小再現: [mr-forupdate](results/tidb/mr-forupdate_RR_run1_20261203-172641.txt)、[FOR NO KEY UPDATE](results/tidb/r2-lockchanged-nokey_RR_run1_20261203-185138.txt)、[SKIP LOCKED](results/tidb/r2-queue-stale_RR_run1_20261203-190530.txt)、[3つ目のセッション](results/tidb/r2-cx-c-lock_RR_run1_20261203-183958.txt)
-- 報告候補: はい（未記載の差分）
 
 <a id="no-12"></a>
 ### No. 12 REPEATABLE READ の UPDATE がスナップショットの値で成功する
@@ -241,7 +232,6 @@ Aurora DSQL でも、UPDATE はスナップショットの値で条件を判定�
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [Case 7-1](results/tidb/case7-1_RR_run1_20261203-171901.txt)、[RETURNING](results/tidb/r2-c7-returning_RR_run1_20261203-182844.txt)、[version 列](results/tidb/r2-version_RR_run1_20261203-185954.txt)、[ON CONFLICT](results/tidb/r2-upsert-update_RR_run1_20261203-190109.txt)
-- 報告候補: はい（未記載の差分）
 
 <a id="no-13"></a>
 ### No. 13 ロックを取る読み取りだけのトランザクションの COMMIT が失敗する
@@ -253,7 +243,6 @@ REPEATABLE READ で、ロックを取る読み取りだけをして何も書か�
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [mr-forupdate-nowrite](results/tidb/mr-forupdate-nowrite_RR_run1_20261203-172902.txt)、[普通の SELECT](results/tidb/r2-cx-plain-nowrite_RR_run1_20261203-183318.txt)
-- 報告候補: はい（未記載の差分）
 
 <a id="no-14"></a>
 ### No. 14 PostgreSQL では通る2つの組み合わせが COMMIT で失敗する
@@ -265,7 +254,6 @@ REPEATABLE READ で、PostgreSQL では成功する次の2つの組み合わせ�
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [r2-cx-lockonly](results/tidb/r2-cx-lockonly_RR_run1_20261203-183608.txt)、[r2-lockchanged-keyshare](results/tidb/r2-lockchanged-keyshare_RR_run1_20261203-185350.txt)
-- 報告候補: はい（未記載の差分）
 
 <a id="no-15"></a>
 ### No. 15 Spring の一部の設定で COMMIT 時の `40001` が再試行されない
@@ -277,7 +265,6 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [Spring の retry](results/tidb/spring_all_defaultschema_20261203-222146.txt)
-- 報告候補: いいえ（Spring 側の変換の違い。元の差分は No. 12）
 
 <a id="no-16"></a>
 ### No. 16 テーブル制約の違反で、エラーの制約名などの欄が空になる
@@ -289,7 +276,6 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [エラーの全欄](results/tidb/errfields_20261203-182028.txt)
-- 報告候補: はい（未記載の差分）
 
 <a id="no-17"></a>
 ### No. 17 `UNIQUE DEFERRABLE` を受け付けるが、検査を遅らせない
@@ -301,7 +287,6 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 - 公式記載: 記載なし（検査を遅らせることの記載は外部キーだけ）。根拠: [互換性ページの DDL and schema behavior](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#ddl-and-schema-behavior)
 - 確度: 実測
 - 最小再現: [r2_ddl の 5](results/tidb/r2_ddl_20261203-215402.txt)
-- 報告候補: はい（未記載の差分）
 
 <a id="no-18"></a>
 ### No. 18 列に入れない式では SMALLINT の範囲外の値が通る
@@ -313,7 +298,6 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 - 公式記載: 個別記載あり（範囲は強制されない、明示的なキャストは代入より緩い）。`pg_typeof` が integer になることは記載なし。根拠: [互換性ページの Data types](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#data-types)、[型のページの Supported data types](https://docs.pingcap.com/tidbcloud/pg-data-types/#supported-data-types)、[型のページの Type casts](https://docs.pingcap.com/tidbcloud/pg-data-types/#type-casts)
 - 確度: 実測
 - 最小再現: [列に入れない式](results/tidb/probe_smallint2_20261203-173056.txt)、[r2_p1_types の 1、2](results/tidb/r2_p1_types_20261204-053736.txt)
-- 報告候補: はい（バグらしきもの。`pg_typeof` の型）
 
 <a id="no-19"></a>
 ### No. 19 NUMERIC の上限超えと NaN、Infinity が `22P02` になる
@@ -325,7 +309,6 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 - 公式記載: 個別記載あり（整数の上限）。NaN、Infinity、エラーの種類は記載なし。根拠: [型のページの Numeric types](https://docs.pingcap.com/tidbcloud/pg-data-types/#numeric-types)
 - 確度: 実測
 - 最小再現: [r2_probe_numlit](results/tidb/r2_probe_numlit_20261204-055854.txt)、[r2_p1_numeric の 4](results/tidb/r2_p1_numeric_20261204-053746.txt)
-- 報告候補: はい（NaN と Infinity は未記載の差分。上限は記載あり）
 
 <a id="no-20"></a>
 ### No. 20 時刻が 24:00:00 の timestamp が `22P02` になる
@@ -337,7 +320,6 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [r2_p1_datetime の 5](results/tidb/r2_p1_datetime_20261204-053800.txt)
-- 報告候補: はい（未記載の差分）
 
 <a id="no-21"></a>
 ### No. 21 括弧なしの `current_schema` と `current_role` が構文エラーになる
@@ -349,7 +331,6 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [括弧なしの関数](results/tidb/r2_probe_sqlfuncs_20261203-221738.txt)、[Spring の起動](results/tidb/spring_all_20261203-221515.txt)
-- 報告候補: はい（バグらしきもの）
 
 <a id="no-22"></a>
 ### No. 22 `EXCLUDE USING gist` が構文エラーになる
@@ -361,7 +342,6 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 - 公式記載: 一般的な記載のみ（GiST に対応していないことは書かれている。EXCLUDE 制約は挙げられていない）。根拠: [互換性ページの Indexes](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#indexes)
 - 確度: 実測
 - 最小再現: [r2_ddl の 7](results/tidb/r2_ddl_20261203-215402.txt)
-- 報告候補: いいえ（GiST に対応していないという記載から読み取れる。報告するなら、EXCLUDE を明記するよう文書改善を依頼する）
 
 <a id="no-23"></a>
 ### No. 23 OVERRIDING SYSTEM VALUE が構文エラーになる
@@ -373,7 +353,6 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [r2_ddl の 9](results/tidb/r2_ddl_20261203-215402.txt)
-- 報告候補: はい（未記載の差分）
 
 <a id="no-24"></a>
 ### No. 24 制約定義の文字列が正規化されない
@@ -385,7 +364,6 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 - 公式記載: 一般的な記載のみ（カタログは PostgreSQL と同一ではない）。根拠: [互換性ページの System catalogs and tooling](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#system-catalogs-and-tooling)
 - 確度: 実測
 - 最小再現: [Case 3](results/tidb/case3_check_20261203-171614.txt)、[pg_dump](results/tidb/r2_p1_dump_20261204-053956.txt)
-- 報告候補: いいえ（一般的な記載の範囲）
 
 <a id="no-25"></a>
 ### No. 25 information_schema に NOT NULL 制約の行が無い
@@ -397,7 +375,6 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 - 公式記載: 一般的な記載のみ（カタログは PostgreSQL と同一ではない）。根拠: [互換性ページの System catalogs and tooling](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#system-catalogs-and-tooling)
 - 確度: 実測
 - 最小再現: [Case 3](results/tidb/case3_check_20261203-171614.txt)、[r2_p1_meta の 2](results/tidb/r2_p1_meta_20261204-053852.txt)
-- 報告候補: いいえ（一般的な記載の範囲）
 
 <a id="no-26"></a>
 ### No. 26 `enum_range` などの ENUM の関数が無い
@@ -409,7 +386,6 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [r2_p1_enum の 4](results/tidb/r2_p1_enum_20261204-053724.txt)
-- 報告候補: はい（未記載の差分）
 
 <a id="no-27"></a>
 ### No. 27 書式を取る `to_date` と `to_timestamp` が無い
@@ -421,7 +397,6 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [r2_p1_datetime の 4](results/tidb/r2_p1_datetime_20261204-053800.txt)
-- 報告候補: はい（未記載の差分）
 
 <a id="no-28"></a>
 ### No. 28 `DatabaseMetaData` の3つの API が失敗する
@@ -433,7 +408,6 @@ pgJDBC の `DatabaseMetaData` の `getPrimaryKeys`、`getIndexInfo`、`getBestRo
 - 公式記載: 一般的な記載のみ（カタログは一部しか実装されていない、ツールは使う前に確かめるべき、という記載）。根拠: [互換性ページの System catalogs and tooling](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#system-catalogs-and-tooling)
 - 確度: 実測
 - 最小再現: [MetaJdbc](results/tidb/r2_meta_jdbc_20261204-055422.txt)
-- 報告候補: はい（バグらしきもの）
 
 <a id="no-29"></a>
 ### No. 29 照合順序が `C` で、text が文字コードの順に並ぶ
@@ -445,7 +419,6 @@ pgJDBC の `DatabaseMetaData` の `getPrimaryKeys`、`getIndexInfo`、`getBestRo
 - 公式記載: 個別記載あり（Limits and Constraints のページ: 照合順序を明示しないテキストはバイト単位の順になる）。根拠: [Limits and Constraints のページの Collation constraints](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/#collation-constraints)
 - 確度: 実測
 - 最小再現: [r2_p1_ident の 3、4](results/tidb/r2_p1_ident_20261204-053820.txt)
-- 報告候補: いいえ（記載あり）
 
 <a id="no-30"></a>
 ### No. 30 `statement_timeout` などの既定値が違う
@@ -459,7 +432,6 @@ pgJDBC の `DatabaseMetaData` の `getPrimaryKeys`、`getIndexInfo`、`getBestRo
 - 公式記載: 個別記載あり（Session Parameters と Limits and Constraints のページ。既定値が実測と違う）。根拠: [Session Parameters のページの Common PostgreSQL-compatible parameters](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#common-postgresql-compatible-parameters)、[Session Parameters のページの Statement timeout](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#statement-timeout)、[Limits and Constraints のページの Engine limits](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/#engine-limits)
 - 確度: 一部実測
 - 最小再現: [r2_p1_session の 4、5](results/tidb/r2_p1_session_20261204-053840.txt)
-- 報告候補: はい（このインスタンスで観測した値と、記載の既定値が違う）
 
 <a id="no-31"></a>
 ### No. 31 `pg_constraint` に NOT NULL の行がある
@@ -471,7 +443,6 @@ pgJDBC の `DatabaseMetaData` の `getPrimaryKeys`、`getIndexInfo`、`getBestRo
 - 公式記載: 一般的な記載のみ（カタログは PostgreSQL と同一ではない）。根拠: [互換性ページの System catalogs and tooling](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#system-catalogs-and-tooling)
 - 確度: 実測
 - 最小再現: [Case 3](results/tidb/case3_check_20261203-171614.txt)
-- 報告候補: いいえ
 
 <a id="no-32"></a>
 ### No. 32 SERIALIZABLE が警告付きで REPEATABLE READ に下がる
@@ -483,7 +454,6 @@ SERIALIZABLE を指定すると、BEGIN でも `SET SESSION CHARACTERISTICS` で
 - 公式記載: 個別記載あり（REPEATABLE READ に下げることと警告）。警告の文言と、SET のときにも出ることは記載なし。根拠: [互換性ページの Transaction isolation](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#transaction-isolation)
 - 確度: 実測
 - 最小再現: [Case 4](results/tidb/case4_serializable_20261203-171619.txt)、[Case 8](results/tidb/case8_isowarn_20261203-172206.txt)
-- 報告候補: いいえ（記載あり）
 
 <a id="no-33"></a>
 ### No. 33 式の UNIQUE インデックスの違反で、DETAIL の式が空になる
@@ -495,7 +465,6 @@ SERIALIZABLE を指定すると、BEGIN でも `SET SESSION CHARACTERISTICS` で
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [r2_ddl の 2](results/tidb/r2_ddl_20261203-215402.txt)
-- 報告候補: はい（バグらしきもの）
 
 <a id="no-34"></a>
 ### No. 34 その他のエラーの DETAIL と HINT の違い
@@ -507,7 +476,6 @@ SERIALIZABLE を指定すると、BEGIN でも `SET SESSION CHARACTERISTICS` で
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [r2_ddl](results/tidb/r2_ddl_20261203-215402.txt)、[エラーの全欄](results/tidb/errfields_20261203-182028.txt)
-- 報告候補: いいえ
 
 <a id="no-35"></a>
 ### No. 35 エラーに LOCATION の欄、LINE と CONTEXT の行が無い
@@ -519,7 +487,6 @@ SERIALIZABLE を指定すると、BEGIN でも `SET SESSION CHARACTERISTICS` で
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [エラーの全欄](results/tidb/errfields_20261203-182028.txt)、[r2_p1_ident の 1](results/tidb/r2_p1_ident_20261204-053820.txt)、[p1-lock-timeout](results/tidb/p1-lock-timeout_RR_run1_20261204-055114.txt)
-- 報告候補: いいえ
 
 <a id="no-36"></a>
 ### No. 36 SMALLINT の列の範囲外のエラーのメッセージが違う
@@ -531,7 +498,6 @@ SMALLINT の列に範囲外の値を入れたときのメッセージが違う�
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [列に入る経路](results/tidb/probe_smallint_20261203-173042.txt)
-- 報告候補: いいえ
 
 <a id="no-37"></a>
 ### No. 37 デッドロックで `40P01` を受け取るセッションが違う
@@ -543,7 +509,6 @@ SMALLINT の列に範囲外の値を入れたときのメッセージが違う�
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [エラーの全欄](results/tidb/errfields_20261203-182028.txt)
-- 報告候補: いいえ
 
 <a id="no-38"></a>
 ### No. 38 トランザクションの外の COMMIT や ROLLBACK で警告が出ない
@@ -555,7 +520,6 @@ SMALLINT の列に範囲外の値を入れたときのメッセージが違う�
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [r2_txerror](results/tidb/r2_txerror_20261203-215306.txt)
-- 報告候補: いいえ
 
 <a id="no-39"></a>
 ### No. 39 `DROP TYPE IF EXISTS` で NOTICE が出ない
@@ -567,7 +531,6 @@ SMALLINT の列に範囲外の値を入れたときのメッセージが違う�
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [DROP TYPE](results/tidb/probe_droptype_20261203-173242.txt)
-- 報告候補: いいえ
 
 <a id="no-40"></a>
 ### No. 40 `DROP DOMAIN` とロールの `GRANT` の応答タグが違う
@@ -579,7 +542,6 @@ SMALLINT の列に範囲外の値を入れたときのメッセージが違う�
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [r2_ddl の 11](results/tidb/r2_ddl_20261203-215402.txt)、[r2_rls](results/tidb/r2_rls_20261203-222956.txt)
-- 報告候補: いいえ
 
 <a id="no-41"></a>
 ### No. 41 REAL を DOUBLE PRECISION として扱う
@@ -593,7 +555,6 @@ REAL を DOUBLE PRECISION として扱う。`r = 0.1` が t（PostgreSQL は f�
 - 公式記載: 個別記載あり。根拠: [互換性ページの Data types](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#data-types)
 - 確度: 実測
 - 最小再現: [r2_p1_types の 6](results/tidb/r2_p1_types_20261204-053736.txt)、[r2_probe_numlit の 2](results/tidb/r2_probe_numlit_20261204-055854.txt)
-- 報告候補: いいえ（記載あり）
 
 <a id="no-42"></a>
 ### No. 42 date_trunc の型、`SHOW TimeZone` の列名と既定値が違う
@@ -605,7 +566,6 @@ REAL を DOUBLE PRECISION として扱う。`r = 0.1` が t（PostgreSQL は f�
 - 公式記載: 個別記載あり（Session Parameters のページに `timezone` の既定値 `UTC`）。`date_trunc` の型と `SHOW` の列名は記載なし。根拠: [Session Parameters のページの Common PostgreSQL-compatible parameters](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#common-postgresql-compatible-parameters)
 - 確度: 実測
 - 最小再現: [r2_p1_datetime の 2、3](results/tidb/r2_p1_datetime_20261204-053800.txt)
-- 報告候補: いいえ
 
 <a id="no-43"></a>
 ### No. 43 持っていないアドバイザリーロックを外しても警告が出ない
@@ -617,7 +577,6 @@ REAL を DOUBLE PRECISION として扱う。`r = 0.1` が t（PostgreSQL は f�
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [r2_p1_session の 1](results/tidb/r2_p1_session_20261204-053840.txt)
-- 報告候補: いいえ
 
 <a id="no-44"></a>
 ### No. 44 メタデータの細かな違い
@@ -629,7 +588,6 @@ REAL を DOUBLE PRECISION として扱う。`r = 0.1` が t（PostgreSQL は f�
 - 公式記載: 一般的な記載のみ（カタログは PostgreSQL と同一ではない）。根拠: [互換性ページの System catalogs and tooling](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#system-catalogs-and-tooling)
 - 確度: 実測
 - 最小再現: [P1Jdbc](results/tidb/p1jdbc_20261204-053912.txt)、[r2_p1_meta](results/tidb/r2_p1_meta_20261204-053852.txt)、[MetaJdbc](results/tidb/r2_meta_jdbc_20261204-055422.txt)、[pg_dump](results/tidb/r2_p1_dump_20261204-053956.txt)
-- 報告候補: いいえ
 
 <a id="no-45"></a>
 ### No. 45 timestamptz を timestamp にすると UTC の日時になる
@@ -643,7 +601,6 @@ pgJDBC（JVM のタイムゾーンは Asia/Tokyo）では、そのまま接続�
 - 公式記載: 記載なし（Session Parameters のページの「表示と解釈に影響する」は、timestamp への変換を挙げていない）。根拠: [Session Parameters のページの Time zone](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#time-zone)
 - 確度: 実測
 - 最小再現: [r3_ts_psql](results/tidb/r3_ts_psql_20261204-104722.txt)、[r4_ts_psql](results/tidb/r4_ts_psql_20261204-190459.txt)、[R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)
-- 報告候補: はい（バグらしきもの）
 - 影響を受ける構成: 差が出たのは、セッションを Asia/Tokyo にした psql、JVM を Asia/Tokyo にした pgJDBC（第3・第4ラウンド）、JVM を UTC にして接続後に `SET TIME ZONE 'Asia/Tokyo'` を送った pgJDBC。最後の構成では、`DEFAULT CURRENT_TIMESTAMP` から `LocalDateTime.now()` を引いた差が、PostgreSQL では 32400 秒、TiDB では 0 秒だった。JVM とセッションがどちらも UTC のとき（`SET TIME ZONE 'UTC'` を送った psql と、JVM を UTC にした pgJDBC でそのまま接続した場合）は、psql では両方とも0分、pgJDBC では両方とも0秒で、差が出なかった。[ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md)
 
 <a id="no-46"></a>
@@ -660,12 +617,11 @@ TiDB で `stringtype` を指定せずに `setString` を使って作ったアプ
 - 公式記載: 記載なし
 - 確度: 実測
 - 最小再現: [R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)、[R3TzJdbc](results/tidb/r3_tz_jdbc_20261204-104618.txt)
-- 報告候補: いいえ（報告するなら No. 2 と同じ報告に入る）
 - 影響を受ける構成: `stringtype` を指定しない接続では、測ったどの構成でも、PostgreSQL は `42804` で拒否し、TiDB は受け付けた。URL に `stringtype=unspecified` を付けた接続では、JVM が Asia/Tokyo のとき（第4ラウンド）は保存される時刻が違い、JVM もセッションも UTC のときは両方とも 1796299200（UTC の 12:00）を保存して、差が出なかった。[ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md)
 
 ## 公式ドキュメントと実測が食い違うもの
 
-ここに挙げるのは PostgreSQL との差分ではない。TiDB は PostgreSQL と同じ結果を返したが、公式ドキュメントには違う挙動が書かれている。表の各行から、公式ドキュメントの該当する節にリンクした（引用は載せていない）。1つのビルド（`20261201-0dbe462`）で PostgreSQL と同じように動いたからといって、今後もそう動くとは限らない。報告では意図して改善したものか、保証していない実装なのかを確かめる依頼として書く。
+ここに挙げるのは PostgreSQL との差分ではない。TiDB は PostgreSQL と同じ結果を返したが、公式ドキュメントには違う挙動が書かれている。表の各行から、公式ドキュメントの該当する節にリンクした（引用は載せていない）。1つのビルド（`20261201-0dbe462`）で PostgreSQL と同じように動いたからといって、今後もそう動くとは限らない。
 
 | 項目 | 公式の記載 | 実測（PostgreSQL 17 と同じ） | 最小再現 |
 |---|---|---|---|
@@ -681,46 +637,23 @@ TiDB で `stringtype` を指定せずに `setString` を使って作ったアプ
 4. **[No. 4](#no-4) ENUM の比較が文字列の順になる（A）**。状態や優先度を ENUM で持ち、`>=` や `<` で抽出するアプリで、誤った行が返る。Limits and Constraints のページには書かれているが、互換性ページには並び順のことしか書かれていない
 5. **[No. 6](#no-6) timestamptz を文字列にすると UTC の時刻がオフセット無しで返る（A）**。SQL の中で文字列を組み立てる処理（`||` での連結、CSV の出力など）が、9時間ずれた時刻をオフセット無しで出力する
 
-No. 3（NUMERIC の丸め、S）は、有効桁が29桁を超える値に限られ、公式ドキュメントにも書かれているので入れなかった。第2ラウンドで5位だった No. 8（`to_char` の日時の書式、A）は、No. 45 を入れたので6位になった。
-
-## 報告するなら候補になるもの
-
-PingCAP への正式な報告はしていない。報告するなら、次のものが候補になる。第2ラウンドの監査の表（M-22）に合わせ、監査のあとに見つけた No. 45 を P0 に足した。報告は1件ずつ別に出し、関係するものは互いに参照する。同じ原因だとは書かない（原因は確かめていない）。
-
-| 優先度 | 報告テーマ | No. | 種類 |
-|---|---|---|---|
-| P0 | オフセットの無い入力を、セッションの TimeZone を無視して timestamptz にする | 2、46 | バグ候補 |
-| P0 | timestamptz を文字列にすると UTC でオフセットが無い | 6 | バグ候補 |
-| P0 | timestamptz を timestamp にすると UTC の日時になる（監査のあとに追加） | 45 | バグ候補 |
-| P1 | JDBC の接続時に TimeZone が反映されない | 7 | バグ候補 |
-| P1 | REPEATABLE READ で、ロックを取る読み取りと UPDATE が古い値で成功し、COMMIT で `40001` になる | 10〜14 | 互換性の差 |
-| P1 | JDBC の `DatabaseMetaData` の3つの API が失敗する | 28 | バグ候補 |
-| P1 | `to_char` の日時の書式と、`to_date`・`to_timestamp` が無いこと | 8、27 | バグ候補・未記載の差分 |
-| P1 | 括弧なしの `current_schema` と Flyway の起動 | 21 | 互換性の差 |
-| P1 | DEFERRABLE UNIQUE を検査するタイミング | 17 | 互換性の差 |
-| P2 | テーブル制約の違反でエラーの構造化フィールドが空になる | 16、33 | 互換性の差 |
-| P2 | ENUM の関数が無いことと、互換性ページの記載（比較の順は Limits and Constraints のページに記載あり） | 4、26 | 文書改善・未記載の差分 |
-| P2 | 公式ドキュメントの誤り（SMALLINT、遅延外部キー、文単位トリガー）。遅延外部キーは移行ガイドも対象 | 上の「食い違うもの」の3件 | 文書修正の依頼と仕様の確認 |
-
-第2ラウンドの一覧にあった No. 18（SMALLINT の式の型）、19、20、23（受け付けない値と構文）、29、30（既定値）は、監査の表に入っていないので報告の対象から外した。No. 29 はその後、Limits and Constraints のページに記載があると分かった。No. 30 は記載の既定値と観測した値が違うが、インスタンスの設定による可能性があるので、報告の対象には入れていない。No. 22（EXCLUDE）は GiST に対応していないことが公式ドキュメントに書かれているので外した。
-
-セキュリティ上の問題らしきものは見つからなかった（行レベルセキュリティと列単位の GRANT は、ロールを2つ作って確かめた範囲で PostgreSQL 17 と同じ結果だった。違いは `GRANT` の応答タグだけで、No. 40 に入れた）。
+No. 3（NUMERIC の丸め、S）は、有効桁が29桁を超える値に限られ、公式ドキュメントにも書かれているので入れなかった。
 
 ## やらなかった項目
 
 | 項目 | 理由 |
 |---|---|
-| P2 の 5.9（長時間・大量のトランザクション） | P0 と実務シナリオを先に進め、残りは時間で区切る方針だった。P1 で新しい差分（タイムゾーン、NUMERIC）が見つかったので、その確認を優先した。このインスタンスのコンソールには RU が表示されないため、大量更新でどれだけ消費するかを確かめる手段も無い |
-| P2 の 5.10（JSONB、MERGE、bytea） | 同上。JSONB は `jsonb_build_object` に timestamptz を入れた結果だけを見た（No. 6 の確認の一部） |
+| 長時間・大量のトランザクション | 試していない。このインスタンスのコンソールには RU が表示されないため、大量更新でどれだけ消費するかも確かめられない |
+| JSONB、MERGE、bytea | 試していない。JSONB は `jsonb_build_object` に timestamptz を入れた結果だけを見た（No. 6 の確認の一部） |
 | Spring Boot 以外のアプリ（Rails、Prisma など） | アプリは Spring Boot、JPA、Flyway の組み合わせ1つに絞った。ほかのフレームワークやドライバーでの動きは確かめていない |
 | PostgreSQL 18 からの pg_dump | 手元の pg_dump 17.12 は、PostgreSQL 18 に対しては `server version mismatch` で止まる。確かめたかったのは TiDB から取ったダンプを PostgreSQL に復元できるかなので、TiDB と PostgreSQL 17 で確かめた |
-| スケールゼロからの復帰、接続の切断と再接続 | 計画に入れていなかった。並列実験の途中で接続が切れたことは1回あった（[ROUND2-RESULTS-3.md](ROUND2-RESULTS-3.ja.md) の並列実験の節） |
+| スケールゼロからの復帰、接続の切断と再接続 | 試していない。並列実験の途中で接続が切れたことは1回あった（[ROUND2-RESULTS-3.md](ROUND2-RESULTS-3.ja.md) の並列実験の節） |
 | LISTEN／NOTIFY の別セッション間の通知 | 同じセッションで通知を受け取れることだけを確かめた |
 | `idle_in_transaction_session_timeout` の既定値（5分）を実際に待つこと | 1秒に設定したときの動きが PostgreSQL と同じことを確かめ、既定値は `SHOW` で読んだ |
 | `pg_cancel_backend` と `pg_terminate_backend` | キャンセルは pgJDBC の `setQueryTimeout`（キャンセル要求を送る）で確かめた |
 | `COLLATE` で照合順序を指定した並び替え（`"C"` 以外） | `COLLATE "C"` だけを試した |
 | JDBC で、セッションのタイムゾーンを使う計算（No. 7） | 確かめたのは、接続直後と `SET TIME ZONE` のあとの `SHOW TimeZone`、timestamptz と timestamp の列への書き込みと読み戻し（第3ラウンド）、timestamp の列の3つの DEFAULT（第4ラウンド）まで。日付の境目、`to_char`、`extract(hour ...)` などの計算は JDBC から試していない |
-| timestamp の列の DEFAULT を、UTC と Asia/Tokyo 以外のセッションで入れること | 第4ラウンドは監査の仕様どおり、この2つのセッションで実行した。`DEFAULT (now() AT TIME ZONE 'Asia/Tokyo')` がほかのセッションでも東京の時刻になるかは確かめていない |
+| timestamp の列の DEFAULT を、UTC と Asia/Tokyo 以外のセッションで入れること | 第4ラウンドは、この2つのセッションで実行した。`DEFAULT (now() AT TIME ZONE 'Asia/Tokyo')` がほかのセッションでも東京の時刻になるかは確かめていない |
 | RU の実測 | このインスタンスのコンソールには RU が表示されない（画面で確かめた） |
 | 採番で、複数のノードが番号の範囲をまとめて確保する状況 | 2つのセッションから数回ずつ交互に入れた範囲だけを確かめた（`p1-seq`）。その範囲では、番号の振り方は PostgreSQL と同じだった。分散データベースで問題になりやすい、接続先のノードが分かれ、ノードごとに番号の範囲を確保する状況は作っていない |
-| PostgreSQL 18 での第3・第4ラウンドの実験 | 第3・第4ラウンドは監査の仕様どおり PostgreSQL 17 と TiDB で実行した |
+| PostgreSQL 18 での第3・第4ラウンドの実験 | 第3・第4ラウンドは PostgreSQL 17 と TiDB で実行した |

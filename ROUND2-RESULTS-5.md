@@ -6,7 +6,7 @@ This page has the results of ENUM, types, numbers and date-times, measured with 
 
 ## P1
 
-P1 of the brief (3.3 to 3.5, 5.3 to 5.8). Single-session SQL was run with psql, what JDBC sees with Java, and the two-session cases with the same runner as the experiments in [ROUND2-RESULTS-2.md](ROUND2-RESULTS-2.md). TiDB was run 3 times, PostgreSQL 17 and 18 once each. The checks added after seeing the P1 results (`r2_probe_numlit`, `r2_probe_tz`, `r2_probe_tztext`, `TzJdbc`, `MetaJdbc`) are in this section too.
+The P1 checks (3.3 to 3.5, 5.3 to 5.8). Single-session SQL was run with psql, what JDBC sees with Java, and the two-session cases with the same runner as the experiments in [ROUND2-RESULTS-2.md](ROUND2-RESULTS-2.md). TiDB was run 3 times, PostgreSQL 17 and 18 once each. The checks that look closer at the P1 results (`r2_probe_numlit`, `r2_probe_tz`, `r2_probe_tztext`, `TzJdbc`, `MetaJdbc`) are in this section too.
 
 ### 3.3 ENUM (`sql/r2_p1_enum.sql`)
 
@@ -1172,7 +1172,7 @@ DROP TABLE
 
 ### 5.5 Digits of numbers and exponent notation (`sql/r2_probe_numlit.sql`)
 
-A check added after seeing the results of `r2_p1_types` and `r2_p1_numeric`. TiDB's NUMERIC goes up to an integer part of `79228162514264337593543950335` (2 to the power 96, minus 1), and beyond that gives `22P02 invalid input syntax for type numeric`. Literals in exponent notation from `1e29` up give the same error. Values with more than about 29 significant digits are rounded and stored without an error. Putting `'123456789012345678.12345678901234567890'` into a NUMERIC(38,20) column gives `123456789012345678.12345678901`, and everything from decimal place 12 on is lost. A NUMERIC column without a precision behaves the same, and a value with 40 decimal places was rounded to 28. The constant in the sent value is rounded the same way, so comparing them with `=` in SQL gives t. `'Infinity'::numeric` also gives `22P02`.
+A closer look at the results of `r2_p1_types` and `r2_p1_numeric`. TiDB's NUMERIC goes up to an integer part of `79228162514264337593543950335` (2 to the power 96, minus 1), and beyond that gives `22P02 invalid input syntax for type numeric`. Literals in exponent notation from `1e29` up give the same error. Values with more than about 29 significant digits are rounded and stored without an error. Putting `'123456789012345678.12345678901234567890'` into a NUMERIC(38,20) column gives `123456789012345678.12345678901`, and everything from decimal place 12 on is lost. A NUMERIC column without a precision behaves the same, and a value with 40 decimal places was rounded to 28. The constant in the sent value is rounded the same way, so comparing them with `=` in SQL gives t. `'Infinity'::numeric` also gives `22P02`.
 
 The official types page says that a 96-bit coefficient is used, that there are about 28 to 29 significant digits with up to 28 decimal places, and that this limit applies even when the declared precision or scale is larger.
 
@@ -1647,7 +1647,7 @@ DROP TABLE
 
 `now()` staying fixed within a transaction, `clock_timestamp()` and `statement_timestamp()` moving on, month-end and leap-year arithmetic, `age`, the number patterns of `to_char`, `infinity`, and INTERVAL arithmetic are the same. What differed:
 
-- In an Asia/Tokyo session, `'2026-12-03 12:00:00'::timestamptz` without an offset becomes `21:00:00+09` (PostgreSQL: `12:00:00+09`). We looked at this in detail in `r2_probe_tz` below
+- In an Asia/Tokyo session, `'2026-12-03 12:00:00'::timestamptz` without an offset becomes `21:00:00+09` (PostgreSQL: `12:00:00+09`). `r2_probe_tz` below looks at this in detail
 - In `to_char` date-time patterns, `HH12`, `Day`, `Mon`, `FM`, `IYYY`, `IW`, `ID`, `DDD` and `Q` are not replaced correctly. `'FMMonth FMDD'` gives `F12onth FM03` (the `MM` inside `Month` becomes the month number), and `'IYYY-IW-ID DDD Q'` gives `IYYY-IW-ID 03D Q`. With `'YYYY/MM/DD HH12:MI AM'`, 21:05 gives `2026/12/03 HH12:05 AM` (PostgreSQL: `2026/12/03 09:05 PM`). There is no error
 - `to_date(text, text)` and `to_timestamp(text, text)` give `42883`
 - `'2026-12-03 24:00:00'::timestamp` gives `22P02` (PostgreSQL: hour 0 of the next day). Because of this error, the rounding of 7-digit fractional seconds in the same statement was not seen on TiDB
@@ -2066,9 +2066,9 @@ DROP TABLE
 
 ### 5.6 Date-times without an offset and timestamptz (`sql/r2_probe_tz.sql`)
 
-A check added after seeing the results of `r2_p1_datetime`. With the session at Asia/Tokyo, `'2026-12-03 12:00:00'`, meant as noon in Tokyo, was put into a timestamptz column by 5 routes, and the stored times were compared as UTC epoch seconds. On PostgreSQL all 5 are 1796266800 (12:00 in Tokyo). On TiDB only the one with an offset (`+09`) is 1796266800. The other 4 (the literal, the value through `::timestamp`, assignment from a timestamp column, and a PREPARE argument) are 1796299200 (12:00 UTC, 21:00 in Tokyo). There is no error.
+A closer look at the results of `r2_p1_datetime`. With the session at Asia/Tokyo, `'2026-12-03 12:00:00'`, meant as noon in Tokyo, was put into a timestamptz column by 5 routes, and the stored times were compared as UTC epoch seconds. On PostgreSQL all 5 are 1796266800 (12:00 in Tokyo). On TiDB only the one with an offset (`+09`) is 1796266800. The other 4 (the literal, the value through `::timestamp`, assignment from a timestamp column, and a PREPARE argument) are 1796299200 (12:00 UTC, 21:00 in Tokyo). There is no error.
 
-In the same session, a search with `WHERE t = '2026-12-03 12:00:00'` returns 5 rows on PostgreSQL. TiDB returns the 4 shifted rows and not the row that was stored correctly. With `WHERE t = '2026-12-03 12:00:00+09'`, TiDB returns only the 1 row that was stored correctly. In America/New_York, `'2026-12-03 12:00:00'::timestamptz` becomes `07:00:00-05` (PostgreSQL: `12:00:00-05`), and the shift equals the offset. Conversion from `date` to timestamptz gives hour 0 in Tokyo on both. The official pages we looked at (compatibility, types, FAQ) say nothing about how input without an offset is interpreted or about the session time zone. The Session Parameters page, fetched after the round 3 audit (https://docs.pingcap.com/tidbcloud/pg-session-parameters/ ), says "The session time zone affects display and interpretation of `TIMESTAMPTZ` values." and gives `UTC` as the default of `timezone`. This measurement does not match that statement either (No. 2 in FINDINGS.md).
+In the same session, a search with `WHERE t = '2026-12-03 12:00:00'` returns 5 rows on PostgreSQL. TiDB returns the 4 shifted rows and not the row that was stored correctly. With `WHERE t = '2026-12-03 12:00:00+09'`, TiDB returns only the 1 row that was stored correctly. In America/New_York, `'2026-12-03 12:00:00'::timestamptz` becomes `07:00:00-05` (PostgreSQL: `12:00:00-05`), and the shift equals the offset. Conversion from `date` to timestamptz gives hour 0 in Tokyo on both. The compatibility page, the data types page and the FAQ say nothing about how input without an offset is interpreted or about the session time zone. The Session Parameters page, fetched on 2026-12-04 (https://docs.pingcap.com/tidbcloud/pg-session-parameters/ ), says "The session time zone affects display and interpretation of `TIMESTAMPTZ` values." and gives `UTC` as the default of `timezone`. This measurement does not match that statement either (No. 2 in FINDINGS.md).
 
 | Item | Content |
 |---|---|
@@ -2293,7 +2293,7 @@ DROP TABLE
 
 ### 5.6 Converting timestamptz to a string (`sql/r2_probe_tztext.sql`)
 
-Added because, in the JDBC check (item 6 of `P1Jdbc` in [ROUND2-RESULTS-6.md](ROUND2-RESULTS-6.md)), `t::text` in an Asia/Tokyo session was `2026-12-03 12:00:00` on TiDB. The value is 2026-12-03 12:00 UTC (21:00 in Tokyo). `to_char`, `to_json`, `json_build_object`, `row_to_json`, `json_agg` and `jsonb_build_object` returned the Tokyo time, as on PostgreSQL. On TiDB, `::text`, `CAST(t AS varchar)`, `||`, `concat()` and `format('%s')` returned the UTC time without an offset (`2026-12-03 12:00:00`; PostgreSQL: `2026-12-03 21:00:00+09`). In America/New_York, `::text` stays `2026-12-03 12:00:00`. `t::text::timestamptz = t` is t on both (TiDB also reads the input side as UTC, so the round trip gives back the original).
+In the JDBC check (item 6 of `P1Jdbc` in [ROUND2-RESULTS-6.md](ROUND2-RESULTS-6.md)), `t::text` in an Asia/Tokyo session was `2026-12-03 12:00:00` on TiDB. This check looks at whether other conversions to text and JSON give the same. The value is 2026-12-03 12:00 UTC (21:00 in Tokyo). `to_char`, `to_json`, `json_build_object`, `row_to_json`, `json_agg` and `jsonb_build_object` returned the Tokyo time, as on PostgreSQL. On TiDB, `::text`, `CAST(t AS varchar)`, `||`, `concat()` and `format('%s')` returned the UTC time without an offset (`2026-12-03 12:00:00`; PostgreSQL: `2026-12-03 21:00:00+09`). In America/New_York, `::text` stays `2026-12-03 12:00:00`. `t::text::timestamptz = t` is t on both (TiDB also reads the input side as UTC, so the round trip gives back the original).
 
 | Item | Content |
 |---|---|

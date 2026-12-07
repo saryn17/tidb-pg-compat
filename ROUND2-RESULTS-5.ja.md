@@ -6,7 +6,7 @@
 
 ## P1
 
-指示書の P1（3.3〜3.5、5.3〜5.8）。1セッションの SQL は psql で、JDBC から見えるものは Java で、2セッションのものは [ROUND2-RESULTS-2.md](ROUND2-RESULTS-2.ja.md) の実験と同じハーネスで実行した。TiDB は3回、PostgreSQL 17 と 18 は1回ずつ。P1 の結果を見て足した確認（`r2_probe_numlit`、`r2_probe_tz`、`r2_probe_tztext`、`TzJdbc`、`MetaJdbc`）も、この節に入れた。
+P1 の確認（3.3〜3.5、5.3〜5.8）。1セッションの SQL は psql で、JDBC から見えるものは Java で、2セッションのものは [ROUND2-RESULTS-2.md](ROUND2-RESULTS-2.ja.md) の実験と同じハーネスで実行した。TiDB は3回、PostgreSQL 17 と 18 は1回ずつ。P1 の結果を詳しく見るための確認（`r2_probe_numlit`、`r2_probe_tz`、`r2_probe_tztext`、`TzJdbc`、`MetaJdbc`）も、この節に入れた。
 
 ### 3.3 ENUM（`sql/r2_p1_enum.sql`）
 
@@ -1172,7 +1172,7 @@ DROP TABLE
 
 ### 5.5 数値の桁数と指数表記（`sql/r2_probe_numlit.sql`）
 
-`r2_p1_types` と `r2_p1_numeric` の結果を見て足した確認。TiDB の NUMERIC は、整数部が `79228162514264337593543950335`（2 の 96 乗から 1 を引いた値）までで、それを超えると `22P02 invalid input syntax for type numeric` になる。`1e29` 以上の指数表記のリテラルも同じエラーになる。有効桁が29桁ほどを超える値は、エラーなしで丸めて保存する。NUMERIC(38,20) の列に `'123456789012345678.12345678901234567890'` を入れると `123456789012345678.12345678901` になり、小数第12位から後が消える。精度を指定しない NUMERIC の列でも同じで、小数40桁の値は28桁に丸められた。送った値の定数も同じように丸められるので、SQL の中で `=` で比べると t になる。`'Infinity'::numeric` も `22P02`。
+`r2_p1_types` と `r2_p1_numeric` の結果を詳しく見るための確認。TiDB の NUMERIC は、整数部が `79228162514264337593543950335`（2 の 96 乗から 1 を引いた値）までで、それを超えると `22P02 invalid input syntax for type numeric` になる。`1e29` 以上の指数表記のリテラルも同じエラーになる。有効桁が29桁ほどを超える値は、エラーなしで丸めて保存する。NUMERIC(38,20) の列に `'123456789012345678.12345678901234567890'` を入れると `123456789012345678.12345678901` になり、小数第12位から後が消える。精度を指定しない NUMERIC の列でも同じで、小数40桁の値は28桁に丸められた。送った値の定数も同じように丸められるので、SQL の中で `=` で比べると t になる。`'Infinity'::numeric` も `22P02`。
 
 公式の型のページは、96 ビットの係数を使うこと、有効桁が約28〜29桁で小数部は28桁までであること、宣言した精度やスケールが大きくてもこの上限が適用されることを書いている。
 
@@ -2066,9 +2066,9 @@ DROP TABLE
 
 ### 5.6 オフセットの無い日時と timestamptz（`sql/r2_probe_tz.sql`）
 
-`r2_p1_datetime` の結果を見て足した確認。セッションを Asia/Tokyo にして、東京の正午のつもりの `'2026-12-03 12:00:00'` を timestamptz の列に5つの経路で入れ、入った時刻を UTC のエポック秒で比べた。PostgreSQL は5つとも 1796266800（東京の 12:00）。TiDB はオフセット付き（`+09`）だけが 1796266800 で、リテラル、`::timestamp` を経たもの、timestamp の列からの代入、PREPARE の引数の4つは 1796299200（UTC の 12:00、東京の 21:00）になった。エラーは出ない。
+`r2_p1_datetime` の結果を詳しく見るための確認。セッションを Asia/Tokyo にして、東京の正午のつもりの `'2026-12-03 12:00:00'` を timestamptz の列に5つの経路で入れ、入った時刻を UTC のエポック秒で比べた。PostgreSQL は5つとも 1796266800（東京の 12:00）。TiDB はオフセット付き（`+09`）だけが 1796266800 で、リテラル、`::timestamp` を経たもの、timestamp の列からの代入、PREPARE の引数の4つは 1796299200（UTC の 12:00、東京の 21:00）になった。エラーは出ない。
 
-同じセッションで `WHERE t = '2026-12-03 12:00:00'` と探すと、PostgreSQL は5行、TiDB はずれた4行を返し、正しく入った行を返さない。`WHERE t = '2026-12-03 12:00:00+09'` では TiDB は正しく入った1行だけを返す。America/New_York では `'2026-12-03 12:00:00'::timestamptz` が `07:00:00-05` になり（PostgreSQL は `12:00:00-05`）、ずれ幅はオフセットと同じ。`date` から timestamptz への変換は両方とも東京の 0 時。見た公式のページ（互換性、型、FAQ）には、オフセットの無い入力の解釈とセッションのタイムゾーンについての記載が無い。第3ラウンドの監査の後に取った Session Parameters のページ（https://docs.pingcap.com/tidbcloud/pg-session-parameters/ ）は "The session time zone affects display and interpretation of `TIMESTAMPTZ` values." と書き、`timezone` の既定値を `UTC` とする。この実測は、この記載とも合わない（FINDINGS.md の No. 2）。
+同じセッションで `WHERE t = '2026-12-03 12:00:00'` と探すと、PostgreSQL は5行、TiDB はずれた4行を返し、正しく入った行を返さない。`WHERE t = '2026-12-03 12:00:00+09'` では TiDB は正しく入った1行だけを返す。America/New_York では `'2026-12-03 12:00:00'::timestamptz` が `07:00:00-05` になり（PostgreSQL は `12:00:00-05`）、ずれ幅はオフセットと同じ。`date` から timestamptz への変換は両方とも東京の 0 時。互換性ページ、型のページ、FAQ には、オフセットの無い入力の解釈とセッションのタイムゾーンについての記載が無い。2026-12-04 に取得した Session Parameters のページ（https://docs.pingcap.com/tidbcloud/pg-session-parameters/ ）は "The session time zone affects display and interpretation of `TIMESTAMPTZ` values." と書き、`timezone` の既定値を `UTC` とする。この実測は、この記載とも合わない（FINDINGS.md の No. 2）。
 
 | 項目 | 内容 |
 |---|---|
@@ -2293,7 +2293,7 @@ DROP TABLE
 
 ### 5.6 timestamptz を文字列にする（`sql/r2_probe_tztext.sql`）
 
-JDBC の確認（[ROUND2-RESULTS-6.md](ROUND2-RESULTS-6.ja.md) の `P1Jdbc` の 6）で、Asia/Tokyo のセッションの `t::text` が TiDB では `2026-12-03 12:00:00` になったので足した確認。値は 2026-12-03 12:00 UTC（東京の 21:00）。`to_char`、`to_json`、`json_build_object`、`row_to_json`、`json_agg`、`jsonb_build_object` は、PostgreSQL と同じく東京の時刻を返した。`::text`、`CAST(t AS varchar)`、`||`、`concat()`、`format('%s')` は、TiDB では UTC の時刻をオフセット無しで返した（`2026-12-03 12:00:00`。PostgreSQL は `2026-12-03 21:00:00+09`）。America/New_York でも `::text` は `2026-12-03 12:00:00` のまま。`t::text::timestamptz = t` は両方とも t（TiDB は入力の側も UTC として読むので、往復すると元に戻る）。
+JDBC の確認（[ROUND2-RESULTS-6.md](ROUND2-RESULTS-6.ja.md) の `P1Jdbc` の 6）で、Asia/Tokyo のセッションの `t::text` が TiDB では `2026-12-03 12:00:00` になった。この確認は、ほかの文字列や JSON への変換でも同じかを見る。値は 2026-12-03 12:00 UTC（東京の 21:00）。`to_char`、`to_json`、`json_build_object`、`row_to_json`、`json_agg`、`jsonb_build_object` は、PostgreSQL と同じく東京の時刻を返した。`::text`、`CAST(t AS varchar)`、`||`、`concat()`、`format('%s')` は、TiDB では UTC の時刻をオフセット無しで返した（`2026-12-03 12:00:00`。PostgreSQL は `2026-12-03 21:00:00+09`）。America/New_York でも `::text` は `2026-12-03 12:00:00` のまま。`t::text::timestamptz = t` は両方とも t（TiDB は入力の側も UTC として読むので、往復すると元に戻る）。
 
 | 項目 | 内容 |
 |---|---|

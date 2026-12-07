@@ -106,7 +106,7 @@ REPEATABLE READ のトランザクションで同じ UPDATE（シナリオ1）�
 | tidb | [r2_par_upsert_20261203-230437.txt](results/tidb/r2_par_upsert_20261203-230437.txt) | ok: 800。 | sum(n) = expected sum ? true |
 | tidb | [r2_par_upsert_20261203-232010.txt](results/tidb/r2_par_upsert_20261203-232010.txt) | ok: 800。 | sum(n) = expected sum ? true |
 
-TiDB の `stock` の1回目は、途中で接続が切れた（2026-12-03 22:34〜22:35 JST。`08003` が 223 回、`08006` が 8 回、最後の検算の接続で `UnknownHostException`）。あらかじめ決めてあった止まる条件（サービスが不安定）に当たるので、そこで止めて報告し、再開の指示を受けてから取り直した。切れた回のログは [r2_par_stock_20261203-223512.txt](results/tidb/r2_par_stock_20261203-223512.txt) に残し、上の表には入れていない。
+TiDB の `stock` の1回目は、途中で接続が切れた（2026-12-03 22:34〜22:35 JST。`08003` が 223 回、`08006` が 8 回、最後の検算の接続で `UnknownHostException`）。切れた回のログは [r2_par_stock_20261203-223512.txt](results/tidb/r2_par_stock_20261203-223512.txt) に残し、上の表には入れていない。
 
 ---
 
@@ -1828,7 +1828,7 @@ SELECT kind, op, count(*) FROM r2_pt_log GROUP BY kind, op ORDER BY kind, op;
 
 ### 行レベルセキュリティと列単位の GRANT（`sql/r2_rls.sql`）
 
-ロールを2つ（NOLOGIN）作り、`SET ROLE` で切り替えて、行レベルセキュリティでほかのロールの行が見えなくなるか、列単位の GRANT で権限の無い列へのアクセスが拒否されるかを確かめた。自分のインスタンスの中だけで行った。
+ロールを2つ（NOLOGIN）作り、`SET ROLE` で切り替えて、行レベルセキュリティでほかのロールの行が見えなくなるか、列単位の GRANT で権限の無い列へのアクセスが拒否されるかを確かめた。検証に使ったインスタンスの中だけで行った。
 
 | 項目 | 内容 |
 |---|---|

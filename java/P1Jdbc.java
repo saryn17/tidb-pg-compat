@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * P1 of the round 2 brief, seen from JDBC (pgJDBC). Each part prints what the driver returned,
+ * Round 2, P1, seen from JDBC (pgJDBC). Each part prints what the driver returned,
  * or the SQLSTATE and message of the error, and goes on.
  *  1. ENUM: Java class of getObject, getString, column type name; setString against an ENUM (3.3)
  *  2. ResultSetMetaData of expressions over SMALLINT, CHAR, REAL and NUMERIC columns (3.4)

@@ -6,7 +6,7 @@ This page has the results of starting the Spring Boot, JPA and Flyway app (`apps
 
 ## ②: Spring Boot app (`apps/spring-jpa`)
 
-The app of §4.2 of the brief. One startup runs, in order, scenarios 2 (@Version), 5 (constraint names), 6 (migration at startup) and 8 (swallowed exceptions), the exception and retry for 40001 at COMMIT, and ENUM extraction. How to read the results is in [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md).
+One startup of the app runs, in order, scenarios 2 (@Version), 5 (constraint names), 6 (migration at startup) and 8 (swallowed exceptions), the exception and retry for 40001 at COMMIT, and ENUM extraction. How to read the results is in [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md).
 
 ### Startup without extra settings
 

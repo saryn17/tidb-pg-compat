@@ -106,7 +106,7 @@ The same UPDATE in a REPEATABLE READ transaction (scenario 1). PostgreSQL gives 
 | tidb | [r2_par_upsert_20261203-230437.txt](results/tidb/r2_par_upsert_20261203-230437.txt) | ok: 800;  | sum(n) = expected sum ? true |
 | tidb | [r2_par_upsert_20261203-232010.txt](results/tidb/r2_par_upsert_20261203-232010.txt) | ok: 800;  | sum(n) = expected sum ? true |
 
-In the first TiDB run of `stock`, the connection dropped partway (2026-12-03 22:34 to 22:35 JST: `08003` 223 times, `08006` 8 times, and `UnknownHostException` on the connection for the final check). This met a stop condition set in advance (the service is unstable), so we stopped there, flagged it, and ran it again after being told to resume. The log of the dropped run is kept in [r2_par_stock_20261203-223512.txt](results/tidb/r2_par_stock_20261203-223512.txt) and is not in the table above.
+In the first TiDB run of `stock`, the connection dropped partway (2026-12-03 22:34 to 22:35 JST: `08003` 223 times, `08006` 8 times, and `UnknownHostException` on the connection for the final check). The log of the dropped run is kept in [r2_par_stock_20261203-223512.txt](results/tidb/r2_par_stock_20261203-223512.txt) and is not in the table above.
 
 ---
 
@@ -1828,7 +1828,7 @@ SELECT kind, op, count(*) FROM r2_pt_log GROUP BY kind, op ORDER BY kind, op;
 
 ### Row-level security and column-level GRANT (`sql/r2_rls.sql`)
 
-We created 2 roles (NOLOGIN) and switched between them with `SET ROLE` to check whether row-level security hides the other role's rows and whether column-level GRANT denies access to columns without the privilege. This was done only inside our own instance.
+2 roles (NOLOGIN) were created and switched with `SET ROLE`, to check whether row-level security hides the other role's rows and whether column-level GRANT denies access to columns without the privilege. This was done only inside the instance used for these tests.
 
 | Item | Content |
 |---|---|
@@ -2154,7 +2154,7 @@ DROP ROLE
 
 ### SQL-standard functions without parentheses (`sql/r2_probe_sqlfuncs.sql`)
 
-SQL-standard functions that can be called without parentheses. We looked at them because Flyway 12.11.0 sends `SELECT current_schema` at startup.
+SQL-standard functions that can be called without parentheses. They are checked because Flyway 12.11.0 sends `SELECT current_schema` at startup.
 
 | Item | Content |
 |---|---|

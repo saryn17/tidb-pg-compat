@@ -31,8 +31,8 @@ r = run_two.run_once(t, "selftest-timeout", "RC", 5.0, 3.0)
 print("timeout guard off ->", r["status"], r["failure"])
 run_two.Session.collect = orig_collect
 
-# guard 4: run_dump.py ignores the setup output and looks only at psql's exit code (the behaviour before
-# the round 3 audit). The setup is the real one plus a failing statement; with the guard off run_dump exits 0
+# guard 4 off: run_dump.py ignores the setup output and looks only at psql's exit code. The setup is the
+# real one plus a failing statement; with the guard off run_dump exits 0
 import subprocess, tempfile
 with tempfile.TemporaryDirectory() as d:
     bad = os.path.join(d, "setup_with_error.sql")

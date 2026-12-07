@@ -2,7 +2,7 @@
 
 **English** | [日本語](README.ja.md)
 
-I ran the same SQL and Java code on PostgreSQL and on TiDB Cloud Starter with PostgreSQL compatibility, and recorded where the results differ. Each finding links to the raw log it comes from.
+The same SQL and Java code were run on PostgreSQL and on TiDB Cloud Starter with PostgreSQL compatibility, and the places where the results differ are recorded here. Each finding links to the raw log it comes from.
 
 Each document also has a Japanese version (`*.ja.md`). The logs in `results/` are raw psql and Java output. The comments in the SQL scripts are in Japanese, and psql echoes them into the logs, so the log excerpts in the result pages contain some Japanese. A few tests also use Japanese strings as data.
 
@@ -16,8 +16,6 @@ Each document also has a Japanese version (`*.ja.md`). The logs in `results/` ar
 | Clients | psql 17.12, pgJDBC 42.7.15 (JDK 21), Spring Boot 4.2.0 |
 | Dates | 2026-12-03 to 2026-12-07 |
 
-As a rule, each TiDB experiment was run 3 times (the result pages note the few that were run once).
-
 ## Start here
 
 | File | Contents |
@@ -27,7 +25,6 @@ As a rule, each TiDB experiment was run 3 times (the result pages note the few t
 | [RESULTS.md](RESULTS.md), [ROUND2](ROUND2-RESULTS.md), [ROUND3](ROUND3-RESULTS.md), [ROUND4](ROUND4-RESULTS.md) | PostgreSQL and TiDB output side by side. Round 2 has a contents page and 7 pages, the other rounds one page each |
 | [ROUND5](ROUND5-RESULTS.md) | The steps of findings No. 11 and No. 12 run on Aurora DSQL, next to PostgreSQL 17 and TiDB |
 | [ROUND6](ROUND6-RESULTS.md) | Findings No. 2, 6, 7, 45 and 46 measured again with the JVM in UTC (in psql, with the session in UTC) |
-| [AUDIT-LOG.md](AUDIT-LOG.md) | How the verification was done, and the response to each audit finding |
 
 ## Main findings
 
@@ -42,6 +39,14 @@ The five differences most likely to hurt an application, from "Five findings to 
 With both the JVM and the session in UTC, No. 2, 7 and 45 showed no difference; the offset difference of No. 6 remained, and so did No. 46 on a connection without `stringtype=unspecified` ([ROUND6-RESULTS.md](ROUND6-RESULTS.md)).
 
 FINDINGS.md lists 46 differences. By severity: S 4, A 7, B 11, C 11, D 13. The severity levels are this project's own classification, defined in "How to read" in FINDINGS.md. The counts are numbers of differences found, not a compatibility rate.
+
+## Method
+
+- As a rule, each TiDB experiment was run 3 times (the result pages note the few that were run once). PostgreSQL was run once. Differences are against PostgreSQL 17.12. How PostgreSQL 18.7 was compared is in "How to read" in [FINDINGS.md](FINDINGS.md).
+- The result pages (RESULTS and ROUND2 to ROUND6) are built by script from templates and the logs in `results/`. No log excerpt is copied by hand. At build time, the script checks the judgments such as "3-run match" and "matches PostgreSQL 17", the number of logs, and the exit code at the end of each log, and stops when one does not hold. On the pages of rounds 3 to 6, the lines that the claims rest on (SQLSTATEs, rows, command tags and so on) are checked against the logs too.
+- The expected exit code is 0. The exceptions are experiments that check a failure: `r2_p1_session` gives 2 (the server ends the session), and `spring_all` on TiDB gives 1 (the app does not start). A two-session log (JSON) must have the status `ok`. A round 1 log has no status field; it must have no step that did not complete and no psql session that exited.
+- A line check looks at whether a given line is in the log, is not in it, or appears a given number of times. In the JDBC logs of rounds 3, 4 and 6, the block of each connection method is cut out and checked on its own. Other checks do not look at which condition a line belongs to. Quotes from the official docs and what `javap` shows of the driver JARs are not checked.
+- The classification of what the official docs say, and the pages compared, are in "How to read" in FINDINGS.md.
 
 ## Folders
 
@@ -113,9 +118,8 @@ The rebuilt pages are identical to the ones in the repository. The self-test com
 
 ## Notes
 
-- This is independent testing. It is not affiliated with or reviewed by PingCAP.
+- This is independent testing. It is not affiliated with PingCAP, and PingCAP has not checked it.
 - The results are for one build of a public preview. Later builds may behave differently.
-- The report drafts (`reports/`), the round 2 plan (PLAN.md) and the notes that compare the official docs with the results (FACTCHECK.md) are not published. Some documents mention them by name, but none links to them.
 
 ## License
 

@@ -12,7 +12,7 @@ import java.time.ZoneOffset;
 import java.util.TimeZone;
 
 /**
- * Round 3 (audit M-06 and M-07). Run with -Duser.timezone=Asia/Tokyo.
+ * Round 3. Run with -Duser.timezone=Asia/Tokyo.
  * Round 6 also ran it, unchanged, with -Duser.timezone=UTC (ROUND6-RESULTS.md).
  *
  * Three ways to connect:
@@ -20,9 +20,9 @@ import java.util.TimeZone;
  *   (ii)  the URL also carries options=-c%20TimeZone=Asia/Tokyo
  *   (iii) as is, then SET TIME ZONE 'Asia/Tokyo'
  *
- * M-06, on each connection: insert "2026-12-03 12:00 in Tokyo" (epoch 1796266800) into a timestamptz column
+ * First, on each connection: insert "2026-12-03 12:00 in Tokyo" (epoch 1796266800) into a timestamptz column
  * five ways and print the stored epoch and its difference from 1796266800 in seconds.
- * M-07, on (i) and (iii): a timestamp (without time zone) column with DEFAULT CURRENT_TIMESTAMP, and a
+ * Then, on (i) and (iii): a timestamp (without time zone) column with DEFAULT CURRENT_TIMESTAMP, and a
  * LocalDateTime written with setObject and read back with getObject.
  *
  * Every printed value is the same on every run: differences from the client clock are rounded to the minute

@@ -1,7 +1,11 @@
-"""Check that splitting FINDINGS into FINDINGS + AUDIT-LOG (round 6) kept the content.
+"""Check that a rewrite of the documents kept what was measured.
 
-For each language, it compares FINDINGS(.ja).md at the commit OLD (before round 6) with the current FINDINGS(.ja).md
-and AUDIT-LOG(.ja).md taken together, on five sets:
+  python -I -X utf8 tools/restructure_check.py [OLD]      (default OLD: 657655c)
+
+It compares the documents at the commit OLD with the current ones, one family at a time and for each language:
+README, FINDINGS, PRACTICAL-SCENARIOS, RESULTS, ROUND2 (ROUND2-RESULTS and, when they exist, ROUND2-RESULTS-1 to
+ROUND2-RESULTS-7 taken together), ROUND3, ROUND4, ROUND5 and ROUND6. A document of OLD that no longer exists is
+compared with all current documents of its language taken together. Each family is compared on five sets:
 
   code      the text of each inline code span (`\\|` read as `|`)
   number    each run of digits, with dots inside (17.12), in the text outside link targets and anchor tags
@@ -9,16 +13,13 @@ and AUDIT-LOG(.ja).md taken together, on five sets:
   sqlstate  each 5-character token that starts with a SQLSTATE class (40001, 22P02, 428C9), outside link targets
   no        each "No. n" outside the "### No. n" headings
 
-It also checks that the finding numbers are the same: the rows "| n |" of the table in OLD, and in the current file the
-rows "| n |" of the summary and the "### No. n" headings.
+It also checks that FINDINGS has the rows "| n |" and the headings "### No. n" for n = 1 to 46.
 
-Changes made in chapter 1 of round 6 (the official-docs links, the links to unpublished files) are left out: a value
-that differs between OLD and CH1 is not compared, in any set. Their number is printed. The links "#no-1" to "#no-46"
-to the new sections are counted as one group, and must be exactly those 46. Every other difference is printed. Each
-must be listed in EXPECTED with the reason; the check fails (exit 1) on a difference that is not listed, or on a
-listed one that does not occur.
-
-Usage: python tools/restructure_check.py [OLD [CH1]]   (defaults: 0d2be65 4a8ac9e)
+A value of OLD that is missing now is printed as removed, and a new value as added. Each must be listed in EXPECTED
+with the reason; the check fails (exit 1) on a difference that is not listed, or on a listed one that does not occur.
+Three kinds are accepted by rule instead, and printed with their rule: a removed link to a document that existed at
+OLD and does not exist now; an added link to a document that did not exist at OLD; and a value added to FINDINGS that
+occurs in its section "Time zone summary" ("タイムゾーンのまとめ"), which did not exist at OLD.
 """
 import os
 import re
@@ -32,56 +33,107 @@ CLASSES = {"00", "01", "02", "03", "08", "09", "0A", "0B", "0F", "0L", "0P", "0Z
            "26", "27", "28", "2B", "2D", "2F", "34", "38", "39", "3B", "3D", "3F", "40", "42", "44", "53", "54", "55",
            "57", "58", "72", "F0", "HV", "P0", "XX"}
 SETS = ["code", "number", "link", "sqlstate", "no"]
+FAMILIES = ["README", "FINDINGS", "PRACTICAL-SCENARIOS", "RESULTS", "ROUND2-RESULTS", "ROUND3-RESULTS",
+            "ROUND4-RESULTS", "ROUND5-RESULTS", "ROUND6-RESULTS"]
 
-TOP3 = "the ranking \"Top 3 for the article\" was deleted"
-MOVE = "the audit responses moved to AUDIT-LOG, which links to FINDINGS and to its other language"
-CONF = "round 6 added the configurations measured to No. 2, 6, 7, 45 and 46"
-ROUND6 = "the round 6 section of AUDIT-LOG records what round 6 did"
-SRC7 = "after round 6, No. 7 got an explanation of connection (ii), read from the pgJDBC and PostgreSQL source"
-# (language, set, "+" added or "-" removed, value): reason
+TZ_HEADINGS = {"ja": "## タイムゾーンのまとめ\n", "en": "## Time zone summary\n"}
+
+# (language, family, set, "+" added or "-" removed, value): reason. "(deleted)" is the family of a document of OLD
+# that no longer exists.
+WORKLOG = ("only in the deleted record of how the work went (corrections, changes to the tools, how the repository "
+           "was published); its notes on the method are in README (Method) and FINDINGS (How to read)")
+DELETED_ONLY = {
+    "code": ["(1 row)", "*.env", "+", "--all", "--mirror", ".gitignore", ".md", ".vscode/", ".work/", "FACTCHECK.md",
+             "GLOB :: 3", "Java", "PGCOMPAT_CA_BUNDLE", "PLAN.md", "Temurin-", "TzJdbc.java", "build",
+             "c_local DEFAULT LOCALTIMESTAMP", "checkb", "docs/", "expectb", "gen_r2.py", "git push origin main",
+             "harness/run_single.py", "harness/run_two.py", "harness/selftest.py", "inputs/", "java/R3TzJdbc.java",
+             "java/R4TzDefaults.java", "ldt", "llms.txt", "no-1", "no-46", "nsame", "nssame", "private/",
+             "r2_par_stock", "r4_tz_jdbc", "ready", "refs/heads/main", "refs/original/", "reports/", "roundedMinute",
+             "same", "spring_all_2*", "ssame", "status", "tools/gen_r2.py", "tools/logcheck.py",
+             "tools/mutate_harness.py", "tools/reports/", "tools/run_reports.sh", "tools/selftest_gen.py", 'version "'],
+    "link": ["tools/", "tools/linkcheck.py", "tools/restructure_check.py", "tools/selftest_gen.py"],
+    "no": ["22", "29", "37", "41", "42"],
+    "number": ["1215", "1343", "160", "415", "62", "655", "658", "7141"],
+}
+METHOD = "README gained the section on the method (runs, checks at generation, expected exit codes)"
+FIX_RECORD = "the record of corrections at the end of the page was removed"
+INTRO = "the sentences on how the round came about were removed from the introduction (dates and item numbers)"
+TZ_FIX = ("the workaround of extra 3 now uses the round 6 results: it sends SET TIME ZONE after connecting and no "
+          "longer gives the URL options; it cites No. 7, the round 6 page and its logs")
 EXPECTED = {}
 for _lang, _sfx in (("ja", ".ja"), ("en", "")):
+    for _set, _values in DELETED_ONLY.items():
+        EXPECTED.update({(_lang, "(deleted)", _set, "-", v): WORKLOG for v in _values})
     EXPECTED.update({
-        (_lang, "code", "-", "CREATE TYPE ... AS ENUM ('low', 'medium', 'high')"): TOP3,
-        (_lang, "code", "-", "WHERE p >= 'medium'"): TOP3,
-        (_lang, "link", "+", "AUDIT-LOG.md"): MOVE,
-        (_lang, "link", "+", "AUDIT-LOG.ja.md"): MOVE,
-        (_lang, "link", "+", f"ROUND6-RESULTS{_sfx}.md"): "FINDINGS links to the round 6 page",
-        (_lang, "code", "+", "SET TIME ZONE 'UTC'"): CONF,
-        (_lang, "code", "+", "2026-12-03 12:00:00+00"): CONF,
-        (_lang, "code", "+", "P1Jdbc"): CONF,
-        (_lang, "code", "+", "-Duser.timezone=UTC"): ROUND6,
-        (_lang, "code", "+", "FACTCHECK.md"): ROUND6,
-        (_lang, "code", "+", "PLAN.md"): ROUND6,
-        (_lang, "code", "+", "no-1"): ROUND6,
-        (_lang, "code", "+", "no-46"): ROUND6,
-        (_lang, "number", "+", "4.0"): ROUND6,
-        (_lang, "link", "+", "LICENSE"): ROUND6,
-        (_lang, "link", "+", "LICENSE-docs"): ROUND6,
-        (_lang, "link", "+", "tools/linkcheck.py"): ROUND6,
-        (_lang, "link", "+", "tools/restructure_check.py"): ROUND6,
-        (_lang, "link", "+", "tools/selftest_gen.py"): ROUND6,
-        (_lang, "code", "+", "-c"): SRC7,
-        (_lang, "code", "+", "ConnectionFactoryImpl.getParametersForStartup"): SRC7,
-        (_lang, "code", "+", "PGC_S_CLIENT"): SRC7,
-        (_lang, "code", "+", "ProcessStartupPacket"): SRC7,
-        (_lang, "code", "+", "TimeZone"): SRC7,
-        (_lang, "code", "+", "process_startup_options"): SRC7,
-        (_lang, "number", "+", "42.7.15"): SRC7,
-        (_lang, "link", "+", "https://github.com/pgjdbc/pgjdbc/blob/REL42.7.15/pgjdbc/src/main/java/org/postgresql/core/v3/"
-                             "ConnectionFactoryImpl.java#L465-L502"): SRC7,
-        (_lang, "link", "+", "https://github.com/postgres/postgres/blob/REL_17_12/src/backend/tcop/backend_startup.c"
-                             "#L742-L786"): SRC7,
-        (_lang, "link", "+", "https://github.com/postgres/postgres/blob/REL_17_12/src/backend/utils/init/postinit.c"
-                             "#L1262-L1318"): SRC7,
+        (_lang, "README", "code", "+", "ok"): METHOD,
+        (_lang, "README", "code", "+", "r2_p1_session"): METHOD,
+        (_lang, "README", "code", "+", "spring_all"): METHOD,
+        (_lang, "README", "code", "-", "reports/"): "the note on files kept outside the repository was removed",
+        (_lang, "FINDINGS", "link", "+", "README.ja.md#検証の方法" if _lang == "ja" else "README.md#method"):
+            "FINDINGS points to the method section of README",
+        (_lang, "FINDINGS", "no", "-", "8"): "the remark on how the ranking of the five findings changed was removed",
+        (_lang, "FINDINGS", "no", "-", "10"): "the remark on findings whose severity changed was removed",
+        (_lang, "FINDINGS", "no", "-", "41"): "the remark on findings whose severity changed was removed",
+        (_lang, "FINDINGS", "no", "-", "22"): ("the section that grouped findings by priority was removed; that the "
+                                               "docs say GiST is not supported is in No. 22"),
+        (_lang, "FINDINGS", "no", "-", "29"): ("the section that grouped findings by priority was removed; the Limits "
+                                               "and Constraints page is cited in No. 29"),
+        (_lang, "FINDINGS", "no", "-", "30"): ("the section that grouped findings by priority was removed; the "
+                                               "documented defaults and the per-instance setting are in No. 30"),
+        (_lang, "FINDINGS", "number", "-", "5.9"): "the items not done no longer cite the item numbers of the plan",
+        (_lang, "FINDINGS", "number", "-", "5.10"): "the items not done no longer cite the item numbers of the plan",
+        (_lang, "FINDINGS", "number", "+", "04"): "How to read gives 2026-12-04, the day the docs pages were fetched",
+        (_lang, "PRACTICAL-SCENARIOS", "code", "-", "options=-c%20TimeZone=Asia/Tokyo"): TZ_FIX,
+        (_lang, "PRACTICAL-SCENARIOS", "number", "-", "20"): TZ_FIX + " (the 20 of %20)",
+        (_lang, "PRACTICAL-SCENARIOS", "no", "+", "7"): TZ_FIX,
+        (_lang, "PRACTICAL-SCENARIOS", "link", "+", f"ROUND6-RESULTS{_sfx}.md"): TZ_FIX,
+        (_lang, "PRACTICAL-SCENARIOS", "link", "+", "results/pg17/r6_r4_tz_jdbc_utc_20261207-125432.txt"): TZ_FIX,
+        (_lang, "PRACTICAL-SCENARIOS", "link", "+", "results/tidb/r6_r4_tz_jdbc_utc_20261207-125753.txt"): TZ_FIX,
+        (_lang, "PRACTICAL-SCENARIOS", "number", "-", "04"): INTRO,
+        (_lang, "RESULTS", "code", "-", "<psql exited>"): FIX_RECORD,
+        (_lang, "RESULTS", "code", "-", "FACTCHECK.md"): FIX_RECORD + ", with the name of an unpublished note",
+        (_lang, "RESULTS", "code", "-", "case6_detail"): FIX_RECORD,
+        (_lang, "RESULTS", "number", "-", "62"): FIX_RECORD,
+        (_lang, "ROUND2-RESULTS", "code", "-", "r2_p1_session"): FIX_RECORD,
+        (_lang, "ROUND2-RESULTS", "code", "-", "r2_tz_jdbc"): FIX_RECORD,
+        (_lang, "ROUND2-RESULTS", "number", "-", "4.2"): "the item numbers of the plan were removed",
+        (_lang, "ROUND2-RESULTS", "number", "-", "4.3"): "the item numbers of the plan were removed",
+        (_lang, "ROUND2-RESULTS", "link", "+", f"ROUND2-RESULTS{_sfx}.md"): "the split pages link to the contents page",
+        (_lang, "ROUND3-RESULTS", "code", "-", "M-07"): ("an expected-value check names the output line by its text "
+                                                        "instead of its label; both match the same lines of the logs"),
+        (_lang, "ROUND3-RESULTS", "code", "+", "timestamp (without time zone) column"): (
+            "an expected-value check names the output line by its text instead of its label; both match the same "
+            "lines of the logs"),
+        (_lang, "ROUND3-RESULTS", "number", "-", "04"): INTRO,
+        (_lang, "ROUND3-RESULTS", "number", "-", "30"): INTRO,
     })
-EXPECTED[("ja", "link", "+", "FINDINGS.ja.md")] = MOVE
-EXPECTED[("en", "link", "+", "FINDINGS.md")] = MOVE
+    for _n in ("01", "02", "04", "06", "07"):
+        EXPECTED[(_lang, "ROUND4-RESULTS", "number", "-", _n)] = INTRO
+EXPECTED[("en", "FINDINGS", "no", "+", "44")] = "How to read writes \"No. 1 to No. 44\""
 
 
-def git_show(ref, path):
-    out = subprocess.run(["git", "show", f"{ref}:{path}"], cwd=ROOT, capture_output=True, check=True)
-    return out.stdout.decode("utf-8")
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True).stdout.decode("utf-8")
+
+
+def docs_at(ref):
+    """{path: text} of the Markdown documents at the repository root, at ref (None: the working tree)."""
+    if ref is None:
+        names = [n for n in git("ls-files", "*.md").split("\n") if n and "/" not in n]
+        return {n: open(os.path.join(ROOT, n), encoding="utf-8").read() for n in names if os.path.exists(os.path.join(ROOT, n))}
+    names = [n for n in git("ls-tree", "--name-only", ref).split("\n") if n.endswith(".md")]
+    return {n: git("show", f"{ref}:{n}") for n in names}
+
+
+def lang_of(name):
+    return "ja" if name.endswith(".ja.md") else "en"
+
+
+def family_of(name):
+    base = name[:-6] if name.endswith(".ja.md") else name[:-3]
+    if re.fullmatch(r"ROUND2-RESULTS(-[1-7])?", base):
+        return "ROUND2-RESULTS"
+    return base if base in FAMILIES else None
 
 
 def extract(text):
@@ -99,59 +151,85 @@ def extract(text):
     return sets
 
 
-def defined(text, headings):
+def union(texts):
+    out = {name: set() for name in SETS}
+    for t in texts:
+        for name, values in extract(t).items():
+            out[name] |= values
+    return out
+
+
+def findings_numbers(text):
+    want = {str(i) for i in range(1, 47)}
     rows = set(re.findall(r"^\| (\d+) \|", text, re.M))
-    if not headings:
-        return rows, None
-    return rows, set(re.findall(r"^### No\. (\d+) ", text, re.M))
+    heads = set(re.findall(r"^### No\. (\d+) ", text, re.M))
+    return [(label, got, want) for label, got in (("summary rows", rows), ("### No. headings", heads)) if got != want]
+
+
+def section(text, heading):
+    """The text of the section that starts with heading, up to the next "## " heading; empty when there is none."""
+    if heading not in text:
+        return ""
+    rest = text.split(heading, 1)[1]
+    return rest.split("\n## ", 1)[0]
+
+
+def by_rule(key, old, cur, tz):
+    lang, fam, name, sign, v = key
+    target = v.split("#", 1)[0]
+    if name == "link" and sign == "-" and target in old and target not in cur:
+        return "rule: a link to a document that no longer exists"
+    if name == "link" and sign == "+" and target in cur and target not in old:
+        return "rule: a link to a document that did not exist at OLD"
+    if fam == "FINDINGS" and sign == "+" and v in tz[lang][name]:
+        return "rule: a value of the new section \"Time zone summary\""
+    return None
 
 
 def main():
-    old_ref = sys.argv[1] if len(sys.argv) > 1 else "0d2be65"
-    ch1_ref = sys.argv[2] if len(sys.argv) > 2 else "4a8ac9e"
+    old_ref = sys.argv[1] if len(sys.argv) > 1 else "657655c"
+    old, cur = docs_at(old_ref), docs_at(None)
     failed = 0
     seen = set()
-    for lang, sfx in (("ja", ".ja"), ("en", "")):
-        old = git_show(old_ref, f"FINDINGS{sfx}.md")
-        ch1 = git_show(ch1_ref, f"FINDINGS{sfx}.md")
-        cur = open(os.path.join(ROOT, f"FINDINGS{sfx}.md"), encoding="utf-8").read()
-        log = open(os.path.join(ROOT, f"AUDIT-LOG{sfx}.md"), encoding="utf-8").read()
-        a, c, n = extract(old), extract(ch1), extract(cur + "\n" + log)
-        skipped = {name: a[name] ^ c[name] for name in SETS}
-        print(f"[{lang}] chapter 1 changes left out: "
-              + ", ".join(f"{name} {len(skipped[name])}" for name in SETS))
-        rows_old, _ = defined(old, False)
-        rows_new, heads_new = defined(cur, True)
-        want = {str(i) for i in range(1, 47)}
-        for label, got in (("table rows in OLD", rows_old), ("summary rows", rows_new), ("### No. headings", heads_new)):
-            if got != want:
-                print(f"[{lang}] FAIL {label}: missing {sorted(want - got, key=int)}, extra {sorted(got - want, key=int)}")
-                failed += 1
-        for name in SETS:
-            removed = a[name] - n[name] - skipped[name]
-            added = n[name] - a[name] - skipped[name]
-            if name == "link":
-                anchors = {v for v in added if re.fullmatch(r"#no-\d+", v)}
-                added -= anchors
-                if anchors == {f"#no-{i}" for i in range(1, 47)}:
-                    print(f"[{lang}] link + '#no-1' to '#no-46' (46): links to the new per-No sections")
-                else:
-                    print(f"[{lang}] FAIL anchor links: {sorted(anchors)}")
-                    failed += 1
-            for sign, values in (("-", removed), ("+", added)):
-                for v in sorted(values):
-                    key = (lang, name, sign, v)
-                    seen.add(key)
-                    reason = EXPECTED.get(key)
-                    if reason is None:
-                        print(f"[{lang}] UNEXPECTED {name} {sign} {v!r}")
-                        failed += 1
-                    else:
-                        print(f"[{lang}] {name} {sign} {v!r}: {reason}")
+    diffs = []
+    tz = {}
+    for lang in ("ja", "en"):
+        findings = cur[f"FINDINGS{'.ja' if lang == 'ja' else ''}.md"]
+        tz[lang] = extract(section(findings, TZ_HEADINGS[lang]))
+        cur_all = union(t for n, t in cur.items() if lang_of(n) == lang)
+        for fam in FAMILIES:
+            a = union(t for n, t in old.items() if lang_of(n) == lang and family_of(n) == fam)
+            b = union(t for n, t in cur.items() if lang_of(n) == lang and family_of(n) == fam)
+            for name in SETS:
+                diffs += [(lang, fam, name, "-", v) for v in a[name] - b[name]]
+                diffs += [(lang, fam, name, "+", v) for v in b[name] - a[name]]
+        for n in sorted(n for n in old if lang_of(n) == lang and n not in cur):
+            a = extract(old[n])
+            for name in SETS:
+                diffs += [(lang, "(deleted)", name, "-", v) for v in a[name] - cur_all[name]]
+            print(f"[{lang}] {n} is not in the working tree; its values are compared with all {lang} documents "
+                  f"and listed under (deleted)")
+        for label, got, want in findings_numbers(findings):
+            print(f"[{lang}] FAIL FINDINGS {label}: missing {sorted(want - got, key=int)}, "
+                  f"extra {sorted(got - want, key=int)}")
+            failed += 1
+    diffs = sorted(set(diffs))
+    for key in diffs:
+        lang, fam, name, sign, v = key
+        reason = EXPECTED.get(key)
+        if reason is not None:
+            seen.add(key)
+        else:
+            reason = by_rule(key, old, cur, tz)
+        if reason is None:
+            print(f"[{lang}] UNEXPECTED {fam} {name} {sign} {v!r}")
+            failed += 1
+        else:
+            print(f"[{lang}] {fam} {name} {sign} {v!r}: {reason}")
     for key in sorted(set(EXPECTED) - seen):
-        print(f"[{key[0]}] NOT SEEN {key[1]} {key[2]} {key[3]!r}: {EXPECTED[key]}")
+        print(f"[{key[0]}] NOT SEEN {key[1]} {key[2]} {key[3]} {key[4]!r}: {EXPECTED[key]}")
         failed += 1
-    print(f"restructure_check: {failed} problem(s)")
+    print(f"restructure_check: {len(diffs)} difference(s), {failed} problem(s)")
     return 1 if failed else 0
 
 

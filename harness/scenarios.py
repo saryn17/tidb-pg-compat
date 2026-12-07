@@ -1,5 +1,5 @@
-"""Multi-session scenarios. Case 5, 6, 7-1 and 7-2 are copied from the brief's step tables;
-the others are this repository's own. selftest-* exist only to check harness/run_two.py.
+"""Multi-session scenarios. Case 5, 6, 7-1 and 7-2 are round 1's cases (RESULTS.md).
+selftest-* exist only to check harness/run_two.py.
 
 A step is (step number, session, sql). Two special values:
   AWAIT               record the result of the session's step that is still waiting
@@ -69,8 +69,8 @@ def case7_2(level: str):
     return _case7(level, "balance - 10", "balance - 20")
 
 
-# Not in the brief: follow-ups to narrow down what TiDB returned in case6 RR.
-# Step numbers here are this file's own sequence, not the brief's.
+# Follow-ups to narrow down what TiDB returned in case6 RR.
+# Step numbers here are this file's own sequence.
 
 def case6_detail(level: str):
     """case6, but show on_call, read again without a lock, then take bob off call and commit."""
@@ -126,7 +126,7 @@ def mr_forupdate_nowrite(level: str):
 
 
 # ---------------------------------------------------------------------------
-# Round 2. Names start with r2-. Each pins down one question; see PLAN.md (P0-3, 3.2).
+# Round 2. Names start with r2-. Each pins down one question (P0-3 and 3.2 in ROUND2-RESULTS-2.md).
 # ---------------------------------------------------------------------------
 
 def r2_c7_returning(level: str):
@@ -396,7 +396,7 @@ def r2_queue_stale(level: str):
 
 
 def r3_queue_batch(level: str):
-    """Round 3 (audit M-17). Worker B handles two jobs in a row in one transaction. B takes job 1; meanwhile
+    """Round 3. Worker B handles two jobs in a row in one transaction. B takes job 1; meanwhile
     worker A takes the next free job (2, since 1 is locked), finishes it and commits; B marks job 1 done and asks
     for its next job in the same transaction."""
     return JOBS_PREP, [
@@ -442,7 +442,7 @@ R2_SCENARIOS = {
 }
 
 
-# P1 of the round 2 brief (5.3 advisory locks, 5.7 sequences, 5.8 lock_timeout).
+# Round 2, P1 (5.3 advisory locks, 5.7 sequences, 5.8 lock_timeout).
 NO_PREP = "SELECT 1 AS no_prep;\n"
 
 

@@ -7,8 +7,8 @@
 
 The JDK runs in a container so it can reach the local PostgreSQL on the docker network
 without publishing a port. JDBC_URL / DB_USER / DB_PASS reach docker as `-e NAME` (no value
-on the command line), as the brief's example expects. The JDK version is read in a separate
-container that gets no connection values, so it is written to the header without redaction.
+on the command line). The JDK version is read in a separate container that gets no connection
+values, so it is written to the header without redaction.
 """
 from __future__ import annotations
 

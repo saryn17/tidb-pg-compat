@@ -2,16 +2,16 @@
 
 **English** | [日本語](FINDINGS.ja.md)
 
-Every point where TiDB gave a different result from PostgreSQL. They come from round 1 ([RESULTS.md](RESULTS.md)), round 2 ([ROUND2-RESULTS.md](ROUND2-RESULTS.md), a contents page for 7 result pages, and [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md)), round 3, added after the round 2 audit ([ROUND3-RESULTS.md](ROUND3-RESULTS.md)), and round 4, added after the round 3 audit ([ROUND4-RESULTS.md](ROUND4-RESULTS.md)). The steps of No. 11 and No. 12 run on Aurora DSQL are in [ROUND5-RESULTS.md](ROUND5-RESULTS.md), and No. 2, 6, 7, 45 and 46 measured again with the JVM in UTC are in [ROUND6-RESULTS.md](ROUND6-RESULTS.md). After the summary come the details of each difference, where the official docs and the measurements disagree, five findings to watch in practice, the report candidates, and the items not done.
+Every point where TiDB gave a different result from PostgreSQL. They come from round 1 ([RESULTS.md](RESULTS.md)), round 2 ([ROUND2-RESULTS.md](ROUND2-RESULTS.md), a contents page for 7 result pages, and [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md)), round 3 ([ROUND3-RESULTS.md](ROUND3-RESULTS.md)) and round 4 ([ROUND4-RESULTS.md](ROUND4-RESULTS.md)). The steps of No. 11 and No. 12 run on Aurora DSQL are in [ROUND5-RESULTS.md](ROUND5-RESULTS.md), and No. 2, 6, 7, 45 and 46 measured with the JVM in UTC are in [ROUND6-RESULTS.md](ROUND6-RESULTS.md). After the summary come the details of each difference, where the official docs and the measurements disagree, five findings to watch in practice, and the items not done.
 
-How the verification was done, and the record of the responses to the audits, are in [AUDIT-LOG.md](AUDIT-LOG.md).
+The method is in [README.md](README.md#method).
 
 ## How to read
 
 - Compared: PostgreSQL 17.12 and PostgreSQL 18.7 (both in local Docker) and TiDB Cloud Starter (PostgreSQL compatible, us-east-1, build `20261201-0dbe462`, `server_version_num` 170000)
 - A "difference" is a result that differs from PostgreSQL 17.12. The 119 logs run on PostgreSQL 18.7 were compared by script with the 17.12 logs of the same name ([tools/sweep1718.py](tools/sweep1718.py), LOCATION lines dropped). 9 differed: the NOT NULL constraint metadata (Case 3; No. 25 and No. 31), the version strings (5 logs), the line numbers and function names in the LOCATION field and the transaction numbers of a deadlock, the local pg_dump 17.12 refusing 18.7, and the round 1 Java runner printing the JDK version. Apart from the NOT NULL metadata, the SQL tested means the same on 18.7 as on 17.12
-- Each TiDB experiment was run 3 times and gave the same result each time (pg_dump output is the same apart from the `\restrict` key, which changes on every run). The exceptions are the round 1 environment check, the stage 5 reruns in round 2 and `tidb_version()` in round 4, which were run once (each result page says so). The counts of the parallel runs vary, so for them we compared which statements raise errors and whether the final value matches the number of successes
-- The layers are the five of the article's outline: 1 connection, 2 syntax, 3 semantics, 4 metadata (catalog, error fields, tools), 5 transactions
+- Each TiDB experiment was run 3 times and gave the same result each time (pg_dump output is the same apart from the `\restrict` key, which changes on every run). The exceptions are the round 1 environment check, the stage 5 reruns in round 2 and `tidb_version()` in round 4, which were run once (each result page says so). The counts of the parallel runs vary, so for them the comparison covers which statements raise errors and whether the final value matches the number of successes
+- There are five layers: 1 connection, 2 syntax, 3 semantics, 4 metadata (catalog, error fields, tools), 5 transactions
 - Other documents refer to the numbers, so each finding keeps its number. The summary is in order of severity (S, A, B, C, D), and by number within the same severity. The details are in order of number. By severity: S 4, A 7, B 11, C 11, D 13
 - Severity is the impact on an app written in the way that triggers it, on five levels
   - S: data is silently corrupted, lost, or visible to others
@@ -20,10 +20,10 @@ How the verification was done, and the record of the responses to the audits, ar
   - C: operations and tools. A statement that succeeds on PostgreSQL and always fails on TiDB (missing syntax or function) is noticed on the first run, so it is C. A failure that depends on the value is B
   - D: display and messages
 - Severity is rated on the state left in the database and on the results the app receives. Side effects on external systems (email, payment APIs and so on) are not part of the severity
-- Official docs: the classification of what TiDB's official docs say. "Documented specifically" (the docs name the behavior), "General statement only" (the section that covers it has only a general statement), "Not documented". Each finding links to the sections the classification rests on (the quotes are not copied here). The pages checked are the [compatibility page](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/), the [data types page](https://docs.pingcap.com/tidbcloud/pg-data-types/), the [transactions page](https://docs.pingcap.com/tidbcloud/pg-transactions-copy/), the [FAQ](https://docs.pingcap.com/tidbcloud/pg-faq/), the [extensions page](https://docs.pingcap.com/tidbcloud/pg-extensions-overview/), "[PostgreSQL Session Parameters](https://docs.pingcap.com/tidbcloud/pg-session-parameters/)" and "[PostgreSQL Limits and Constraints](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/)". Which findings were checked against which pages, and when, is in "How the verification was done" in [AUDIT-LOG.md](AUDIT-LOG.md). Where the docs state PostgreSQL's behavior and the measurement does not match, the parentheses after the classification say "contradicts the measurement"
+- Official docs: the classification of what TiDB's official docs say. "Documented specifically" (the docs name the behavior), "General statement only" (the section that covers it has only a general statement), "Not documented". Each finding links to the sections the classification rests on (the quotes are not copied here). Where the docs state PostgreSQL's behavior and the measurement does not match, the parentheses after the classification say "contradicts the measurement"
+- Pages checked: the [compatibility page](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/), the [data types page](https://docs.pingcap.com/tidbcloud/pg-data-types/), the [transactions page](https://docs.pingcap.com/tidbcloud/pg-transactions-copy/), the [FAQ](https://docs.pingcap.com/tidbcloud/pg-faq/), the [extensions page](https://docs.pingcap.com/tidbcloud/pg-extensions-overview/), "[PostgreSQL Session Parameters](https://docs.pingcap.com/tidbcloud/pg-session-parameters/)" and "[PostgreSQL Limits and Constraints](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/)". No. 2, 3, 6 to 9, 19, 20, 26 to 30 and 41 to 44 were checked against the compatibility page, the data types page and the FAQ. No. 45 was checked against the text of the compatibility, data types and transactions pages and the FAQ, fetched on 2026-12-04. The other rows from No. 1 to No. 44 were checked against the compatibility page, the data types page, the transactions page, the FAQ and the extensions page. Every row was also checked against the Session Parameters and Limits and Constraints pages, fetched on 2026-12-04
 - Confidence: "Measured" when the database's responses were measured. "Partly measured" when the finding includes app or library behavior that was not run
 - Minimal repro: the TiDB log. It holds the SQL as run and its output. Two-session logs also show which session sent what, in which order, and when
-- Report candidate: which of three kinds it would be if reported (an error in the official docs, an undocumented difference, a likely bug)
 
 ## Summary
 
@@ -76,6 +76,8 @@ How the verification was done, and the record of the responses to the audits, ar
 | 43 | Releasing an advisory lock that is not held gives no warning | D | Not documented | [Details](#no-43) |
 | 44 | Small metadata differences | D | General statement only | [Details](#no-44) |
 
+Nothing that looked like a security problem was found. Row-level security and column-level GRANT, checked with two roles, gave the same results as PostgreSQL 17. The only difference was the `GRANT` command tag, listed as No. 40.
+
 ## Details of each difference
 
 <a id="no-1"></a>
@@ -88,7 +90,6 @@ SERIALIZABLE does not prevent write skew. In the on-call roster (Case 5), Postgr
 - Official docs: Documented specifically (no SSI, and the downgrade. It does not say that write skew happens). Basis: [compatibility page, Transaction isolation](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#transaction-isolation)
 - Confidence: Measured
 - Minimal repro: [Case 5](results/tidb/case5_S_run1_20261203-171638.txt)
-- Report candidate: No (documented)
 
 <a id="no-2"></a>
 ### No. 2 timestamptz input without an offset is read as UTC
@@ -102,7 +103,6 @@ As an effect that shows up on migration, values written through pgJDBC (JVM in A
 - Official docs: Documented specifically (Session Parameters page: the session time zone affects how TIMESTAMPTZ values are interpreted. Contradicts the measurement). Basis: [Session Parameters page, Time zone](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#time-zone)
 - Confidence: Measured
 - Minimal repro: [r2_probe_tz](results/tidb/r2_probe_tz_20261204-054619.txt) (main evidence), [R3TzJdbc](results/tidb/r3_tz_jdbc_20261204-104618.txt), [R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)
-- Report candidate: Yes (likely bug. It also contradicts the Session Parameters page)
 - Configurations affected: differences appeared with psql in an Asia/Tokyo session, with pgJDBC and the JVM in Asia/Tokyo (rounds 3 and 4), and with pgJDBC, the JVM in UTC and `SET TIME ZONE 'Asia/Tokyo'` sent after connecting. With both the JVM and the session in UTC (psql after `SET TIME ZONE 'UTC'`, and pgJDBC with the JVM in UTC on a plain connection, or with `stringtype=unspecified` in the URL and `setString`), there was no difference. [ROUND6-RESULTS.md](ROUND6-RESULTS.md)
 
 <a id="no-3"></a>
@@ -115,7 +115,6 @@ NUMERIC keeps about 29 significant digits and rounds longer values without an er
 - Official docs: Documented specifically (96-bit coefficient, up to 28 decimal places, applies whatever precision is declared, an example of rounding). Basis: [Data Types page, Numeric types](https://docs.pingcap.com/tidbcloud/pg-data-types/#numeric-types)
 - Confidence: Measured
 - Minimal repro: [r2_probe_numlit](results/tidb/r2_probe_numlit_20261204-055854.txt)
-- Report candidate: No (documented)
 
 <a id="no-4"></a>
 ### No. 4 ENUM comparison operators and MIN/MAX follow the label text
@@ -127,7 +126,6 @@ ENUM comparison operators, MIN/MAX and greatest/least follow the label text, not
 - Official docs: Documented specifically (Limits and Constraints page: comparison and ordering use the label text, not the declaration order. MIN/MAX and greatest/least are not named. The compatibility page has one sentence, on sorting). Basis: [Limits and Constraints page, Custom type constraints](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/#custom-type-constraints), [compatibility page, DDL and schema behavior](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#ddl-and-schema-behavior)
 - Confidence: Measured
 - Minimal repro: [Case 2](results/tidb/case2_enum_20261203-171601.txt), [r2_p1_enum](results/tidb/r2_p1_enum_20261204-053724.txt)
-- Report candidate: Yes (doc improvement: state the comparison order on the compatibility page too)
 
 <a id="no-5"></a>
 ### No. 5 ENUM ORDER BY follows the label text
@@ -139,7 +137,6 @@ ENUM ORDER BY follows the label text (high → low → medium). PostgreSQL follo
 - Official docs: Documented specifically. Basis: [compatibility page, DDL and schema behavior](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#ddl-and-schema-behavior), [Limits and Constraints page, Custom type constraints](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/#custom-type-constraints)
 - Confidence: Measured
 - Minimal repro: [Case 2](results/tidb/case2_enum_20261203-171601.txt)
-- Report candidate: No (documented)
 
 <a id="no-6"></a>
 ### No. 6 timestamptz converted to text is UTC time without an offset
@@ -151,7 +148,6 @@ Converting timestamptz to text with `::text`, `CAST(... AS varchar)`, `||`, `con
 - Official docs: Documented specifically (Session Parameters page: the session time zone affects how TIMESTAMPTZ values are displayed. Contradicts the measurement). Basis: [Session Parameters page, Time zone](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#time-zone)
 - Confidence: Measured
 - Minimal repro: [r2_probe_tztext](results/tidb/r2_probe_tztext_20261204-060253.txt), [P1Jdbc part 6](results/tidb/p1jdbc_20261204-053912.txt)
-- Report candidate: Yes (likely bug. Report it apart from No. 2 and 45, with cross-references. It also contradicts the Session Parameters page)
 - Configurations affected: a difference appeared in each of the three configurations measured. They are psql in an Asia/Tokyo session (round 2), pgJDBC with the JVM in UTC and `SET TIME ZONE 'Asia/Tokyo'` (part 6 of `P1Jdbc`, round 2), and psql after `SET TIME ZONE 'UTC'`. In the UTC session, TiDB returned `2026-12-03 12:00:00` and PostgreSQL returned `2026-12-03 12:00:00+00`, so they differed in the offset. pgJDBC with the JVM in Asia/Tokyo was not measured. [ROUND6-RESULTS.md](ROUND6-RESULTS.md)
 
 <a id="no-7"></a>
@@ -172,7 +168,6 @@ The explanation below comes from reading the source. Only the results above were
 - Official docs: General statement only (the Session Parameters page gives `UTC` as the default of `timezone`. It does not say that the TimeZone sent at connection is not used). Basis: [Session Parameters page, Common PostgreSQL-compatible parameters](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#common-postgresql-compatible-parameters)
 - Confidence: Partly measured
 - Minimal repro: [TzJdbc](results/tidb/r2_tz_jdbc_20261204-054802.txt), [R3TzJdbc](results/tidb/r3_tz_jdbc_20261204-104618.txt), [R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)
-- Report candidate: Yes (undocumented difference)
 - Configurations affected: the difference appeared with the JVM in Asia/Tokyo. With the JVM in UTC, `SHOW TimeZone` right after a plain connection was `UTC` on both, and after `SET TIME ZONE 'Asia/Tokyo'` it was `Asia/Tokyo` on both, so there was no difference. With `options` in the URL (connection (ii)), the difference appeared with the JVM in UTC. [ROUND6-RESULTS.md](ROUND6-RESULTS.md)
 
 <a id="no-8"></a>
@@ -185,7 +180,6 @@ The explanation below comes from reading the source. Only the results above were
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [r2_p1_datetime part 4](results/tidb/r2_p1_datetime_20261204-053800.txt)
-- Report candidate: Yes (likely bug)
 
 <a id="no-9"></a>
 ### No. 9 CHAR(n) is treated as VARCHAR and not padded with spaces
@@ -197,7 +191,6 @@ CHAR(n) is treated as VARCHAR and not padded with spaces. `'a'::char(3) = 'a  '`
 - Official docs: Documented specifically (no padding, and comparison with padded strings may differ). Basis: [compatibility page, Data types](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#data-types)
 - Confidence: Measured
 - Minimal repro: [r2_p1_types part 5](results/tidb/r2_p1_types_20261204-053736.txt)
-- Report candidate: No (documented)
 
 <a id="no-10"></a>
 ### No. 10 `FOR KEY SHARE` waits for an uncommitted UPDATE of a non-key column
@@ -211,7 +204,6 @@ The results after the wait are consistent with the isolation level, and the diff
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [READ COMMITTED](results/tidb/r2-lockwait-keyshare_RC_run1_20261203-184949.txt), [REPEATABLE READ](results/tidb/r2-lockwait-keyshare_RR_run1_20261203-184900.txt)
-- Report candidate: Yes (undocumented difference)
 
 <a id="no-11"></a>
 ### No. 11 In REPEATABLE READ, locking reads succeed with old values
@@ -226,7 +218,6 @@ On Aurora DSQL too, `FOR UPDATE` returned the value from before the other sessio
 - Official docs: General statement only (a general sentence that explicit row locks can protect specific invariants). Basis: [compatibility page, Transaction isolation](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#transaction-isolation)
 - Confidence: Measured
 - Minimal repro: [mr-forupdate](results/tidb/mr-forupdate_RR_run1_20261203-172641.txt), [FOR NO KEY UPDATE](results/tidb/r2-lockchanged-nokey_RR_run1_20261203-185138.txt), [SKIP LOCKED](results/tidb/r2-queue-stale_RR_run1_20261203-190530.txt), [third session](results/tidb/r2-cx-c-lock_RR_run1_20261203-183958.txt)
-- Report candidate: Yes (undocumented difference)
 
 <a id="no-12"></a>
 ### No. 12 In REPEATABLE READ, UPDATEs succeed on snapshot values
@@ -241,7 +232,6 @@ On Aurora DSQL too, the UPDATE decided on the snapshot value and returned `UPDAT
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [Case 7-1](results/tidb/case7-1_RR_run1_20261203-171901.txt), [RETURNING](results/tidb/r2-c7-returning_RR_run1_20261203-182844.txt), [version column](results/tidb/r2-version_RR_run1_20261203-185954.txt), [ON CONFLICT](results/tidb/r2-upsert-update_RR_run1_20261203-190109.txt)
-- Report candidate: Yes (undocumented difference)
 
 <a id="no-13"></a>
 ### No. 13 A transaction with only a locking read fails at COMMIT
@@ -253,7 +243,6 @@ In REPEATABLE READ, a transaction that only does a locking read and writes nothi
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [mr-forupdate-nowrite](results/tidb/mr-forupdate-nowrite_RR_run1_20261203-172902.txt), [plain SELECT](results/tidb/r2-cx-plain-nowrite_RR_run1_20261203-183318.txt)
-- Report candidate: Yes (undocumented difference)
 
 <a id="no-14"></a>
 ### No. 14 Two combinations that pass on PostgreSQL fail at COMMIT
@@ -265,7 +254,6 @@ In REPEATABLE READ, some combinations that succeed on PostgreSQL fail at COMMIT 
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [r2-cx-lockonly](results/tidb/r2-cx-lockonly_RR_run1_20261203-183608.txt), [r2-lockchanged-keyshare](results/tidb/r2-lockchanged-keyshare_RR_run1_20261203-185350.txt)
-- Report candidate: Yes (undocumented difference)
 
 <a id="no-15"></a>
 ### No. 15 Under some Spring settings, the COMMIT-time `40001` is not retried
@@ -277,7 +265,6 @@ Under Spring's DataSourceTransactionManager, the COMMIT-time `40001` of No. 12 b
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [Spring retry](results/tidb/spring_all_defaultschema_20261203-222146.txt)
-- Report candidate: No (a difference in Spring's translation. The underlying difference is No. 12)
 
 <a id="no-16"></a>
 ### No. 16 Table-constraint violations leave the error's constraint fields empty
@@ -289,7 +276,6 @@ On table-constraint violations (`23505`, `23503`, `23502`, `23514`), the error's
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [all error fields](results/tidb/errfields_20261203-182028.txt)
-- Report candidate: Yes (undocumented difference)
 
 <a id="no-17"></a>
 ### No. 17 `UNIQUE DEFERRABLE` is accepted, but the check is not deferred
@@ -301,7 +287,6 @@ On table-constraint violations (`23505`, `23503`, `23502`, `23514`), the error's
 - Official docs: Not documented (deferral is documented for foreign keys only). Basis: [compatibility page, DDL and schema behavior](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#ddl-and-schema-behavior)
 - Confidence: Measured
 - Minimal repro: [r2_ddl part 5](results/tidb/r2_ddl_20261203-215402.txt)
-- Report candidate: Yes (undocumented difference)
 
 <a id="no-18"></a>
 ### No. 18 Out-of-range SMALLINT values pass in expressions without a column
@@ -313,7 +298,6 @@ Expressions that do not go through a column return SMALLINT values out of range.
 - Official docs: Documented specifically (the range is not enforced; explicit casts are looser than assignment). That `pg_typeof` gives integer is not documented. Basis: [compatibility page, Data types](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#data-types), [Data Types page, Supported data types](https://docs.pingcap.com/tidbcloud/pg-data-types/#supported-data-types), [Data Types page, Type casts](https://docs.pingcap.com/tidbcloud/pg-data-types/#type-casts)
 - Confidence: Measured
 - Minimal repro: [expressions without a column](results/tidb/probe_smallint2_20261203-173056.txt), [r2_p1_types parts 1 and 2](results/tidb/r2_p1_types_20261204-053736.txt)
-- Report candidate: Yes (likely bug: the type `pg_typeof` gives)
 
 <a id="no-19"></a>
 ### No. 19 NUMERIC values over the limit, NaN and Infinity give `22P02`
@@ -325,7 +309,6 @@ NUMERIC values whose integer part exceeds `79228162514264337593543950335` (2 to 
 - Official docs: Documented specifically (the integer limit). NaN, Infinity and the kind of error are not documented. Basis: [Data Types page, Numeric types](https://docs.pingcap.com/tidbcloud/pg-data-types/#numeric-types)
 - Confidence: Measured
 - Minimal repro: [r2_probe_numlit](results/tidb/r2_probe_numlit_20261204-055854.txt), [r2_p1_numeric part 4](results/tidb/r2_p1_numeric_20261204-053746.txt)
-- Report candidate: Yes (NaN and Infinity are undocumented differences. The limit is documented)
 
 <a id="no-20"></a>
 ### No. 20 A timestamp at 24:00:00 gives `22P02`
@@ -337,7 +320,6 @@ NUMERIC values whose integer part exceeds `79228162514264337593543950335` (2 to 
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [r2_p1_datetime part 5](results/tidb/r2_p1_datetime_20261204-053800.txt)
-- Report candidate: Yes (undocumented difference)
 
 <a id="no-21"></a>
 ### No. 21 `current_schema` and `current_role` without parentheses are syntax errors
@@ -349,7 +331,6 @@ NUMERIC values whose integer part exceeds `79228162514264337593543950335` (2 to 
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [functions without parentheses](results/tidb/r2_probe_sqlfuncs_20261203-221738.txt), [Spring startup](results/tidb/spring_all_20261203-221515.txt)
-- Report candidate: Yes (likely bug)
 
 <a id="no-22"></a>
 ### No. 22 `EXCLUDE USING gist` is a syntax error
@@ -361,7 +342,6 @@ NUMERIC values whose integer part exceeds `79228162514264337593543950335` (2 to 
 - Official docs: General statement only (GiST is documented as unsupported. EXCLUDE constraints are not named). Basis: [compatibility page, Indexes](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#indexes)
 - Confidence: Measured
 - Minimal repro: [r2_ddl part 7](results/tidb/r2_ddl_20261203-215402.txt)
-- Report candidate: No (it follows from the note that GiST is unsupported. If raised, as a request to name EXCLUDE in the docs)
 
 <a id="no-23"></a>
 ### No. 23 OVERRIDING SYSTEM VALUE is a syntax error
@@ -373,7 +353,6 @@ NUMERIC values whose integer part exceeds `79228162514264337593543950335` (2 to 
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [r2_ddl part 9](results/tidb/r2_ddl_20261203-215402.txt)
-- Report candidate: Yes (undocumented difference)
 
 <a id="no-24"></a>
 ### No. 24 Constraint definitions are not normalized
@@ -385,7 +364,6 @@ Constraint definitions are not normalized. `pg_get_constraintdef` and `\d` give 
 - Official docs: General statement only (the catalog is not identical to PostgreSQL). Basis: [compatibility page, System catalogs and tooling](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#system-catalogs-and-tooling)
 - Confidence: Measured
 - Minimal repro: [Case 3](results/tidb/case3_check_20261203-171614.txt), [pg_dump](results/tidb/r2_p1_dump_20261204-053956.txt)
-- Report candidate: No (within the general statement)
 
 <a id="no-25"></a>
 ### No. 25 information_schema has no NOT NULL constraint rows
@@ -397,7 +375,6 @@ Constraint definitions are not normalized. `pg_get_constraintdef` and `\d` give 
 - Official docs: General statement only (the catalog is not identical to PostgreSQL). Basis: [compatibility page, System catalogs and tooling](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#system-catalogs-and-tooling)
 - Confidence: Measured
 - Minimal repro: [Case 3](results/tidb/case3_check_20261203-171614.txt), [r2_p1_meta part 2](results/tidb/r2_p1_meta_20261204-053852.txt)
-- Report candidate: No (within the general statement)
 
 <a id="no-26"></a>
 ### No. 26 `enum_range` and the other ENUM functions do not exist
@@ -409,7 +386,6 @@ Constraint definitions are not normalized. `pg_get_constraintdef` and `\d` give 
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [r2_p1_enum part 4](results/tidb/r2_p1_enum_20261204-053724.txt)
-- Report candidate: Yes (undocumented difference)
 
 <a id="no-27"></a>
 ### No. 27 `to_date` and `to_timestamp` with a format do not exist
@@ -421,7 +397,6 @@ Constraint definitions are not normalized. `pg_get_constraintdef` and `\d` give 
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [r2_p1_datetime part 4](results/tidb/r2_p1_datetime_20261204-053800.txt)
-- Report candidate: Yes (undocumented difference)
 
 <a id="no-28"></a>
 ### No. 28 Three `DatabaseMetaData` calls fail
@@ -433,33 +408,30 @@ The pgJDBC `DatabaseMetaData` calls `getPrimaryKeys`, `getIndexInfo` and `getBes
 - Official docs: General statement only (the catalog is partly implemented, and tools should be checked before use). Basis: [compatibility page, System catalogs and tooling](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#system-catalogs-and-tooling)
 - Confidence: Measured
 - Minimal repro: [MetaJdbc](results/tidb/r2_meta_jdbc_20261204-055422.txt)
-- Report candidate: Yes (likely bug)
 
 <a id="no-29"></a>
 ### No. 29 The collation is `C`, so text sorts by character code
 
-The database collation is `C`. ORDER BY and comparisons on text follow the character code order (`'a' < 'B'` is f, and upper case sorts before lower case). The PostgreSQL container we compared with uses `en_US.utf8`. PostgreSQL gives the same order on a database created with `C`, so this is C, a difference in defaults.
+The database collation is `C`. ORDER BY and comparisons on text follow the character code order (`'a' < 'B'` is f, and upper case sorts before lower case). The PostgreSQL container used for the comparison uses `en_US.utf8`. PostgreSQL gives the same order on a database created with `C`, so this is C, a difference in defaults.
 
 - Severity: C
 - Layer: 3 (semantics)
 - Official docs: Documented specifically (Limits and Constraints page: text without an explicit collation sorts byte by byte). Basis: [Limits and Constraints page, Collation constraints](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/#collation-constraints)
 - Confidence: Measured
 - Minimal repro: [r2_p1_ident parts 3 and 4](results/tidb/r2_p1_ident_20261204-053820.txt)
-- Report candidate: No (documented)
 
 <a id="no-30"></a>
 ### No. 30 Defaults such as `statement_timeout` differ
 
-The default `statement_timeout` is 12 hours (`43200000ms`), and `idle_in_transaction_session_timeout` is 5 minutes (`300000ms`). PostgreSQL's defaults are both 0 (no limit). With these defaults, a transaction left open and idle for 5 minutes should lose its connection (we did not wait 5 minutes; with the timeout set to 1 second, the connection is closed with `25P03`, as on PostgreSQL).
+The default `statement_timeout` is 12 hours (`43200000ms`), and `idle_in_transaction_session_timeout` is 5 minutes (`300000ms`). PostgreSQL's defaults are both 0 (no limit). With these defaults, a transaction left open and idle for 5 minutes should lose its connection (waiting 5 minutes was not tried; with the timeout set to 1 second, the connection is closed with `25P03`, as on PostgreSQL).
 
 The documented defaults (`statement_timeout` 60 seconds, idle transactions 600 seconds) are different too. The values may be overridden per instance. Which values are the real defaults was not checked.
 
 - Severity: C
 - Layer: 1 (connection)
-- Official docs: Documented specifically (Session Parameters and Limits and Constraints pages. The defaults differ from what we measured). Basis: [Session Parameters page, Common PostgreSQL-compatible parameters](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#common-postgresql-compatible-parameters), [Session Parameters page, Statement timeout](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#statement-timeout), [Limits and Constraints page, Engine limits](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/#engine-limits)
+- Official docs: Documented specifically (Session Parameters and Limits and Constraints pages. The defaults differ from the measured values). Basis: [Session Parameters page, Common PostgreSQL-compatible parameters](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#common-postgresql-compatible-parameters), [Session Parameters page, Statement timeout](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#statement-timeout), [Limits and Constraints page, Engine limits](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/#engine-limits)
 - Confidence: Partly measured
 - Minimal repro: [r2_p1_session parts 4 and 5](results/tidb/r2_p1_session_20261204-053840.txt)
-- Report candidate: Yes (the values seen on this instance differ from the documented defaults)
 
 <a id="no-31"></a>
 ### No. 31 `pg_constraint` has a NOT NULL row
@@ -471,7 +443,6 @@ The documented defaults (`statement_timeout` 60 seconds, idle transactions 600 s
 - Official docs: General statement only (the catalog is not identical to PostgreSQL). Basis: [compatibility page, System catalogs and tooling](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#system-catalogs-and-tooling)
 - Confidence: Measured
 - Minimal repro: [Case 3](results/tidb/case3_check_20261203-171614.txt)
-- Report candidate: No
 
 <a id="no-32"></a>
 ### No. 32 SERIALIZABLE gives a warning and is downgraded to REPEATABLE READ
@@ -483,7 +454,6 @@ Asking for SERIALIZABLE, at BEGIN or with `SET SESSION CHARACTERISTICS`, gives `
 - Official docs: Documented specifically (the downgrade and the warning). The wording, and that SET gives it too, are not documented. Basis: [compatibility page, Transaction isolation](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#transaction-isolation)
 - Confidence: Measured
 - Minimal repro: [Case 4](results/tidb/case4_serializable_20261203-171619.txt), [Case 8](results/tidb/case8_isowarn_20261203-172206.txt)
-- Report candidate: No (documented)
 
 <a id="no-33"></a>
 ### No. 33 An expression UNIQUE index violation leaves the expression out of DETAIL
@@ -495,7 +465,6 @@ A violation of a UNIQUE index on an expression (`lower(email)`) gives the DETAIL
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [r2_ddl part 2](results/tidb/r2_ddl_20261203-215402.txt)
-- Report candidate: Yes (likely bug)
 
 <a id="no-34"></a>
 ### No. 34 Other DETAIL and HINT differences
@@ -507,7 +476,6 @@ Other DETAIL and HINT differences. The DETAIL for `NULLS NOT DISTINCT` shows `(N
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [r2_ddl](results/tidb/r2_ddl_20261203-215402.txt), [all error fields](results/tidb/errfields_20261203-182028.txt)
-- Report candidate: No
 
 <a id="no-35"></a>
 ### No. 35 Errors have no LOCATION field, and psql shows no LINE or CONTEXT lines
@@ -519,7 +487,6 @@ Errors have no LOCATION field (source file, line, function). psql's `LINE` and `
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [all error fields](results/tidb/errfields_20261203-182028.txt), [r2_p1_ident part 1](results/tidb/r2_p1_ident_20261204-053820.txt), [p1-lock-timeout](results/tidb/p1-lock-timeout_RR_run1_20261204-055114.txt)
-- Report candidate: No
 
 <a id="no-36"></a>
 ### No. 36 The message for an out-of-range SMALLINT value differs
@@ -531,7 +498,6 @@ Storing an out-of-range value in a SMALLINT column from a text literal or COPY g
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [paths into the column](results/tidb/probe_smallint_20261203-173042.txt)
-- Report candidate: No
 
 <a id="no-37"></a>
 ### No. 37 A different session receives `40P01` in a deadlock
@@ -543,7 +509,6 @@ In a deadlock (A takes row 1 then row 2, B takes row 2 then row 1), a different 
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [all error fields](results/tidb/errfields_20261203-182028.txt)
-- Report candidate: No
 
 <a id="no-38"></a>
 ### No. 38 COMMIT or ROLLBACK outside a transaction gives no warning
@@ -555,7 +520,6 @@ COMMIT or ROLLBACK outside a transaction does not give `WARNING 25P01: there is 
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [r2_txerror](results/tidb/r2_txerror_20261203-215306.txt)
-- Report candidate: No
 
 <a id="no-39"></a>
 ### No. 39 `DROP TYPE IF EXISTS` on a missing type gives no NOTICE
@@ -567,7 +531,6 @@ COMMIT or ROLLBACK outside a transaction does not give `WARNING 25P01: there is 
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [DROP TYPE](results/tidb/probe_droptype_20261203-173242.txt)
-- Report candidate: No
 
 <a id="no-40"></a>
 ### No. 40 The command tags of `DROP DOMAIN` and a role `GRANT` differ
@@ -579,7 +542,6 @@ Command tag differences. `DROP DOMAIN` returns `DROP TYPE`, and `GRANT` of a rol
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [r2_ddl part 11](results/tidb/r2_ddl_20261203-215402.txt), [r2_rls](results/tidb/r2_rls_20261203-222956.txt)
-- Report candidate: No
 
 <a id="no-41"></a>
 ### No. 41 REAL is treated as DOUBLE PRECISION
@@ -593,19 +555,17 @@ Equality results and arithmetic change, and values that overflow on PostgreSQL p
 - Official docs: Documented specifically. Basis: [compatibility page, Data types](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#data-types)
 - Confidence: Measured
 - Minimal repro: [r2_p1_types part 6](results/tidb/r2_p1_types_20261204-053736.txt), [r2_probe_numlit part 2](results/tidb/r2_probe_numlit_20261204-055854.txt)
-- Report candidate: No (documented)
 
 <a id="no-42"></a>
 ### No. 42 The type date_trunc returns, and the column name and default of `SHOW TimeZone`, differ
 
-`date_trunc('month', DATE ...)` returns timestamp (PostgreSQL: timestamptz). The column of `SHOW TimeZone` is named `timezone`, and the default value is `UTC` (the PostgreSQL container we compared with: `Etc/UTC`).
+`date_trunc('month', DATE ...)` returns timestamp (PostgreSQL: timestamptz). The column of `SHOW TimeZone` is named `timezone`, and the default value is `UTC` (the PostgreSQL container used for the comparison: `Etc/UTC`).
 
 - Severity: D
 - Layer: 3 (semantics)
 - Official docs: Documented specifically (the Session Parameters page gives `UTC` as the default of `timezone`). The type from `date_trunc` and the column name of `SHOW` are not documented. Basis: [Session Parameters page, Common PostgreSQL-compatible parameters](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#common-postgresql-compatible-parameters)
 - Confidence: Measured
 - Minimal repro: [r2_p1_datetime parts 2 and 3](results/tidb/r2_p1_datetime_20261204-053800.txt)
-- Report candidate: No
 
 <a id="no-43"></a>
 ### No. 43 Releasing an advisory lock that is not held gives no warning
@@ -617,7 +577,6 @@ Releasing an advisory lock that the session does not hold with `pg_advisory_unlo
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [r2_p1_session part 1](results/tidb/r2_p1_session_20261204-053840.txt)
-- Report candidate: No
 
 <a id="no-44"></a>
 ### No. 44 Small metadata differences
@@ -629,7 +588,6 @@ Small metadata differences. ResultSetMetaData `getColumnTypeName` for an ENUM co
 - Official docs: General statement only (the catalog is not identical to PostgreSQL). Basis: [compatibility page, System catalogs and tooling](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#system-catalogs-and-tooling)
 - Confidence: Measured
 - Minimal repro: [P1Jdbc](results/tidb/p1jdbc_20261204-053912.txt), [r2_p1_meta](results/tidb/r2_p1_meta_20261204-053852.txt), [MetaJdbc](results/tidb/r2_meta_jdbc_20261204-055422.txt), [pg_dump](results/tidb/r2_p1_dump_20261204-053956.txt)
-- Report candidate: No
 
 <a id="no-45"></a>
 ### No. 45 timestamptz converted to timestamp gives UTC time
@@ -643,7 +601,6 @@ Through pgJDBC (JVM in Asia/Tokyo), on a plain connection and also with the sess
 - Official docs: Not documented (the Session Parameters page's "affects display and interpretation" does not name conversion to timestamp). Basis: [Session Parameters page, Time zone](https://docs.pingcap.com/tidbcloud/pg-session-parameters/#time-zone)
 - Confidence: Measured
 - Minimal repro: [r3_ts_psql](results/tidb/r3_ts_psql_20261204-104722.txt), [r4_ts_psql](results/tidb/r4_ts_psql_20261204-190459.txt), [R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)
-- Report candidate: Yes (likely bug)
 - Configurations affected: differences appeared with psql in an Asia/Tokyo session, with pgJDBC and the JVM in Asia/Tokyo (rounds 3 and 4), and with pgJDBC, the JVM in UTC and `SET TIME ZONE 'Asia/Tokyo'` sent after connecting. In the last of these, `DEFAULT CURRENT_TIMESTAMP` minus `LocalDateTime.now()` was 32400 s on PostgreSQL and 0 s on TiDB. With both the JVM and the session in UTC (psql after `SET TIME ZONE 'UTC'`, and pgJDBC with the JVM in UTC on a plain connection), both gave 0 minutes in psql and 0 s in pgJDBC, so there was no difference. [ROUND6-RESULTS.md](ROUND6-RESULTS.md)
 
 <a id="no-46"></a>
@@ -660,12 +617,11 @@ An app built on TiDB that uses `setString` without `stringtype` stops with `4280
 - Official docs: Not documented
 - Confidence: Measured
 - Minimal repro: [R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt), [R3TzJdbc](results/tidb/r3_tz_jdbc_20261204-104618.txt)
-- Report candidate: No (if reported, it would go in the same report as No. 2)
 - Configurations affected: on connections without `stringtype`, PostgreSQL rejected the value with `42804` and TiDB accepted it, in every configuration measured. With `stringtype=unspecified` in the URL, the stored time differed with the JVM in Asia/Tokyo (round 4). With the JVM and the session in UTC, both stored 1796299200 (12:00 UTC), so there was no difference. [ROUND6-RESULTS.md](ROUND6-RESULTS.md)
 
 ## Where the official docs and the measurements disagree
 
-These are not differences from PostgreSQL. TiDB returned the same result as PostgreSQL, but the official docs describe different behavior. Each row links to where the docs say it (the quotes are not copied here). That one build (`20261201-0dbe462`) behaved like PostgreSQL does not guarantee that later builds will. A report would ask whether this is an intended improvement or behavior that is not guaranteed.
+These are not differences from PostgreSQL. TiDB returned the same result as PostgreSQL, but the official docs describe different behavior. Each row links to where the docs say it (the quotes are not copied here). That one build (`20261201-0dbe462`) behaved like PostgreSQL does not guarantee that later builds will.
 
 | Item | Official docs | Measured (same as PostgreSQL 17) | Minimal repro |
 |---|---|---|---|
@@ -681,46 +637,23 @@ These are not differences from PostgreSQL. TiDB returned the same result as Post
 4. **[No. 4](#no-4): ENUM comparison in text order (A)**. An app that keeps a status or priority in an ENUM and selects with `>=` or `<` returns the wrong rows. The Limits and Constraints page documents this, but the compatibility page mentions only the sort order
 5. **[No. 6](#no-6): timestamptz converted to text is UTC without an offset (A)**. Anything that builds strings in SQL (concatenation with `||`, CSV output and so on) writes times 9 hours off, without an offset
 
-No. 3 (NUMERIC rounding, S) is not in the list. It only affects values with more than 29 significant digits, and it is documented. No. 8 (`to_char` date-time patterns, A), fifth in round 2, moved to sixth when No. 45 was added.
-
-## Report candidates
-
-No formal report has been sent to PingCAP. If one were, these would be the candidates. This follows the round 2 audit's table (M-22), with No. 45, found after the audit, added at P0. Each would be filed on its own, with cross-references to related ones. They do not say that the cause is the same (the cause was not checked).
-
-| Priority | Report topic | No. | Kind |
-|---|---|---|---|
-| P0 | Input without an offset is converted to timestamptz ignoring the session TimeZone | 2, 46 | Possible bug |
-| P0 | timestamptz converted to text is UTC without an offset | 6 | Possible bug |
-| P0 | timestamptz converted to timestamp gives UTC time (added after the audit) | 45 | Possible bug |
-| P1 | The TimeZone is not applied when JDBC connects | 7 | Possible bug |
-| P1 | In REPEATABLE READ, locking reads and UPDATEs succeed with old values, and `40001` comes at COMMIT | 10 to 14 | Compatibility difference |
-| P1 | Three JDBC `DatabaseMetaData` calls fail | 28 | Possible bug |
-| P1 | `to_char` date-time patterns, and the missing `to_date` and `to_timestamp` | 8, 27 | Possible bug, undocumented difference |
-| P1 | `current_schema` without parentheses, and Flyway startup | 21 | Compatibility difference |
-| P1 | When DEFERRABLE UNIQUE is checked | 17 | Compatibility difference |
-| P2 | Structured error fields are empty on table-constraint violations | 16, 33 | Compatibility difference |
-| P2 | The missing ENUM functions, and what the compatibility page says (the comparison order is documented on the Limits and Constraints page) | 4, 26 | Doc improvement, undocumented difference |
-| P2 | Errors in the official docs (SMALLINT, deferred foreign keys, statement-level triggers). For deferred foreign keys, the migration guide too | The 3 items in "Where the official docs and the measurements disagree" | Request to fix the docs and confirm the intended behavior |
-
-No. 18 (the type of SMALLINT expressions), 19, 20 and 23 (values and syntax not accepted), and 29 and 30 (defaults) were in the round 2 list. They are not in the audit's table, so they were taken out of the report units. No. 29 was later found to be documented on the Limits and Constraints page. For No. 30 the documented defaults differ from the observed values, but this may come from the instance's settings, so it is not a report unit. No. 22 (EXCLUDE) was taken out because the docs say GiST is not supported.
-
-Nothing that looked like a security problem was found. Row-level security and column-level GRANT, as far as we checked them with two roles, gave the same results as PostgreSQL 17. The only difference was the `GRANT` command tag, listed as No. 40.
+No. 3 (NUMERIC rounding, S) is not in the list. It only affects values with more than 29 significant digits, and it is documented.
 
 ## Items not done
 
 | Item | Reason |
 |---|---|
-| 5.9 in P2 (long-running and large transactions) | The plan was to do P0 and the practical scenarios first and to cut the rest off by time. P1 turned up new differences (time zones, NUMERIC), so checking those came first. The console of this instance does not show RU, so there was also no way to check what large updates consume |
-| 5.10 in P2 (JSONB, MERGE, bytea) | As above. For JSONB we only looked at the result of putting a timestamptz into `jsonb_build_object` (part of checking No. 6) |
-| Apps other than Spring Boot (Rails, Prisma and others) | We built one app, with Spring Boot, JPA and Flyway. How other frameworks and drivers behave was not checked |
-| pg_dump from PostgreSQL 18 | The local pg_dump 17.12 refuses PostgreSQL 18 with `server version mismatch`. What we wanted to compare is whether a dump taken from TiDB restores into PostgreSQL, so we checked with TiDB and PostgreSQL 17 |
-| Resuming from scale-to-zero, dropped connections and reconnecting | Not in the plan. A connection dropped once during a parallel experiment (the parallel experiments section of [ROUND2-RESULTS-3.md](ROUND2-RESULTS-3.md)) |
-| LISTEN/NOTIFY between different sessions | We only checked that a notification arrives in the same session |
-| Waiting out the default `idle_in_transaction_session_timeout` (5 minutes) | We checked that with 1 second it behaves as on PostgreSQL, and read the default with `SHOW` |
+| Long-running and large transactions | Not tried. The console of this instance does not show RU, so what large updates consume cannot be checked either |
+| JSONB, MERGE, bytea | Not tried. For JSONB, the only check was the result of putting a timestamptz into `jsonb_build_object` (part of checking No. 6) |
+| Apps other than Spring Boot (Rails, Prisma and others) | There is one app, with Spring Boot, JPA and Flyway. How other frameworks and drivers behave was not checked |
+| pg_dump from PostgreSQL 18 | The local pg_dump 17.12 refuses PostgreSQL 18 with `server version mismatch`. The point to check is whether a dump taken from TiDB restores into PostgreSQL, so TiDB and PostgreSQL 17 were used |
+| Resuming from scale-to-zero, dropped connections and reconnecting | Not tried. A connection dropped once during a parallel experiment (the parallel experiments section of [ROUND2-RESULTS-3.md](ROUND2-RESULTS-3.md)) |
+| LISTEN/NOTIFY between different sessions | Only checked that a notification arrives in the same session |
+| Waiting out the default `idle_in_transaction_session_timeout` (5 minutes) | With 1 second it behaves as on PostgreSQL. The default was read with `SHOW` |
 | `pg_cancel_backend` and `pg_terminate_backend` | Cancellation was checked with pgJDBC's `setQueryTimeout` (which sends a cancel request) |
 | Sorting with a collation given by `COLLATE` (other than `"C"`) | Only `COLLATE "C"` was checked |
-| Calculations in the session time zone, from JDBC (No. 7) | What we checked: `SHOW TimeZone` right after connecting and after `SET TIME ZONE`, writing to and reading back timestamptz and timestamp columns (round 3), and the three DEFAULTs of a timestamp column (round 4). Day boundaries, `to_char`, `extract(hour ...)` and other calculations were not tried from JDBC |
-| Timestamp column DEFAULTs in sessions other than UTC and Asia/Tokyo | Round 4 used these two sessions, as the audit specified. Whether `DEFAULT (now() AT TIME ZONE 'Asia/Tokyo')` gives the Tokyo time in other sessions was not checked |
+| Calculations in the session time zone, from JDBC (No. 7) | Checked: `SHOW TimeZone` right after connecting and after `SET TIME ZONE`, writing to and reading back timestamptz and timestamp columns (round 3), and the three DEFAULTs of a timestamp column (round 4). Day boundaries, `to_char`, `extract(hour ...)` and other calculations were not tried from JDBC |
+| Timestamp column DEFAULTs in sessions other than UTC and Asia/Tokyo | Round 4 used these two sessions. Whether `DEFAULT (now() AT TIME ZONE 'Asia/Tokyo')` gives the Tokyo time in other sessions was not checked |
 | Measuring RU | The console of this instance does not show RU (checked on the screen) |
-| Sequences where several nodes reserve ranges of numbers | We only checked a few alternating inserts from two sessions (`p1-seq`). Within that, numbers were assigned as on PostgreSQL. We did not set up the case that tends to cause trouble in a distributed database, where connections land on different nodes and each node reserves a range |
-| Rounds 3 and 4 on PostgreSQL 18 | Rounds 3 and 4 ran on PostgreSQL 17 and TiDB, as the audit specified |
+| Sequences where several nodes reserve ranges of numbers | Only a few alternating inserts from two sessions were checked (`p1-seq`). Within that, numbers were assigned as on PostgreSQL. The case that tends to cause trouble in a distributed database, where connections land on different nodes and each node reserves a range |
+| Rounds 3 and 4 on PostgreSQL 18 | Rounds 3 and 4 ran on PostgreSQL 17 and TiDB |

@@ -1,10 +1,8 @@
-# Results (round 4): measurements added after the round 3 audit
+# Results (round 4): DEFAULTs of a timestamp column, and `stringtype=unspecified`
 
 **English** | [日本語](ROUND4-RESULTS.ja.md)
 
-The record of measurements added after the audit of the round 3 deliverables (consolidated audit of round 3, 2026-12-04). They answer F-01 (compare, in the same column, a time that came from a DEFAULT with a time the app wrote), F-02 (the workarounds `LOCALTIMESTAMP` and `now() AT TIME ZONE 'Asia/Tokyo'` placed in column DEFAULTs), F-04 (do not print the audit's numbers), F-06 (`tidb_version()`) and F-07 (pgJDBC's `stringtype=unspecified`). The format is the same as [ROUND3-RESULTS.md](ROUND3-RESULTS.md), and the log excerpts were embedded by script from the files in `results/`. The 3-run match and the expected values were checked by script at generation. If any of them does not hold, generation stops. An expected-value check looks at whether a given line is there, is not, or how many times it appears. In the JDBC logs, the check is done per connection-method block ((i) to (iv)). In the psql logs, it does not look at which condition a line belongs to. The number of logs (3) and the exit code at the end of each log (0) are checked too.
-
-The response to each audit finding is in "Response to the round 3 audit" in [AUDIT-LOG.md](AUDIT-LOG.md). After the round 4 audit (2026-12-04), the JDBC expected values were changed to per-block checks, the checks of the number of logs and of the exit codes were added, and the wording of differences from the current time was changed to "about 9 hours earlier (the difference rounded to the minute is -32400 s)" ("Response to the round 4 audit").
+This page has the results of comparing, in a timestamp column, a time that came from a DEFAULT with a time the app wrote. It also covers `LOCALTIMESTAMP` and `now() AT TIME ZONE 'Asia/Tokyo'` as column DEFAULTs, `tidb_version()`, and pgJDBC's `stringtype=unspecified`. The format is the same as [ROUND3-RESULTS.md](ROUND3-RESULTS.md), and the log excerpts were embedded by script from the files in `results/`. The 3-run match and the expected values were checked by script at generation. If any of them does not hold, generation stops. An expected-value check looks at whether a given line is there, is not, or how many times it appears. In the JDBC logs, the check is done per connection-method block ((i) to (iv)). In the psql logs, it does not look at which condition a line belongs to. The number of logs (3) and the exit code at the end of each log (0) are checked too.
 
 ## Environment
 
@@ -38,7 +36,7 @@ The JDBC connections are the three of round 3 ((i) plain, (ii) `options=-c%20Tim
 | psql. Insert DEFAULTs after `SET TIME ZONE 'Asia/Tokyo'`, and compare with the current time in Tokyo | 0 minutes for all three | `created_at` -540 minutes, `c_local` and `c_at_tz` 0 minutes |
 | `SELECT tidb_version();` | Not tried | `42883` (no such function) |
 
-What we found:
+What the measurements show:
 
 - No. 45's "a time the app wrote and a time from the DEFAULT are 9 hours apart in the same column" was measured in the same `created_at` column. On TiDB, the DEFAULT row went in about 9 hours earlier than the app's row (the difference rounded to the minute is -32400 s). The same with the session in Asia/Tokyo, in (ii) and (iii). PostgreSQL: 0
 - `DEFAULT (now() AT TIME ZONE 'Asia/Tokyo')` stored Tokyo time on TiDB too, with the session in UTC and in Asia/Tokyo (three JDBC cases and two psql cases)
@@ -49,7 +47,7 @@ What we found:
 
 ## JDBC: the DEFAULTs of a timestamp column, and the app's time in the same column
 
-The program is [java/R4TzDefaults.java](java/R4TzDefaults.java). In each of (i) to (iii), after writing to a timestamptz column in 5 ways (as in round 3), it inserts row 1 of `r4_ts` with the three DEFAULTs and prints the difference of each from `LocalDateTime.now()`. Row 2 gets `setObject(LocalDateTime.now())` in `created_at`, and the program prints its difference from row 1's `created_at`. In (iv) it writes to a timestamptz column with `setString`. The output does not include the audit's numbers.
+The program is [java/R4TzDefaults.java](java/R4TzDefaults.java). In each of (i) to (iii), after writing to a timestamptz column in 5 ways (as in round 3), it inserts row 1 of `r4_ts` with the three DEFAULTs and prints the difference of each from `LocalDateTime.now()`. Row 2 gets `setObject(LocalDateTime.now())` in `created_at`, and the program prints its difference from row 1's `created_at`. In (iv) it writes to a timestamptz column with `setString`.
 
 - PostgreSQL 17: {{same:results/pg17/r4_tz_jdbc_*.txt :: 3}}
 - TiDB: {{same:results/tidb/r4_tz_jdbc_*.txt :: 3}}
@@ -64,7 +62,7 @@ The program is [java/R4TzDefaults.java](java/R4TzDefaults.java). In each of (i) 
   - {{expectb:results/tidb/r4_tz_jdbc_*.txt :: (iii) :: =SHOW TimeZone right after connecting: UTC :: =SHOW TimeZone after SET TIME ZONE: Asia/Tokyo :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796299200, difference 32400 s :: b setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796299200, difference 32400 s :: =created_at DEFAULT CURRENT_TIMESTAMP: -32400 s :: =c_local DEFAULT LOCALTIMESTAMP: 0 s (the same wall clock) :: =c_at_tz DEFAULT (now() AT TIME ZONE 'Asia/Tokyo'): 0 s (the same wall clock) :: =same column created_at: row 1 (the default) minus row 2 (setObject(LocalDateTime.now())), rounded to the minute: -32400 s :: !error}}
   - {{expectb:results/tidb/r4_tz_jdbc_*.txt :: (iv) :: =SHOW TimeZone right after connecting: UTC :: !SHOW TimeZone after SET TIME ZONE :: =b setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s (+9 h 0 min) :: !error}}
 
-The 5 ways of writing to the timestamptz column gave the same results as round 3 (M-06 in [ROUND3-RESULTS.md](ROUND3-RESULTS.md)). On TiDB, as the expected values above show, a, b and e are +32400 s and c and d are 0 in each of the blocks (i) to (iii), and b in (iv) is also +32400 s. The epoch values are the same as those checked in round 3. On PostgreSQL 17, in (i) to (iii) `setString` is `42804` and the other 4 are 0, also the same as round 3. In (iv), `setString` went in with a difference of 0.
+The 5 ways of writing to the timestamptz column gave the same results as round 3 (the JDBC section of [ROUND3-RESULTS.md](ROUND3-RESULTS.md)). On TiDB, as the expected values above show, a, b and e are +32400 s and c and d are 0 in each of the blocks (i) to (iii), and b in (iv) is also +32400 s. The epoch values are the same as those checked in round 3. On PostgreSQL 17, in (i) to (iii) `setString` is `42804` and the other 4 are 0, also the same as round 3. In (iv), `setString` went in with a difference of 0.
 
 TiDB, run 1 (`results/tidb/r4_tz_jdbc_20261204-190354.txt`):
 

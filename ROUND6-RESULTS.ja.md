@@ -2,11 +2,11 @@
 
 [English](ROUND6-RESULTS.md) | **日本語**
 
-[FINDINGS.md](FINDINGS.ja.md) の No. 2、6、7、45、46 は、JVM か psql のセッションを Asia/Tokyo にして測ったもの。第6ラウンドでは、同じ確認を、JVM を UTC（`-Duser.timezone=UTC`）にして行い、psql ではセッションを UTC にして行った。JDBC のプログラムは第3・第4ラウンドのものを変えずに使った。形式は [ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md) と同じで、ログの抜粋は `results/` のファイルから機械的に埋め込んだ。生成のときに、各回の出力が一致すること、期待値、ログの本数、ログの末尾の終了コードを機械で照合した。どれかが成り立たなければ生成が止まる。JDBC のログでは、期待値を接続方式のブロック（(i)〜(iv)）ごとに照合した。psql のログでは、決めた行があるか、無いか、何行あるかを見ていて、ログのどの部分にある行かは見ていない。
+このページは、[FINDINGS.md](FINDINGS.ja.md) の No. 2、6、7、45、46 の確認を、JVM を UTC（`-Duser.timezone=UTC`）に、psql のセッションを UTC にして測った結果。これらの発見は、JVM か psql のセッションを Asia/Tokyo にして測ったもの。JDBC のプログラムは第3・第4ラウンドのものを変えずに使った。形式は [ROUND4-RESULTS.md](ROUND4-RESULTS.ja.md) と同じで、ログの抜粋は `results/` のファイルから機械的に埋め込んだ。生成のときに、各回の出力が一致すること、期待値、ログの本数、ログの末尾の終了コードを機械で照合した。どれかが成り立たなければ生成が止まる。JDBC のログでは、期待値を接続方式のブロック（(i)〜(iv)）ごとに照合した。psql のログでは、決めた行があるか、無いか、何行あるかを見ていて、ログのどの部分にある行かは見ていない。
 
 ## 発見と構成
 
-「差あり」は、その構成で TiDB の結果が PostgreSQL 17 と違ったことを指す。2列目には、それより前のラウンドのログをリンクした。No. 2 と No. 6 では、セッションを Asia/Tokyo にした psql のログも含む。「JVM もセッションも UTC」は、`SET TIME ZONE 'UTC'` にした psql と、下の JDBC の接続 (i) と (iv) で、どちらのデータベースでもセッションが UTC だった。「JVM は UTC、セッションは Asia/Tokyo」は JDBC の接続 (iii) で、接続のあとに `SET TIME ZONE 'Asia/Tokyo'` を送る。
+「差あり」は、その構成で TiDB の結果が PostgreSQL 17 と違ったことを指す。2列目には、第2〜第4ラウンドのログをリンクした。No. 2 と No. 6 では、セッションを Asia/Tokyo にした psql のログも含む。「JVM もセッションも UTC」は、`SET TIME ZONE 'UTC'` にした psql と、下の JDBC の接続 (i) と (iv) で、どちらのデータベースでもセッションが UTC だった。「JVM は UTC、セッションは Asia/Tokyo」は JDBC の接続 (iii) で、接続のあとに `SET TIME ZONE 'Asia/Tokyo'` を送る。
 
 | 発見 | JVM が Asia/Tokyo（第3・第4ラウンド） | JVM もセッションも UTC | JVM は UTC、セッションは Asia/Tokyo |
 |---|---|---|---|

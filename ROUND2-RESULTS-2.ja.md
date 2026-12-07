@@ -10,7 +10,7 @@
 
 ### COMMIT の前にアプリに見えるもの（P0-3）
 
-第1ラウンドで、TiDB の REPEATABLE READ は COMMIT で 40001 を返すことが分かった。その前に、アプリがどんな値を受け取っているかを見る。
+TiDB の REPEATABLE READ は COMMIT で 40001 を返す（第1ラウンド）。ここでは、COMMIT の前にアプリがどんな値を受け取っているかを見る。
 
 ### `r2-c7-returning`
 
@@ -438,7 +438,7 @@ INSERT 0 1
 
 ### 対照実験（3.2）
 
-第1ラウンドで立てた仮説（TiDB は REPEATABLE READ のロック衝突を COMMIT で 40001 にする）を、条件を1つずつ変えて確かめた。レビュー2が提案した対照実験に、第3のセッション C を使うものを足した。
+仮説（TiDB は REPEATABLE READ のロック衝突を COMMIT で 40001 にする）を、条件を1つずつ変えて確かめた。第3のセッション C を使う実験も含む。
 
 ### `r2-cx-plain`
 
@@ -3684,7 +3684,7 @@ INSERT 0 1
 
 ### 業務の形（3.2、②）
 
-指示書 §4.3 のシナリオの種を、データベースの応答だけで組んだもの。アプリの動きは [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md) に書いた。
+実務のシナリオの元になる手順を、データベースの応答だけで組んだもの。アプリの動きは [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md) に書いた。
 
 ### `r2-stock`
 
@@ -4683,7 +4683,7 @@ INSERT 0 3
 | 項目 | 内容 |
 |---|---|
 | 実行日時 | PostgreSQL 17 2026-12-03 18:28:00 JST (2026-12-03T09:28:00Z) / TiDB 2026-12-03 19:05:19 JST (2026-12-03T10:05:19Z) |
-| PostgreSQL 17 と TiDB | PostgreSQL は B の `SKIP LOCKED` の読み取りで `40001`。TiDB は終わったジョブ1を返し、COMMIT で `40001`。監査で、B がジョブを取る前に件数を読む前提がやや不自然だと指摘を受け、第3ラウンドで、1つのトランザクションで2件を続けて処理する形（`r3-queue-batch`）に変えて実験し直した。同じ違いが出た（[ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)） |
+| PostgreSQL 17 と TiDB | PostgreSQL は B の `SKIP LOCKED` の読み取りで `40001`。TiDB は終わったジョブ1を返し、COMMIT で `40001`。1つのトランザクションで2件を続けて処理する形（`r3-queue-batch`、第3ラウンド）でも、同じ違いが出た（[ROUND3-RESULTS.md](ROUND3-RESULTS.ja.md)） |
 | TiDB の再現 | 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/r2-queue-stale_RR_run1_20261203-190530.txt`、`results/tidb/r2-queue-stale_RR_run2_20261203-190541.txt`、`results/tidb/r2-queue-stale_RR_run3_20261203-190551.txt` |
 | PostgreSQL 18 | PostgreSQL 17 とLOCATION 行を除いて一致（機械で照合） |
 

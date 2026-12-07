@@ -2,7 +2,7 @@
 
 [English](ROUND5-RESULTS.md) | **日本語**
 
-[FINDINGS.md](FINDINGS.ja.md) の No. 11 と No. 12 の手順を Amazon Aurora DSQL でも実行し、第1・第2ラウンドの PostgreSQL 17 と TiDB のログと並べた。No. 11 は REPEATABLE READ の `SELECT ... FOR UPDATE` が古い値を返し、COMMIT で `40001` になるもの。No. 12 は REPEATABLE READ の UPDATE が成功を返し、COMMIT で `40001` になるもの。Aurora DSQL のドキュメントには、`SELECT ... FOR UPDATE` はロックを取らず、競合はコミットのときに判定すると書いてある（[Concurrency control in Aurora DSQL](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/working-with-concurrency-control.html)）。スナップショットの後にほかのトランザクションが変更してコミットした行に対して、`FOR UPDATE` がどの値を返すかは書いていない。
+このページは、[FINDINGS.md](FINDINGS.ja.md) の No. 11 と No. 12 の手順を Amazon Aurora DSQL で測った結果。第1・第2ラウンドの PostgreSQL 17 と TiDB のログと並べた。No. 11 は REPEATABLE READ の `SELECT ... FOR UPDATE` が古い値を返し、COMMIT で `40001` になるもの。No. 12 は REPEATABLE READ の UPDATE が成功を返し、COMMIT で `40001` になるもの。Aurora DSQL のドキュメントには、`SELECT ... FOR UPDATE` はロックを取らず、競合はコミットのときに判定すると書いてある（[Concurrency control in Aurora DSQL](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/working-with-concurrency-control.html)）。スナップショットの後にほかのトランザクションが変更してコミットした行に対して、`FOR UPDATE` がどの値を返すかは書いていない。
 
 DSQL で実行したのは既存の4つのシナリオだけで、手順は変えていない。PostgreSQL 17 と TiDB は実行し直していない。それらのログにはリンクを張り、そのログに対して主張を機械で照合した。DSQL の結果は番号付きの発見には加えていない。
 

@@ -2,9 +2,7 @@
 
 [English](RESULTS.md) | **日本語**
 
-同じ SQL を psql で両方のデータベースに対して実行し、出力を並べた記録。ログの抜粋はすべて `results/` のファイルから機械的に埋め込んでいる。手順番号は指示書の表の番号（指示書に無い追加シナリオは `harness/scenarios.py` の番号）。
-
-第2ラウンドの開始時（2026-12-03）に、外部レビューの指摘をログと公式ドキュメントで確かめ、本文を直した。第4ラウンドの監査の後（2026-12-04）にも、ENUM の公式記載を直した。直した箇所は末尾の「訂正の記録」にある。ログは変えていない。
+このページは、第1ラウンドの Case 1〜8 を PostgreSQL と TiDB で測った結果。同じ SQL を psql で両方のデータベースに対して実行し、出力を並べた。ログの抜粋はすべて `results/` のファイルから機械的に埋め込んでいる。手順番号はログと `harness/scenarios.py` にある各手順の番号。
 
 ## 環境
 
@@ -60,7 +58,7 @@ ERROR:  42704: unrecognized configuration parameter "tidb_txn_mode"
 | 7 同一行の同時更新（READ COMMITTED） | 5 | 7-1 は 80、7-2 は 70 | 同じ | なし | 対象外 |
 | 8 JDBC で SERIALIZABLE を指定 | 5 | 警告なし。`serializable`、`getTransactionIsolation()` は 8 | `setTransactionIsolation` の後に Connection の警告 `[01000]`。`repeatable read`、4 | あり | 個別記載あり（警告が返る）。JDBC のどこに載るかは記載なし |
 
-「公式記載」は PostgreSQL 互換ページ（英語版 https://docs.pingcap.com/tidbcloud/postgresql-compatibility/ 、日本語版 https://docs.pingcap.com/ja/tidbcloud/postgresql-compatibility/ ）、FAQ、拡張機能ページ、クイックスタートを読んだ結果。詳細と引用は `FACTCHECK.md` の表D。SMALLINT、ENUM、FOR UPDATE、40001、CHECK、NOT NULL の記載の有無は 2026-12-03 に英語版の互換性ページを取り直して確かめた（日本語版は SMALLINT の行だけ取り直した）。第2ラウンドの開始時（同日）に、型のページ（https://docs.pingcap.com/tidbcloud/pg-data-types/ ）とトランザクションのページ（https://docs.pingcap.com/tidbcloud/pg-transactions-copy/ ）も読み、分類を次の4つに分け直した。第4ラウンドの監査の後（2026-12-04）に、ENUM の比較演算子と MIN/MAX の行を、Limits and Constraints のページ（https://docs.pingcap.com/tidbcloud/pg-limits-constraints/ ）の記載に合わせて直した。
+「公式記載」は、PostgreSQL 互換ページ（英語版 https://docs.pingcap.com/tidbcloud/postgresql-compatibility/ 、日本語版 https://docs.pingcap.com/ja/tidbcloud/postgresql-compatibility/ ）、FAQ、拡張機能ページ、クイックスタート、型のページ（https://docs.pingcap.com/tidbcloud/pg-data-types/ ）、トランザクションのページ（https://docs.pingcap.com/tidbcloud/pg-transactions-copy/ ）を読んだ結果。SMALLINT、ENUM、FOR UPDATE、40001、CHECK、NOT NULL の記載の有無は、2026-12-03 に取得した英語版の互換性ページで確かめた（日本語版で同じ日に確かめたのは SMALLINT の行だけ）。ENUM の比較演算子と MIN/MAX の行は、Limits and Constraints のページ（https://docs.pingcap.com/tidbcloud/pg-limits-constraints/ ）の記載で分類した。分類は次の4つ。
 
 - 個別記載あり: その挙動そのものが書かれている
 - 一般的な記載のみ: 挙動そのものは書かれていないが、それを含む節の記載がある
@@ -80,7 +78,7 @@ ERROR:  42704: unrecognized configuration parameter "tidb_txn_mode"
 | バージョン | 環境の節のとおり |
 | 差分の有無 | なし |
 | 公式記載 | 個別記載あり。互換性ページの「データ型」の表の `SMALLINT` / `INT2` の行: "Accepted and stored internally as a 32-bit integer. The PostgreSQL `SMALLINT` range (-32768 to 32767) is not enforced." 型のページも "stored internally as `INTEGER`. The PostgreSQL `SMALLINT` range is not enforced." と書く |
-| メモ | 指示書の予想（TiDB ではどちらも INSERT が通る）と違い、TiDB も `22003` で拒否した。公式の記載と実測が合わない。式では範囲外が通る（下の追加確認） |
+| メモ | 公式の「範囲は強制されない」からはどちらの INSERT も通ると読めるが、TiDB も `22003` で拒否した。公式の記載と実測が合わない。式では範囲外が通る（下の追加確認） |
 | 再現 | 3回の出力（「存在しないので飛ばす」の NOTICE を除く）が一致: `results/tidb/case1_smallint_20261203-171556.txt`、`results/tidb/case1_smallint_20261203-173112.txt`、`results/tidb/case1_smallint_20261203-173151.txt` |
 
 実行した SQL（`sql/case1_smallint.sql`）:
@@ -179,7 +177,7 @@ WHERE table_name = 't_smallint';
 
 ### 追加確認: 列に入る経路と、列を通らない式
 
-指示書に無い確認。公式の「範囲は強制されない」がどこに当てはまるかを見るため、範囲外の値が列に届く経路を変えて試した。
+公式の「範囲は強制されない」がどこに当てはまるかを見るため、範囲外の値が列に届く経路を変えて試した。
 
 | 項目 | 内容 |
 |---|---|
@@ -1087,7 +1085,7 @@ step  9 A  [sent   4.845s, done   5.115s]
 | 実行日時 | PostgreSQL 2026-12-03 17:00:39 JST (2026-12-03T08:00:39Z) / TiDB 2026-12-03 17:17:41 JST (2026-12-03T08:17:41Z) |
 | 差分の有無 | あり |
 | 公式記載 | 一般的な記載のみ。互換性ページの「Transaction isolation」の節に "Explicit row locking or database constraints can protect specific invariants, but they do not provide PostgreSQL Serializable Snapshot Isolation (SSI) semantics." がある。`FOR UPDATE` の語、ロック待ちの後に何を返すか、どこで `40001` になるかは、互換性ページ、トランザクションのページ、FAQ、拡張機能ページ、クイックスタートのどこにも書かれていない |
-| メモ | PostgreSQL の `40001` とも、指示書が MySQL 互換版をもとに予想した「最新データを読んで bob だけ返す」とも違った。TiDB の手順4は A の COMMIT まで待たされた後、エラーなしで alice と bob の2行を返した。alice は A が on_call を false にしてコミットした行。最小再現の節で詳しく見た |
+| メモ | PostgreSQL の `40001` とは違い、最新のデータを読んで bob だけを返す動きでもなかった。TiDB の手順4は A の COMMIT まで待たされた後、エラーなしで alice と bob の2行を返した。alice は A が on_call を false にしてコミットした行。最小再現の節で詳しく見た |
 | 再現 | 3回の各手順の SQL・出力・待ちの有無が一致: `results/tidb/case6_RR_run1_20261203-171741.txt`、`results/tidb/case6_RR_run2_20261203-171754.txt`、`results/tidb/case6_RR_run3_20261203-171808.txt` |
 
 PostgreSQL:
@@ -1697,7 +1695,7 @@ step  9 A  [sent   9.264s, done   9.531s]
 | メモ | 警告は `setTransactionIsolation` の直後に Connection に載る。Statement には載らない。`SHOW transaction_isolation` と `getTransactionIsolation()` はどちらも REPEATABLE READ を返し、ドライバの値は SERIALIZABLE のまま残らない。アプリが `getWarnings()` か `getTransactionIsolation()` を見れば分離レベルが下がったことに気づける |
 | 再現 | 3回の出力が一致: `results/tidb/case8_isowarn_20261203-172206.txt`、`results/tidb/case8_isowarn_20261203-173146.txt`、`results/tidb/case8_isowarn_20261203-173223.txt` |
 
-実行したコード: `java/IsoWarn.java`（指示書のまま）
+実行したコード: `java/IsoWarn.java`
 
 ```java
 import java.sql.*;
@@ -2320,34 +2318,8 @@ step 11 A  [sent   9.394s, done   9.719s]
 
 ### 公式ドキュメントを確認した範囲
 
-- PostgreSQL 互換ページ（英語版・日本語版）の全節、FAQ、拡張機能ページ、クイックスタートを読み、`FOR UPDATE`、lock、40001、serialization、conflict、optimistic、pessimistic、`tidb_txn_mode` で探した（`FACTCHECK.md` 表D）
-- 互換性ページは 2026-12-03 に取り直した。`FOR UPDATE`、`40001`、serialization failure は出てこない。行ロックについては、SERIALIZABLE の節に「明示的な行ロックやデータベース制約で特定の不変条件は守れるが、SSI のセマンティクスは提供しない」という趣旨の文があるだけ
-- トランザクションのページ（https://docs.pingcap.com/tidbcloud/pg-transactions-copy/ ）は第2ラウンドの開始時（同日）に読んだ。分離レベル、失敗状態（ROLLBACK が要る）、SAVEPOINT、READ ONLY、シーケンス、COPY を書くが、`FOR UPDATE`、`40001`、競合、再試行、デッドロック、ロック待ちのタイムアウトは書いていない
+- PostgreSQL 互換ページ（英語版・日本語版）の全節、FAQ、拡張機能ページ、クイックスタートを読み、`FOR UPDATE`、lock、40001、serialization、conflict、optimistic、pessimistic、`tidb_txn_mode` で探した
+- 2026-12-03 に取得した互換性ページには、`FOR UPDATE`、`40001`、serialization failure は出てこない。行ロックについては、SERIALIZABLE の節に「明示的な行ロックやデータベース制約で特定の不変条件は守れるが、SSI のセマンティクスは提供しない」という趣旨の文があるだけ
+- トランザクションのページ（https://docs.pingcap.com/tidbcloud/pg-transactions-copy/ ）も 2026-12-03 に読んだ。分離レベル、失敗状態（ROLLBACK が要る）、SAVEPOINT、READ ONLY、シーケンス、COPY を書くが、`FOR UPDATE`、`40001`、競合、再試行、デッドロック、ロック待ちのタイムアウトは書いていない
 - PostgreSQL 互換版で `SHOW tidb_txn_mode` は `42704` で通らない（環境の節）
 - 参考として、MySQL 互換版 TiDB の悲観的トランザクションのページは "For `SELECT FOR UPDATE` statements, a pessimistic lock is applied on the latest version of the committed data, instead of on the modified rows." と書く（https://docs.pingcap.com/tidb/stable/pessimistic-transaction/ ）。PostgreSQL 互換版に同じ記述は無い。今回の手順4が返した値は、ロック待ちが終わった時点の最新のコミット済みの値ではなかった。ロックがどの時点のデータに掛かっているかは確かめていない
-
----
-
-## 訂正の記録
-
-第2ラウンドの開始時（2026-12-03）に、外部レビュー2本の指摘をログと公式ドキュメントで1件ずつ確かめて直した。ログ（`results/`）は変えていない。
-
-| 箇所 | 直す前 | 直した後 | 根拠 |
-|---|---|---|---|
-| 最小再現の `case6-detail` の見出し | 「B がロックしていない別の行だけを書いた場合」 | 「B が、A の更新していない行だけを更新した場合」 | B の手順4の FOR UPDATE は alice と bob の両方を返している。bob も B のロックの対象 |
-| 同じ節の本文 | COMMIT は alice の行の衝突で失敗していると読める | 仮説として書き、確かめていないと明記した | 競合の判定そのものは観測していない |
-| 同じ節の READ COMMITTED | 両方 false になった、とだけ書いた | 手順9が読んだ結果を見ない無条件の UPDATE であることと、0人はシナリオの書き方によることを書いた | `harness/scenarios.py` の `case6_detail` の手順9 |
-| Case 3 のメモ | 確かめた範囲を書いていなかった | (5) を足した | `sql/case3_check.sql` の INSERT は2件。`price_or_stock` は違反させていない。`check_constraints` の問い合わせはスキーマ全体を見る |
-| 「公式記載」の列と各ケースの欄 | あり／一部／なし | 個別記載あり／一般的な記載のみ／記載なし／対象外 | 一般的な注意書きと、挙動を直接書いた記載を分けるため |
-| Case 1 追加確認の公式記載 | 「範囲は強制されない」の1文のみ | 型のページの明示的キャストの文を足し、個別記載ありに直した | 型のページの「Type casts」の節 |
-| Case 6・7 の公式記載 | 互換性ページ、FAQ、拡張機能ページ、クイックスタートを見た判定 | トランザクションのページも読んだうえでの判定にした。Case 6 RR は一般的な記載のみに直した | トランザクションのページ、互換性ページの「Transaction isolation」の節 |
-
-ハーネスについての指摘（準備 SQL のエラーで止まらない、psql の終了を完了として扱う、回収のタイムアウト後も次へ進む）は、コード上はその通りだった。第1ラウンドの2セッションのログ 62 件（PostgreSQL 23、TiDB 39）を調べ、準備 SQL の ERROR、`<psql exited>`、NOT COMPLETED が1件も無いことを確かめた。このため上の結果は変わらない。ハーネスは第2ラウンドの実験の前に直す。
-
-第4ラウンドの成果物への監査（2026-12-04）を受けて、次を直した。ログは変えていない。
-
-| 箇所 | 直す前 | 直した後 | 根拠 |
-|---|---|---|---|
-| 一覧の「2 ENUM の比較演算子、MIN/MAX」の公式記載 | 一般的な記載のみ（並び順の1文。比較と MIN/MAX は書かれていない） | 個別記載あり（比較）。MIN/MAX は挙げていない | 第3ラウンドの監査の後に取った Limits and Constraints のページの "For enum types, comparison and ordering use label text rather than declaration order."。この文書の分類を、そのページに合わせて直していなかった |
-| Case 2 の公式記載 | 比較演算子と MIN/MAX は一般的な記載のみ | 比較演算子は個別記載あり。引用とページの URL を足した | 同上 |
-| 「公式記載」の説明 | 読んだページの一覧だけ | ENUM の行を Limits and Constraints のページに合わせて直したことを足した | 同上 |

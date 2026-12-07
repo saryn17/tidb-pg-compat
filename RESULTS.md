@@ -2,9 +2,7 @@
 
 **English** | [日本語](RESULTS.ja.md)
 
-The same SQL was run on both with psql, and the outputs are laid out side by side. Every log excerpt is embedded by script from the files in `results/`. Step numbers are the numbers in the brief's tables (for added scenarios that are not in the brief, the numbers in `harness/scenarios.py`).
-
-At the start of round 2 (2026-12-03), the findings of external reviews were checked against the logs and the official docs, and the text was fixed. After the round 4 audit (2026-12-04), the official-docs entries for ENUM were also fixed. The fixes are listed in "Correction record" at the end. The logs were not changed.
+This page has the results of measuring round 1's Cases 1 to 8 on PostgreSQL and TiDB. The same SQL was run on both with psql, and the outputs are laid out side by side. Every log excerpt is embedded by script from the files in `results/`. Step numbers are the numbers of the steps in the logs and in `harness/scenarios.py`.
 
 ## Environment
 
@@ -60,7 +58,7 @@ ERROR:  42704: unrecognized configuration parameter "tidb_txn_mode"
 | 7 Concurrent updates of the same row (READ COMMITTED) | 5 | 80 for 7-1, 70 for 7-2 | Same | None | N/A |
 | 8 Requesting SERIALIZABLE in JDBC | 5 | No warning. `serializable`, `getTransactionIsolation()` is 8 | A Connection warning `[01000]` after `setTransactionIsolation`. `repeatable read`, 4 | Yes | Documented specifically (a warning is returned). Where it appears in JDBC is not documented |
 
-"Official docs" is the result of reading the PostgreSQL compatibility page (English https://docs.pingcap.com/tidbcloud/postgresql-compatibility/ , Japanese https://docs.pingcap.com/ja/tidbcloud/postgresql-compatibility/ ), the FAQ, the extensions page and the quick start. Details and quotes are in table D of `FACTCHECK.md`. Whether SMALLINT, ENUM, FOR UPDATE, 40001, CHECK and NOT NULL are mentioned was checked on 2026-12-03 against a fresh copy of the English compatibility page (for the Japanese page, only the SMALLINT row was fetched again). At the start of round 2 (the same day), the data types page (https://docs.pingcap.com/tidbcloud/pg-data-types/ ) and the transactions page (https://docs.pingcap.com/tidbcloud/pg-transactions-copy/ ) were also read, and the classification was redone into the four kinds below. After the round 4 audit (2026-12-04), the row for ENUM comparison operators and MIN/MAX was fixed to match the Limits and Constraints page (https://docs.pingcap.com/tidbcloud/pg-limits-constraints/ ).
+"Official docs" is the result of reading the PostgreSQL compatibility page (English https://docs.pingcap.com/tidbcloud/postgresql-compatibility/ , Japanese https://docs.pingcap.com/ja/tidbcloud/postgresql-compatibility/ ), the FAQ, the extensions page, the quick start, the data types page (https://docs.pingcap.com/tidbcloud/pg-data-types/ ) and the transactions page (https://docs.pingcap.com/tidbcloud/pg-transactions-copy/ ). Whether SMALLINT, ENUM, FOR UPDATE, 40001, CHECK and NOT NULL are mentioned was checked against the English compatibility page fetched on 2026-12-03 (on the Japanese page, only the SMALLINT row was checked that day). The row for ENUM comparison operators and MIN/MAX is classified by the Limits and Constraints page (https://docs.pingcap.com/tidbcloud/pg-limits-constraints/ ). There are four kinds:
 
 - Documented specifically: the docs name the behavior
 - General statement only: the behavior itself is not described, but the section that covers it has a statement
@@ -80,7 +78,7 @@ The top of the compatibility page has a general caution, "However, the implement
 | Version | As in the environment section |
 | Difference | None |
 | Official docs | Documented specifically. The `SMALLINT` / `INT2` row of the "Data types" table on the compatibility page: "Accepted and stored internally as a 32-bit integer. The PostgreSQL `SMALLINT` range (-32768 to 32767) is not enforced." The data types page also says "stored internally as `INTEGER`. The PostgreSQL `SMALLINT` range is not enforced." |
-| Notes | Unlike the brief's prediction (both INSERTs succeed on TiDB), TiDB also rejected them with `22003`. The official docs and the measurement do not match. Out-of-range values pass in expressions (the extra check below) |
+| Notes | The official "the range is not enforced" reads as if both INSERTs succeed, but TiDB also rejected them with `22003`. The official docs and the measurement do not match. Out-of-range values pass in expressions (the extra check below) |
 | Reproduced | 3 runs give the same output (apart from the "does not exist, skipping" NOTICE): `results/tidb/case1_smallint_20261203-171556.txt`, `results/tidb/case1_smallint_20261203-173112.txt`, `results/tidb/case1_smallint_20261203-173151.txt` |
 
 The SQL run (`sql/case1_smallint.sql`):
@@ -179,7 +177,7 @@ WHERE table_name = 't_smallint';
 
 ### Extra check: paths into the column, and expressions that do not go through a column
 
-Not in the brief. To see where the official "the range is not enforced" applies, the path by which an out-of-range value reaches the column was varied.
+To see where the official "the range is not enforced" applies, the path by which an out-of-range value reaches the column was varied.
 
 | Item | Content |
 |---|---|
@@ -1087,7 +1085,7 @@ The setup is the same as Case 5.
 | Run at | PostgreSQL 2026-12-03 17:00:39 JST (2026-12-03T08:00:39Z) / TiDB 2026-12-03 17:17:41 JST (2026-12-03T08:17:41Z) |
 | Difference | Yes |
 | Official docs | General statement only. The "Transaction isolation" section of the compatibility page says "Explicit row locking or database constraints can protect specific invariants, but they do not provide PostgreSQL Serializable Snapshot Isolation (SSI) semantics." The term `FOR UPDATE`, what is returned after a lock wait, and where `40001` comes are not described anywhere in the compatibility page, the transactions page, the FAQ, the extensions page or the quick start |
-| Notes | This differed both from PostgreSQL's `40001` and from what the brief predicted from the MySQL-compatible edition ("reads the latest data and returns only bob"). TiDB's step 4 waited until A's COMMIT and then returned two rows, alice and bob, without an error. alice is the row where A set on_call to false and committed. See the minimal repro section for details |
+| Notes | This differed from PostgreSQL's `40001`, and TiDB did not read the latest data and return only bob either. TiDB's step 4 waited until A's COMMIT and then returned two rows, alice and bob, without an error. alice is the row where A set on_call to false and committed. See the minimal repro section for details |
 | Reproduced | 3 runs match in the SQL, output and waiting of every step: `results/tidb/case6_RR_run1_20261203-171741.txt`, `results/tidb/case6_RR_run2_20261203-171754.txt`, `results/tidb/case6_RR_run3_20261203-171808.txt` |
 
 PostgreSQL:
@@ -1697,7 +1695,7 @@ step  9 A  [sent   9.264s, done   9.531s]
 | Notes | The warning is put on the Connection right after `setTransactionIsolation`. It is not on the Statement. `SHOW transaction_isolation` and `getTransactionIsolation()` both return REPEATABLE READ, so the driver does not keep the value SERIALIZABLE. An app that looks at `getWarnings()` or `getTransactionIsolation()` can notice the downgrade |
 | Reproduced | 3 runs give the same output: `results/tidb/case8_isowarn_20261203-172206.txt`, `results/tidb/case8_isowarn_20261203-173146.txt`, `results/tidb/case8_isowarn_20261203-173223.txt` |
 
-The code run: `java/IsoWarn.java` (as in the brief)
+The code run: `java/IsoWarn.java`
 
 ```java
 import java.sql.*;
@@ -2320,34 +2318,8 @@ step 11 A  [sent   9.394s, done   9.719s]
 
 ### What was checked in the official docs
 
-- All sections of the PostgreSQL compatibility page (English and Japanese), the FAQ, the extensions page and the quick start were read and searched for `FOR UPDATE`, lock, 40001, serialization, conflict, optimistic, pessimistic and `tidb_txn_mode` (table D of `FACTCHECK.md`)
-- The compatibility page was fetched again on 2026-12-03. `FOR UPDATE`, `40001` and serialization failure do not appear. On row locks, the SERIALIZABLE section only has a sentence to the effect that explicit row locks and database constraints can protect specific invariants but do not provide SSI semantics
-- The transactions page (https://docs.pingcap.com/tidbcloud/pg-transactions-copy/ ) was read at the start of round 2 (the same day). It covers isolation levels, the failed state (ROLLBACK is needed), SAVEPOINT, READ ONLY, sequences and COPY, but not `FOR UPDATE`, `40001`, conflicts, retries, deadlocks or lock-wait timeouts
+- All sections of the PostgreSQL compatibility page (English and Japanese), the FAQ, the extensions page and the quick start were read and searched for `FOR UPDATE`, lock, 40001, serialization, conflict, optimistic, pessimistic and `tidb_txn_mode`
+- In the compatibility page fetched on 2026-12-03, `FOR UPDATE`, `40001` and serialization failure do not appear. On row locks, the SERIALIZABLE section only has a sentence to the effect that explicit row locks and database constraints can protect specific invariants but do not provide SSI semantics
+- The transactions page (https://docs.pingcap.com/tidbcloud/pg-transactions-copy/ ) was also read on 2026-12-03. It covers isolation levels, the failed state (ROLLBACK is needed), SAVEPOINT, READ ONLY, sequences and COPY, but not `FOR UPDATE`, `40001`, conflicts, retries, deadlocks or lock-wait timeouts
 - On the PostgreSQL-compatible edition, `SHOW tidb_txn_mode` fails with `42704` (environment section)
 - For reference, the pessimistic transaction page of MySQL-compatible TiDB says "For `SELECT FOR UPDATE` statements, a pessimistic lock is applied on the latest version of the committed data, instead of on the modified rows." (https://docs.pingcap.com/tidb/stable/pessimistic-transaction/ ). The PostgreSQL-compatible edition has no such statement. The value that step 4 returned here was not the latest committed value at the time the lock wait ended. Which version the lock is on was not checked
-
----
-
-## Correction record
-
-At the start of round 2 (2026-12-03), the findings of two external reviews were checked one by one against the logs and the official docs and fixed. The logs (`results/`) were not changed.
-
-| Where | Before | After | Basis |
-|---|---|---|---|
-| Heading of `case6-detail` in the minimal repro | "When B wrote only another row that B did not lock" | "When B updates only a row that A did not update" | B's FOR UPDATE at step 4 returned both alice and bob. bob is also locked by B |
-| Text of the same section | Could be read as saying COMMIT failed because of a conflict on alice's row | Written as a hypothesis, stating that it was not checked | The conflict decision itself was not observed |
-| READ COMMITTED in the same section | Said only that both became false | Added that step 9 is an unconditional UPDATE that does not look at what was read, and that the zero comes from how the scenario is written | Step 9 of `case6_detail` in `harness/scenarios.py` |
-| Notes of Case 3 | Did not say what was checked | Added (5) | `sql/case3_check.sql` has 2 INSERTs. `price_or_stock` is not violated. The `check_constraints` query looks at the whole schema |
-| The "Official docs" column and the field in each case | Yes / Partly / No | Documented specifically / General statement only / Not documented / N/A | To separate general cautions from statements that name the behavior |
-| Official docs of the Case 1 extra check | Only the sentence "the range is not enforced" | Added the data types page's sentence on explicit casts, and changed it to documented specifically | The "Type casts" section of the data types page |
-| Official docs of Cases 6 and 7 | Judged from the compatibility page, the FAQ, the extensions page and the quick start | Judged after also reading the transactions page. Case 6 RR changed to general statement only | The transactions page, and the "Transaction isolation" section of the compatibility page |
-
-The findings about the harness (it does not stop on errors in the setup SQL, it treats psql exiting as completion, it moves on after the collection timeout) were correct as to the code. The 62 two-session logs of round 1 (PostgreSQL 23, TiDB 39) were checked, and none has an ERROR in the setup SQL, `<psql exited>` or NOT COMPLETED. So the results above do not change. The harness will be fixed before the round 2 experiments.
-
-After the audit of the round 4 deliverables (2026-12-04), the following were fixed. The logs were not changed.
-
-| Where | Before | After | Basis |
-|---|---|---|---|
-| Official docs of "2 ENUM comparison operators, MIN/MAX" in the summary | General statement only (one sentence on sort order. Comparison and MIN/MAX are not described) | Documented specifically (comparison). MIN/MAX are not named | "For enum types, comparison and ordering use label text rather than declaration order." on the Limits and Constraints page, fetched after the round 3 audit. This document's classification had not been updated to match that page |
-| Official docs of Case 2 | Comparison operators and MIN/MAX: general statement only | Comparison operators: documented specifically. Added the quote and the page URL | As above |
-| The explanation of "Official docs" | Only the list of pages read | Added that the ENUM row was fixed to match the Limits and Constraints page | As above |

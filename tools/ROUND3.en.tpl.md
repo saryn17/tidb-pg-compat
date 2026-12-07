@@ -1,10 +1,8 @@
-# Results (round 3): measurements added after the round 2 audit
+# Results (round 3): JDBC time zones, the job queue, and expected values of the main claims
 
 **English** | [日本語](ROUND3-RESULTS.ja.md)
 
-The record of measurements added after the audit of the round 2 deliverables (consolidated audit, 2026-12-04). They answer M-06 and M-07 (which apps the time zone claims apply to), M-17 (rewriting the job queue scenario) and M-30 (checking expected values by script). The format is the same as [ROUND2-RESULTS.md](ROUND2-RESULTS.md), and the log excerpts were embedded by script from the files in `results/`. The 3-run match, the match with PostgreSQL 17 and the expected values were checked by script at generation. If any of them does not hold, generation stops. An expected-value check looks at whether a given line is there, is not, or how many times it appears. In the JDBC logs, the check is done per connection-method block ((i) to (iii)). In the other logs (psql, two-session experiments), it does not look at which condition a line belongs to. The number of logs (3) and the exit code at the end of each log (0) are checked too. After the round 4 audit (2026-12-04), the JDBC expected values were changed to per-block checks, the checks of the number of logs and of the exit codes were added, and the difference for `DEFAULT CURRENT_TIMESTAMP` is now written as "about 9 hours earlier (the difference rounded to the minute is -32400 s)".
-
-The response to each audit finding is in "Response to the round 2 audit" in [AUDIT-LOG.md](AUDIT-LOG.md).
+This page has the results of measuring time zone handling (with JDBC, and in an Asia/Tokyo session in psql), a job queue that processes two jobs in a row in one transaction, and the expected values of the main round 2 claims. The format is the same as [ROUND2-RESULTS.md](ROUND2-RESULTS.md), and the log excerpts were embedded by script from the files in `results/`. The 3-run match, the match with PostgreSQL 17 and the expected values were checked by script at generation. If any of them does not hold, generation stops. An expected-value check looks at whether a given line is there, is not, or how many times it appears. In the JDBC logs, the check is done per connection-method block ((i) to (iii)). In the other logs (psql, two-session experiments), it does not look at which condition a line belongs to. The number of logs (3) and the exit code at the end of each log (0) are checked too.
 
 ## Environment
 
@@ -16,22 +14,22 @@ The response to each audit finding is in "Response to the round 2 audit" in [AUD
 
 | Experiment | PostgreSQL 17 | TiDB |
 |---|---|---|
-| M-06 With JDBC, write "2026-12-03 12:00 in Tokyo" to a timestamptz column. Connections: (i) plain, (ii) `options=-c%20TimeZone=Asia/Tokyo` in the URL, (iii) `SET TIME ZONE 'Asia/Tokyo'` after connecting | With all three, `setString` is rejected with `42804`, and the other 4 ways give the right time | The session is UTC in (i) and Asia/Tokyo in (ii) and (iii). With all three, `setObject(LocalDateTime)`, `setString` and the literal in the SQL text are +32400 s (9 hours later). `setTimestamp` and `setObject(OffsetDateTime)` give the right time |
-| M-07 `DEFAULT CURRENT_TIMESTAMP` of a timestamp (without time zone) column | In (i) and (iii), the same time as the JVM's `LocalDateTime.now()` | In (i) and (iii), about 9 hours earlier than `LocalDateTime.now()` (the difference rounded to the minute is -32400 s; UTC time) |
-| M-07 Write a `LocalDateTime` to a timestamp column and read it back | Stays `2026-12-03T12:00` | Same |
-| M-07 In psql after `SET TIME ZONE 'Asia/Tokyo'`, compare with the current time in Tokyo | `DEFAULT CURRENT_TIMESTAMP`, `now()::timestamp`, `LOCALTIMESTAMP` and `now() AT TIME ZONE 'Asia/Tokyo'` are all 0 minutes apart | `DEFAULT CURRENT_TIMESTAMP` and `now()::timestamp` are -540 minutes. `LOCALTIMESTAMP` and `now() AT TIME ZONE 'Asia/Tokyo'` are 0 minutes apart |
-| M-17 Job queue. Process two jobs in a row in one transaction (REPEATABLE READ) | B's second take is `40001` | B's second take returns job 2, which A has finished. `40001` at B's COMMIT |
-| M-17 The same steps (READ COMMITTED) | B takes job 3, and COMMIT succeeds | Same |
+| With JDBC, write "2026-12-03 12:00 in Tokyo" to a timestamptz column. Connections: (i) plain, (ii) `options=-c%20TimeZone=Asia/Tokyo` in the URL, (iii) `SET TIME ZONE 'Asia/Tokyo'` after connecting | With all three, `setString` is rejected with `42804`, and the other 4 ways give the right time | The session is UTC in (i) and Asia/Tokyo in (ii) and (iii). With all three, `setObject(LocalDateTime)`, `setString` and the literal in the SQL text are +32400 s (9 hours later). `setTimestamp` and `setObject(OffsetDateTime)` give the right time |
+| `DEFAULT CURRENT_TIMESTAMP` of a timestamp (without time zone) column | In (i) and (iii), the same time as the JVM's `LocalDateTime.now()` | In (i) and (iii), about 9 hours earlier than `LocalDateTime.now()` (the difference rounded to the minute is -32400 s; UTC time) |
+| Write a `LocalDateTime` to a timestamp column and read it back | Stays `2026-12-03T12:00` | Same |
+| In psql after `SET TIME ZONE 'Asia/Tokyo'`, compare with the current time in Tokyo | `DEFAULT CURRENT_TIMESTAMP`, `now()::timestamp`, `LOCALTIMESTAMP` and `now() AT TIME ZONE 'Asia/Tokyo'` are all 0 minutes apart | `DEFAULT CURRENT_TIMESTAMP` and `now()::timestamp` are -540 minutes. `LOCALTIMESTAMP` and `now() AT TIME ZONE 'Asia/Tokyo'` are 0 minutes apart |
+| Job queue. Process two jobs in a row in one transaction (REPEATABLE READ) | B's second take is `40001` | B's second take returns job 2, which A has finished. `40001` at B's COMMIT |
+| The same steps (READ COMMITTED) | B takes job 3, and COMMIT succeeds | Same |
 
-What we found:
+What the measurements show:
 
-- No. 2 (input without an offset is read as UTC) also hits ordinary JDBC use. With the session time zone set to Asia/Tokyo ((ii) and (iii)), `LocalDateTime` and the literal were still 9 hours off. Setting the session TimeZone is not a workaround for this input. Round 2's FINDINGS.md said "the JDBC shift happens from No. 7 alone (the JDBC session is UTC)" and did not separate it from No. 2. The shift remained with the session in Asia/Tokyo, so the JDBC shift happens through No. 2 even without No. 7
+- No. 2 (input without an offset is read as UTC) also hits ordinary JDBC use. With the session time zone set to Asia/Tokyo ((ii) and (iii)), `LocalDateTime` and the literal were still 9 hours off. Setting the session TimeZone is not a workaround for this input. The JDBC shift happens through No. 2 even without No. 7 (the JDBC session is UTC)
 - A timestamp column with `DEFAULT CURRENT_TIMESTAMP` gets UTC time even with the session in Asia/Tokyo. The same in psql, where `now()::timestamp` also returned UTC time. `LOCALTIMESTAMP` and `now() AT TIME ZONE 'Asia/Tokyo'` returned Tokyo time
 - The round trip of writing a `LocalDateTime` to a timestamp column and reading it back was not shifted on either
 - The `options` setting of (ii) was applied to the session TimeZone on TiDB too (`SHOW TimeZone` is Asia/Tokyo)
 - The job queue showed the same difference as round 2's `r2-queue-stale` when two jobs are processed in a row in one REPEATABLE READ transaction
 
-## M-06, M-07: JDBC
+## JDBC: timestamptz and timestamp columns
 
 The program is [java/R3TzJdbc.java](java/R3TzJdbc.java). With each of the three connections, it writes to a timestamptz column in 5 ways and prints, in seconds, the difference between the stored epoch and 1796266800 (12:00 in Tokyo). In (i) and (iii) it then tries a timestamp column.
 
@@ -39,11 +37,11 @@ The program is [java/R3TzJdbc.java](java/R3TzJdbc.java). With each of the three 
 - TiDB: {{same:results/tidb/r3_tz_jdbc_*.txt :: 3}}
 - Expected values on PostgreSQL 17 (checked by script, per connection-method block):
   - {{expectb:results/pg17/r3_tz_jdbc_*.txt :: (i) :: =SHOW TimeZone right after connecting: Asia/Tokyo :: !SHOW TimeZone after SET TIME ZONE :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796266800, difference 0 s :: insert b setString("2026-12-03 12:00:00"): error 42804 :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796266800, difference 0 s :: 1. DEFAULT CURRENT_TIMESTAMP: created_at minus the JVM's LocalDateTime.now(), rounded to the minute: 0 s (the same wall clock) :: 2. setObject(LocalDateTime 2026-12-03T12:00): getObject(LocalDateTime) 2026-12-03T12:00, ldt::text 2026-12-03 12:00:00}}
-  - {{expectb:results/pg17/r3_tz_jdbc_*.txt :: (ii) :: =SHOW TimeZone right after connecting: Asia/Tokyo :: !SHOW TimeZone after SET TIME ZONE :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796266800, difference 0 s :: insert b setString("2026-12-03 12:00:00"): error 42804 :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796266800, difference 0 s :: !M-07}}
+  - {{expectb:results/pg17/r3_tz_jdbc_*.txt :: (ii) :: =SHOW TimeZone right after connecting: Asia/Tokyo :: !SHOW TimeZone after SET TIME ZONE :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796266800, difference 0 s :: insert b setString("2026-12-03 12:00:00"): error 42804 :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796266800, difference 0 s :: !timestamp (without time zone) column}}
   - {{expectb:results/pg17/r3_tz_jdbc_*.txt :: (iii) :: =SHOW TimeZone right after connecting: Asia/Tokyo :: =SHOW TimeZone after SET TIME ZONE: Asia/Tokyo :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796266800, difference 0 s :: insert b setString("2026-12-03 12:00:00"): error 42804 :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796266800, difference 0 s :: 1. DEFAULT CURRENT_TIMESTAMP: created_at minus the JVM's LocalDateTime.now(), rounded to the minute: 0 s (the same wall clock) :: 2. setObject(LocalDateTime 2026-12-03T12:00): getObject(LocalDateTime) 2026-12-03T12:00, ldt::text 2026-12-03 12:00:00}}
 - Expected values on TiDB (checked by script, per connection-method block):
   - {{expectb:results/tidb/r3_tz_jdbc_*.txt :: (i) :: =SHOW TimeZone right after connecting: UTC :: !SHOW TimeZone after SET TIME ZONE :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796299200, difference 32400 s :: b setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796299200, difference 32400 s :: 1. DEFAULT CURRENT_TIMESTAMP: created_at minus the JVM's LocalDateTime.now(), rounded to the minute: -32400 s :: 2. setObject(LocalDateTime 2026-12-03T12:00): getObject(LocalDateTime) 2026-12-03T12:00, ldt::text 2026-12-03 12:00:00 :: !error}}
-  - {{expectb:results/tidb/r3_tz_jdbc_*.txt :: (ii) :: =SHOW TimeZone right after connecting: Asia/Tokyo :: !SHOW TimeZone after SET TIME ZONE :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796299200, difference 32400 s :: b setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796299200, difference 32400 s :: !M-07 :: !error}}
+  - {{expectb:results/tidb/r3_tz_jdbc_*.txt :: (ii) :: =SHOW TimeZone right after connecting: Asia/Tokyo :: !SHOW TimeZone after SET TIME ZONE :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796299200, difference 32400 s :: b setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796299200, difference 32400 s :: !timestamp (without time zone) column :: !error}}
   - {{expectb:results/tidb/r3_tz_jdbc_*.txt :: (iii) :: =SHOW TimeZone right after connecting: UTC :: =SHOW TimeZone after SET TIME ZONE: Asia/Tokyo :: a setObject(LocalDateTime 2026-12-03T12:00): epoch 1796299200, difference 32400 s :: b setString("2026-12-03 12:00:00"): epoch 1796299200, difference 32400 s :: c setTimestamp(Timestamp.valueOf("2026-12-03 12:00:00")): epoch 1796266800, difference 0 s :: d setObject(OffsetDateTime 2026-12-03T12:00+09:00): epoch 1796266800, difference 0 s :: e literal '2026-12-03 12:00:00' in the SQL text: epoch 1796299200, difference 32400 s :: 1. DEFAULT CURRENT_TIMESTAMP: created_at minus the JVM's LocalDateTime.now(), rounded to the minute: -32400 s :: 2. setObject(LocalDateTime 2026-12-03T12:00): getObject(LocalDateTime) 2026-12-03T12:00, ldt::text 2026-12-03 12:00:00 :: !error}}
 
 TiDB, run 1 (`results/tidb/r3_tz_jdbc_20261204-104618.txt`):
@@ -58,7 +56,7 @@ PostgreSQL 17, run 1 (`results/pg17/r3_tz_jdbc_20261204-104510.txt`):
 {{body:results/pg17/r3_tz_jdbc_20261204-104510.txt}}
 ```
 
-## M-07: an Asia/Tokyo session in psql
+## An Asia/Tokyo session in psql
 
 The SQL is [sql/r3_ts_psql.sql](sql/r3_ts_psql.sql). The table definition is the same as Java's `r3_ts`. The current time itself changes on every run, so the difference from the current time in Tokyo (the epoch of `now()` plus 32400 s) is printed in minutes. `extract(epoch FROM timestamp)` counts a value without a time zone as a UTC time.
 
@@ -75,9 +73,9 @@ TiDB, run 1 (`results/tidb/r3_ts_psql_20261204-104722.txt`):
 
 On PostgreSQL 17, all four values in the result row were `0` (see the expected-value check above).
 
-## M-17: job queue (processing two jobs in a row in one transaction)
+## Job queue (processing two jobs in a row in one transaction)
 
-Round 2's `r2-queue-stale` had worker B read `count(*)` before taking a job, and the audit pointed out that this was contrived. Here, worker B processes two jobs in a row in one transaction. While B has taken job 1 and is processing it, worker A takes the next free job, job 2, finishes it and commits. After that, B finishes job 1 and goes for the next job in the same transaction. The definition is `r3_queue_batch` in [harness/scenarios.py](harness/scenarios.py). The table is `r2_jobs`, the same as in `r2-queue-stale` (jobs 1 to 3 are `new`).
+Round 2's `r2-queue-stale` had worker B read `count(*)` before taking a job. Here, worker B processes two jobs in a row in one transaction. While B has taken job 1 and is processing it, worker A takes the next free job, job 2, finishes it and commits. After that, B finishes job 1 and goes for the next job in the same transaction. The definition is `r3_queue_batch` in [harness/scenarios.py](harness/scenarios.py). The table is `r2_jobs`, the same as in `r2-queue-stale` (jobs 1 to 3 are `new`).
 
 - PostgreSQL 17, REPEATABLE READ: {{same:results/pg17/r3-queue-batch_RR_run*.json :: 3}}
 - TiDB, REPEATABLE READ: {{same:results/tidb/r3-queue-batch_RR_run*.json :: 3}}
@@ -101,9 +99,9 @@ PostgreSQL 17, REPEATABLE READ, run 1 (`results/pg17/r3-queue-batch_RR_run1_2026
 
 On TiDB, B receives at step 8 job 2, which A has already finished. In this experiment B commits without processing job 2, but if the app processes the jobs it receives, work that leaves effects outside the database, such as sending email, runs twice, once by A and once by B. B's COMMIT fails with `40001`, so the `done` that B set on job 1 at step 7 is also undone, and job 1 stays `new`. On PostgreSQL, B's `done` on job 1 is undone as well, but B stops at step 8, before processing job 2. In READ COMMITTED, step 8 returned job 3 on both.
 
-## Expected values of the main round 2 claims (M-30)
+## Expected values of the main round 2 claims
 
-Getting the same result 3 times shows reproducibility, not that it is the intended result (3 runs that all hit an unintended error also match). For the claims used in the article and the reports, the expected SQLSTATEs, rows, command tags and final states were checked by script. The number in parentheses is the number of logs checked. Some PostgreSQL 17 experiments were run only once.
+Getting the same result 3 times shows reproducibility, not that it is the intended result (3 runs that all hit an unintended error also match). For the main claims, the expected SQLSTATEs, rows, command tags and final states were checked by script. The number in parentheses is the number of logs checked. Some PostgreSQL 17 experiments were run only once.
 
 ### No. 2: input without an offset (`r2_probe_tz`, Asia/Tokyo session)
 
@@ -136,4 +134,4 @@ Getting the same result 3 times shows reproducibility, not that it is the intend
 - PostgreSQL 17: {{expect:results/pg17/r2-queue-stale_RR_run*.json :: 4 :: 40001}}; {{expect:results/pg17/r2-queue-stale_RR_run*.json :: 6 :: =1 | done :: =2 | new :: =3 | new}}
 - TiDB: {{expect:results/tidb/r2-queue-stale_RR_run*.json :: 4 :: !ERROR :: #1 =1}}; {{expect:results/tidb/r2-queue-stale_RR_run*.json :: 5 :: 40001}}; {{expect:results/tidb/r2-queue-stale_RR_run*.json :: 6 :: =1 | done :: =2 | new :: =3 | new}}
 
-The expected values of processing two jobs in one transaction (M-17) are in the M-17 section above.
+The expected values of processing two jobs in one transaction are in the "Job queue" section above.

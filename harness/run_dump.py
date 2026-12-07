@@ -1,4 +1,4 @@
-"""pg_dump against a target, then restore the dump into a scratch database on pg17 (brief 3.5).
+"""pg_dump against a target, then restore the dump into a scratch database on pg17.
 
   python -I harness/run_dump.py tidb
   python -I harness/run_dump.py pg17
