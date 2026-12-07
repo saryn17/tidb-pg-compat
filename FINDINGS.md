@@ -12,7 +12,7 @@ How the verification was done, and the record of the responses to the audits, ar
 - A "difference" is a result that differs from PostgreSQL 17.12. The 119 logs run on PostgreSQL 18.7 were compared by script with the 17.12 logs of the same name ([tools/sweep1718.py](tools/sweep1718.py), LOCATION lines dropped). 9 differed: the NOT NULL constraint metadata (Case 3; No. 25 and No. 31), the version strings (5 logs), the line numbers and function names in the LOCATION field and the transaction numbers of a deadlock, the local pg_dump 17.12 refusing 18.7, and the round 1 Java runner printing the JDK version. Apart from the NOT NULL metadata, the SQL tested means the same on 18.7 as on 17.12
 - Each TiDB experiment was run 3 times and gave the same result each time (pg_dump output is the same apart from the `\restrict` key, which changes on every run). The exceptions are the round 1 environment check, the stage 5 reruns in round 2 and `tidb_version()` in round 4, which were run once (each result page says so). The counts of the parallel runs vary, so for them we compared which statements raise errors and whether the final value matches the number of successes
 - The layers are the five of the article's outline: 1 connection, 2 syntax, 3 semantics, 4 metadata (catalog, error fields, tools), 5 transactions
-- The numbers were assigned in round 2. Other documents refer to them, so they were not changed. No. 10 (A to B) and No. 41 (D to A), re-rated after the round 2 audit, No. 45 (S), added in round 3, and No. 46 (C), split out after the round 3 audit, are out of severity order in the summary. By severity: S 4, A 7, B 11, C 11, D 13
+- Other documents refer to the numbers, so each finding keeps its number. The summary is in order of severity (S, A, B, C, D), and by number within the same severity. The details are in order of number. By severity: S 4, A 7, B 11, C 11, D 13
 - Severity is the impact on an app written in the way that triggers it, on five levels
   - S: data is silently corrupted, lost, or visible to others
   - A: no error, and the app goes on with a wrong result
@@ -32,12 +32,14 @@ How the verification was done, and the record of the responses to the audits, ar
 | 1 | SERIALIZABLE does not prevent write skew | S | Documented specifically | [Details](#no-1) |
 | 2 | timestamptz input without an offset is read as UTC | S | Documented specifically (contradicts the measurement) | [Details](#no-2) |
 | 3 | NUMERIC rounds values beyond about 29 significant digits without an error | S | Documented specifically | [Details](#no-3) |
+| 45 | timestamptz converted to timestamp gives UTC time | S | Not documented | [Details](#no-45) |
 | 4 | ENUM comparison operators and MIN/MAX follow the label text | A | Documented specifically | [Details](#no-4) |
 | 5 | ENUM ORDER BY follows the label text | A | Documented specifically | [Details](#no-5) |
 | 6 | timestamptz converted to text is UTC time without an offset | A | Documented specifically (contradicts the measurement) | [Details](#no-6) |
 | 7 | The TimeZone parameter sent at connection is not used, so a pgJDBC session starts in UTC | A | General statement only | [Details](#no-7) |
 | 8 | `to_char` mishandles some date-time patterns | A | Not documented | [Details](#no-8) |
 | 9 | CHAR(n) is treated as VARCHAR and not padded with spaces | A | Documented specifically | [Details](#no-9) |
+| 41 | REAL is treated as DOUBLE PRECISION | A | Documented specifically | [Details](#no-41) |
 | 10 | `FOR KEY SHARE` waits for an uncommitted UPDATE of a non-key column | B | Not documented | [Details](#no-10) |
 | 11 | In REPEATABLE READ, locking reads succeed with old values | B | General statement only | [Details](#no-11) |
 | 12 | In REPEATABLE READ, UPDATEs succeed on snapshot values | B | Not documented | [Details](#no-12) |
@@ -59,6 +61,7 @@ How the verification was done, and the record of the responses to the audits, ar
 | 28 | Three `DatabaseMetaData` calls fail | C | General statement only | [Details](#no-28) |
 | 29 | The collation is `C`, so text sorts by character code | C | Documented specifically | [Details](#no-29) |
 | 30 | Defaults such as `statement_timeout` differ | C | Documented specifically | [Details](#no-30) |
+| 46 | `setString` can write to a timestamptz column | C | Not documented | [Details](#no-46) |
 | 31 | `pg_constraint` has a NOT NULL row | D | General statement only | [Details](#no-31) |
 | 32 | SERIALIZABLE gives a warning and is downgraded to REPEATABLE READ | D | Documented specifically | [Details](#no-32) |
 | 33 | An expression UNIQUE index violation leaves the expression out of DETAIL | D | Not documented | [Details](#no-33) |
@@ -69,12 +72,9 @@ How the verification was done, and the record of the responses to the audits, ar
 | 38 | COMMIT or ROLLBACK outside a transaction gives no warning | D | Not documented | [Details](#no-38) |
 | 39 | `DROP TYPE IF EXISTS` on a missing type gives no NOTICE | D | Not documented | [Details](#no-39) |
 | 40 | The command tags of `DROP DOMAIN` and a role `GRANT` differ | D | Not documented | [Details](#no-40) |
-| 41 | REAL is treated as DOUBLE PRECISION | A | Documented specifically | [Details](#no-41) |
 | 42 | The type date_trunc returns, and the column name and default of `SHOW TimeZone`, differ | D | Documented specifically | [Details](#no-42) |
 | 43 | Releasing an advisory lock that is not held gives no warning | D | Not documented | [Details](#no-43) |
 | 44 | Small metadata differences | D | General statement only | [Details](#no-44) |
-| 45 | timestamptz converted to timestamp gives UTC time | S | Not documented | [Details](#no-45) |
-| 46 | `setString` can write to a timestamptz column | C | Not documented | [Details](#no-46) |
 
 ## Details of each difference
 
