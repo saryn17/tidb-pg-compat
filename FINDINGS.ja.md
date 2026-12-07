@@ -19,6 +19,7 @@
   - B: エラーは出るが、出る場所や種類や中身が違う
   - C: 運用やツールに関わる。PostgreSQL では成功する文が TiDB ではどの値でもエラーになるもの（構文や関数が無い）は、最初に動かしたときに気付くので C にした。値によってだけエラーになるものは B にした
   - D: 表示やメッセージの違い
+- 危険度は、データベースに残る状態と、アプリが受け取る結果で付けた。外部のシステムへの副作用（メール、決済 API など）は危険度に含めていない
 - 「公式記載」は TiDB の公式ドキュメントに何が書かれているかの分類で、個別記載あり（その挙動を具体的に書いている）、一般的な記載のみ（その挙動を含む節に一般的な説明だけがある）、記載なしの3つに分けた。各発見に、分類の根拠にした節へのリンクを付けた（引用は載せていない）。照らし合わせたページは、[互換性ページ](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/)、[型のページ](https://docs.pingcap.com/tidbcloud/pg-data-types/)、[トランザクションのページ](https://docs.pingcap.com/tidbcloud/pg-transactions-copy/)、[FAQ](https://docs.pingcap.com/tidbcloud/pg-faq/)、[拡張機能のページ](https://docs.pingcap.com/tidbcloud/pg-extensions-overview/)、「[PostgreSQL Session Parameters](https://docs.pingcap.com/tidbcloud/pg-session-parameters/)」、「[PostgreSQL Limits and Constraints](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/)」。どの発見をいつどのページと照らし合わせたかは、[AUDIT-LOG.md](AUDIT-LOG.ja.md) の「検証の進め方」にある。ドキュメントが PostgreSQL と同じ挙動を書いているのに実測と合わないものは、分類の後ろの括弧に「実測と食い違う」と書いた
 - 「確度」は、データベースの応答を実測したものを「実測」、アプリやライブラリの動きのうち動かしていない部分を含むものを「一部実測」とした
 - 「最小再現」は TiDB のログへのリンクで、実行した SQL と出力がそのまま入っている。2セッションの実験のログには、どのセッションがどの順で文を送ったかと、その時刻も入っている
@@ -212,6 +213,7 @@ CHAR(n) を VARCHAR として扱い、空白で埋めない。`'a'::char(3) = 'a
 REPEATABLE READ で、スナップショットを取ったあとにほかのセッションが変更してコミットした行を、ロックを取る読み取りで読むと、古い値を返して成功する。`40001` は COMMIT のときに出る。PostgreSQL はその読み取りの文で `40001` を返す。`FOR UPDATE`、`FOR NO KEY UPDATE`、`FOR SHARE`、`NOWAIT`、`SKIP LOCKED` のどれでも同じだった。古い値を返した `FOR UPDATE` も行ロックは取っている（3つ目のセッションの UPDATE が待った）。
 
 - 危険度: B
+  - 古い値を読んでから COMMIT で失敗するまでの間に外部への副作用がある処理では、A 相当として扱う。PostgreSQL の REPEATABLE READ では、ロックを取る読み取りの文の時点で `40001` になるので、副作用がその文より後にあれば、実行される前に止まる
 - レイヤー: 5（トランザクション）
 - 公式記載: 一般的な記載のみ（明示的な行ロックを使えば特定の不変条件を守れる、という一般的な説明）。根拠: [互換性ページの Transaction isolation](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#transaction-isolation)
 - 確度: 実測
@@ -224,6 +226,7 @@ REPEATABLE READ で、スナップショットを取ったあとにほかのセ�
 REPEATABLE READ で、No. 11 と同じ状況の UPDATE（条件付き、`version` 列を使う楽観ロック、`RETURNING` 付き）が、スナップショットの値で条件を判定して `UPDATE 1` を返す。`RETURNING` もスナップショットの値から計算した値を返す。`INSERT ... ON CONFLICT DO UPDATE` は、スナップショットに無い行（ほかのセッションがコミットしたもの）との衝突として扱い、その行の値から更新して `INSERT 0 1` を返す。どの場合も `40001` は COMMIT のときに出る。PostgreSQL はその文で `40001` を返す。最終的なデータは同じで、Lost Update は起きない。
 
 - 危険度: B
+  - 古い値を読んでから COMMIT で失敗するまでの間に外部への副作用がある処理では、A 相当として扱う。PostgreSQL の REPEATABLE READ では、UPDATE（`INSERT ... ON CONFLICT DO UPDATE` を含む）の文の時点で `40001` になるので、副作用がその文より後にあれば、実行される前に止まる
 - レイヤー: 5（トランザクション）
 - 公式記載: 記載なし
 - 確度: 実測

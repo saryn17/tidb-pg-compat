@@ -19,6 +19,7 @@ How the verification was done, and the record of the responses to the audits, ar
   - B: an error is raised, but at a different place, of a different kind, or with different content
   - C: operations and tools. A statement that succeeds on PostgreSQL and always fails on TiDB (missing syntax or function) is noticed on the first run, so it is C. A failure that depends on the value is B
   - D: display and messages
+- Severity is rated on the state left in the database and on the results the app receives. Side effects on external systems (email, payment APIs and so on) are not part of the severity
 - Official docs: the classification of what TiDB's official docs say. "Documented specifically" (the docs name the behavior), "General statement only" (the section that covers it has only a general statement), "Not documented". Each finding links to the sections the classification rests on (the quotes are not copied here). The pages checked are the [compatibility page](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/), the [data types page](https://docs.pingcap.com/tidbcloud/pg-data-types/), the [transactions page](https://docs.pingcap.com/tidbcloud/pg-transactions-copy/), the [FAQ](https://docs.pingcap.com/tidbcloud/pg-faq/), the [extensions page](https://docs.pingcap.com/tidbcloud/pg-extensions-overview/), "[PostgreSQL Session Parameters](https://docs.pingcap.com/tidbcloud/pg-session-parameters/)" and "[PostgreSQL Limits and Constraints](https://docs.pingcap.com/tidbcloud/pg-limits-constraints/)". Which findings were checked against which pages, and when, is in "How the verification was done" in [AUDIT-LOG.md](AUDIT-LOG.md). Where the docs state PostgreSQL's behavior and the measurement does not match, the parentheses after the classification say "contradicts the measurement"
 - Confidence: "Measured" when the database's responses were measured. "Partly measured" when the finding includes app or library behavior that was not run
 - Minimal repro: the TiDB log. It holds the SQL as run and its output. Two-session logs also show which session sent what, in which order, and when
@@ -212,6 +213,7 @@ The results after the wait are consistent with the isolation level, and the diff
 In REPEATABLE READ, a locking read of a row that another session changed and committed after the snapshot returns the old value and succeeds. `40001` comes at COMMIT. PostgreSQL gives `40001` at that read. The same with `FOR UPDATE`, `FOR NO KEY UPDATE`, `FOR SHARE`, `NOWAIT` and `SKIP LOCKED`. A `FOR UPDATE` that returned the old value still holds the row lock (an UPDATE from a third session waited).
 
 - Severity: B
+  - Where a process has a side effect outside the database between reading the old value and failing at COMMIT, treat this as A. On PostgreSQL in REPEATABLE READ, `40001` comes at the locking read itself, so a side effect placed after that statement is stopped before it runs
 - Layer: 5 (transactions)
 - Official docs: General statement only (a general sentence that explicit row locks can protect specific invariants). Basis: [compatibility page, Transaction isolation](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#transaction-isolation)
 - Confidence: Measured
@@ -224,6 +226,7 @@ In REPEATABLE READ, a locking read of a row that another session changed and com
 In REPEATABLE READ, an UPDATE in the same situation (conditional, optimistic locking on a `version` column, with `RETURNING`) decides on the snapshot value and returns `UPDATE 1`. `RETURNING` also returns a value computed from the snapshot. `INSERT ... ON CONFLICT DO UPDATE` conflicts with a row that is not in the snapshot (committed by another session), updates from that row's value and returns `INSERT 0 1`. In every case `40001` comes at COMMIT. PostgreSQL gives `40001` at the statement. The final data is the same, and no update is lost.
 
 - Severity: B
+  - Where a process has a side effect outside the database between reading the old value and failing at COMMIT, treat this as A. On PostgreSQL in REPEATABLE READ, `40001` comes at the UPDATE (or `INSERT ... ON CONFLICT DO UPDATE`) itself, so a side effect placed after that statement is stopped before it runs
 - Layer: 5 (transactions)
 - Official docs: Not documented
 - Confidence: Measured
