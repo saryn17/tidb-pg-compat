@@ -105,4 +105,4 @@ The rebuilt pages are identical to the ones in the repository. The self-test com
 
 - This is independent testing. It is not affiliated with or reviewed by PingCAP.
 - The results are for one build of a public preview. Later builds may behave differently.
-- The report drafts (`reports/`), the round 2 plan (PLAN.md) and the notes that compare the official docs with the results (FACTCHECK.md) are not published. Links to them from FINDINGS.md, ROUND2-RESULTS.md and their Japanese versions do not open.
+- The report drafts (`reports/`), the round 2 plan (PLAN.md) and the notes that compare the official docs with the results (FACTCHECK.md) are not published. Some documents mention them by name, but none links to them.

@@ -4,7 +4,7 @@
 
 The record of the experiments run according to the round 2 brief. The format is the same as round 1's [RESULTS.md](RESULTS.md), and every log excerpt is embedded by script from the files in `results/`. The "3-run match" and "matches PostgreSQL 17" judgments were also checked by script at generation. The number of logs (3 for TiDB) and the exit code at the end of each log (the expected value for experiments that check a failure, 0 for the rest) are checked too. If any of them does not hold, generation stops, so every place where this document says that something matches has passed the check.
 
-The list of differences and their severity is in [FINDINGS.md](FINDINGS.md), the impact seen from apps in [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md), the comparison with the official docs in table F of [FACTCHECK.md](FACTCHECK.md), and the plan in [PLAN.md](PLAN.md).
+The list of differences and their severity is in [FINDINGS.md](FINDINGS.md), the impact seen from apps in [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.md), and the comparison with the official docs in the "Official docs" entry of each finding in FINDINGS.md.
 
 After the audits of the round 2, round 3 and round 4 deliverables (all 2026-12-04), parts of this document were fixed and regenerated. The fixes are listed in "Correction record" at the end. Measurements added after the audits are in [ROUND3-RESULTS.md](ROUND3-RESULTS.md) and [ROUND4-RESULTS.md](ROUND4-RESULTS.md). The expected values (SQLSTATEs, rows, command tags, final states) of the main claims used in the article and the reports (No. 2, 11, 12, scenarios 1 and 3) are also checked by script there at generation.
 
