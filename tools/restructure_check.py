@@ -35,6 +35,7 @@ SETS = ["code", "number", "link", "sqlstate", "no"]
 
 TOP3 = "the ranking \"Top 3 for the article\" was deleted"
 MOVE = "the audit responses moved to AUDIT-LOG, which links to FINDINGS and to its other language"
+CONF = "round 6 added the configurations measured to No. 2, 6, 7, 45 and 46"
 # (language, set, "+" added or "-" removed, value): reason
 EXPECTED = {}
 for _lang, _sfx in (("ja", ".ja"), ("en", "")):
@@ -44,6 +45,9 @@ for _lang, _sfx in (("ja", ".ja"), ("en", "")):
         (_lang, "link", "+", "AUDIT-LOG.md"): MOVE,
         (_lang, "link", "+", "AUDIT-LOG.ja.md"): MOVE,
         (_lang, "link", "+", f"ROUND6-RESULTS{_sfx}.md"): "FINDINGS links to the round 6 page",
+        (_lang, "code", "+", "SET TIME ZONE 'UTC'"): CONF,
+        (_lang, "code", "+", "2026-12-03 12:00:00+00"): CONF,
+        (_lang, "code", "+", "P1Jdbc"): CONF,
     })
 EXPECTED[("ja", "link", "+", "FINDINGS.ja.md")] = MOVE
 EXPECTED[("en", "link", "+", "FINDINGS.md")] = MOVE

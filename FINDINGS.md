@@ -102,6 +102,7 @@ As an effect that shows up on migration, values written through pgJDBC (JVM in A
 - Confidence: Measured
 - Minimal repro: [r2_probe_tz](results/tidb/r2_probe_tz_20261204-054619.txt) (main evidence), [R3TzJdbc](results/tidb/r3_tz_jdbc_20261204-104618.txt), [R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)
 - Report candidate: Yes (likely bug. It also contradicts the Session Parameters page)
+- Configurations affected: differences appeared with psql in an Asia/Tokyo session, with pgJDBC and the JVM in Asia/Tokyo (rounds 3 and 4), and with pgJDBC, the JVM in UTC and `SET TIME ZONE 'Asia/Tokyo'` sent after connecting. With both the JVM and the session in UTC (psql after `SET TIME ZONE 'UTC'`, and pgJDBC with the JVM in UTC on a plain connection, or with `stringtype=unspecified` in the URL and `setString`), there was no difference. [ROUND6-RESULTS.md](ROUND6-RESULTS.md)
 
 <a id="no-3"></a>
 ### No. 3 NUMERIC rounds values beyond about 29 significant digits without an error
@@ -150,6 +151,7 @@ Converting timestamptz to text with `::text`, `CAST(... AS varchar)`, `||`, `con
 - Confidence: Measured
 - Minimal repro: [r2_probe_tztext](results/tidb/r2_probe_tztext_20261204-060253.txt), [P1Jdbc part 6](results/tidb/p1jdbc_20261204-053912.txt)
 - Report candidate: Yes (likely bug. Report it apart from No. 2 and 45, with cross-references. It also contradicts the Session Parameters page)
+- Configurations affected: a difference appeared in each of the three configurations measured. They are psql in an Asia/Tokyo session (round 2), pgJDBC with the JVM in UTC and `SET TIME ZONE 'Asia/Tokyo'` (part 6 of `P1Jdbc`, round 2), and psql after `SET TIME ZONE 'UTC'`. In the UTC session, TiDB returned `2026-12-03 12:00:00` and PostgreSQL returned `2026-12-03 12:00:00+00`, so they differed in the offset. pgJDBC with the JVM in Asia/Tokyo was not measured. [ROUND6-RESULTS.md](ROUND6-RESULTS.md)
 
 <a id="no-7"></a>
 ### No. 7 A session opened by pgJDBC gets the TimeZone UTC
@@ -164,6 +166,7 @@ On a plain connection, anything computed in the session time zone is computed in
 - Confidence: Partly measured
 - Minimal repro: [TzJdbc](results/tidb/r2_tz_jdbc_20261204-054802.txt), [R3TzJdbc](results/tidb/r3_tz_jdbc_20261204-104618.txt), [R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)
 - Report candidate: Yes (undocumented difference)
+- Configurations affected: the difference appeared with the JVM in Asia/Tokyo. With the JVM in UTC, `SHOW TimeZone` right after a plain connection was `UTC` on both, and after `SET TIME ZONE 'Asia/Tokyo'` it was `Asia/Tokyo` on both, so there was no difference. With the JVM in UTC and `options=-c%20TimeZone=Asia/Tokyo` in the URL, `SHOW TimeZone` right after connecting was `UTC` on PostgreSQL and `Asia/Tokyo` on TiDB. [ROUND6-RESULTS.md](ROUND6-RESULTS.md)
 
 <a id="no-8"></a>
 ### No. 8 `to_char` mishandles some date-time patterns
@@ -628,6 +631,7 @@ Through pgJDBC (JVM in Asia/Tokyo), on a plain connection and also with the sess
 - Confidence: Measured
 - Minimal repro: [r3_ts_psql](results/tidb/r3_ts_psql_20261204-104722.txt), [r4_ts_psql](results/tidb/r4_ts_psql_20261204-190459.txt), [R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)
 - Report candidate: Yes (likely bug)
+- Configurations affected: differences appeared with psql in an Asia/Tokyo session, with pgJDBC and the JVM in Asia/Tokyo (rounds 3 and 4), and with pgJDBC, the JVM in UTC and `SET TIME ZONE 'Asia/Tokyo'` sent after connecting. In the last of these, `DEFAULT CURRENT_TIMESTAMP` minus `LocalDateTime.now()` was 32400 s on PostgreSQL and 0 s on TiDB. With both the JVM and the session in UTC (psql after `SET TIME ZONE 'UTC'`, and pgJDBC with the JVM in UTC on a plain connection), both gave 0 minutes in psql and 0 s in pgJDBC, so there was no difference. [ROUND6-RESULTS.md](ROUND6-RESULTS.md)
 
 <a id="no-46"></a>
 ### No. 46 `setString` can write to a timestamptz column
@@ -644,6 +648,7 @@ An app built on TiDB that uses `setString` without `stringtype` stops with `4280
 - Confidence: Measured
 - Minimal repro: [R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt), [R3TzJdbc](results/tidb/r3_tz_jdbc_20261204-104618.txt)
 - Report candidate: No (if reported, it would go in the same report as No. 2)
+- Configurations affected: on connections without `stringtype`, PostgreSQL rejected the value with `42804` and TiDB accepted it, in every configuration measured. With `stringtype=unspecified` in the URL, the stored time differed with the JVM in Asia/Tokyo (round 4). With the JVM and the session in UTC, both stored 1796299200 (12:00 UTC), so there was no difference. [ROUND6-RESULTS.md](ROUND6-RESULTS.md)
 
 ## Where the official docs and the measurements disagree
 

@@ -102,6 +102,7 @@ SERIALIZABLE を指定しても Write Skew を防げない。当直表の例（C
 - 確度: 実測
 - 最小再現: [r2_probe_tz](results/tidb/r2_probe_tz_20261204-054619.txt)（主証拠）、[R3TzJdbc](results/tidb/r3_tz_jdbc_20261204-104618.txt)、[R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)
 - 報告候補: はい（バグらしきもの。Session Parameters のページの記載とも合わない）
+- 影響を受ける構成: 差が出たのは、セッションを Asia/Tokyo にした psql、JVM を Asia/Tokyo にした pgJDBC（第3・第4ラウンド）、JVM を UTC にして接続後に `SET TIME ZONE 'Asia/Tokyo'` を送った pgJDBC。JVM とセッションがどちらも UTC のとき（`SET TIME ZONE 'UTC'` を送った psql と、JVM を UTC にした pgJDBC でそのまま接続した場合と、URL に `stringtype=unspecified` を付けて `setString` で入れた場合）は差が出なかった。[ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md)
 
 <a id="no-3"></a>
 ### No. 3 NUMERIC が約29桁を超える値をエラーにせず丸める
@@ -150,6 +151,7 @@ timestamptz を `::text`、`CAST(... AS varchar)`、`||`、`concat()`、`format(
 - 確度: 実測
 - 最小再現: [r2_probe_tztext](results/tidb/r2_probe_tztext_20261204-060253.txt)、[P1Jdbc の 6](results/tidb/p1jdbc_20261204-053912.txt)
 - 報告候補: はい（バグらしきもの。No. 2、45 とは別に報告し、相互に参照する。Session Parameters のページの記載とも合わない）
+- 影響を受ける構成: 測った3つの構成のどれでも差が出た。セッションを Asia/Tokyo にした psql（第2ラウンド）、JVM を UTC にして `SET TIME ZONE 'Asia/Tokyo'` を送った pgJDBC（第2ラウンドの `P1Jdbc` の 6）、`SET TIME ZONE 'UTC'` を送った psql の3つ。UTC のセッションでは、TiDB が `2026-12-03 12:00:00`、PostgreSQL が `2026-12-03 12:00:00+00` を返し、オフセットの有無が違った。JVM を Asia/Tokyo にした pgJDBC では測っていない。[ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md)
 
 <a id="no-7"></a>
 ### No. 7 pgJDBC で接続したセッションの TimeZone が UTC になる
@@ -164,6 +166,7 @@ pgJDBC で接続したセッションの TimeZone が、JVM のタイムゾー�
 - 確度: 一部実測
 - 最小再現: [TzJdbc](results/tidb/r2_tz_jdbc_20261204-054802.txt)、[R3TzJdbc](results/tidb/r3_tz_jdbc_20261204-104618.txt)、[R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)
 - 報告候補: はい（未記載の差分）
+- 影響を受ける構成: JVM を Asia/Tokyo にしたときに差が出た。JVM を UTC にすると、そのまま接続した直後の `SHOW TimeZone` は両方とも `UTC`、`SET TIME ZONE 'Asia/Tokyo'` のあとは両方とも `Asia/Tokyo` で、差が出なかった。JVM を UTC にして URL に `options=-c%20TimeZone=Asia/Tokyo` を付けた接続では、接続直後の `SHOW TimeZone` が PostgreSQL では `UTC`、TiDB では `Asia/Tokyo` になった。[ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md)
 
 <a id="no-8"></a>
 ### No. 8 `to_char` の日時の書式の一部を正しく扱わない
@@ -628,6 +631,7 @@ pgJDBC（JVM のタイムゾーンは Asia/Tokyo）では、そのまま接続�
 - 確度: 実測
 - 最小再現: [r3_ts_psql](results/tidb/r3_ts_psql_20261204-104722.txt)、[r4_ts_psql](results/tidb/r4_ts_psql_20261204-190459.txt)、[R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)
 - 報告候補: はい（バグらしきもの）
+- 影響を受ける構成: 差が出たのは、セッションを Asia/Tokyo にした psql、JVM を Asia/Tokyo にした pgJDBC（第3・第4ラウンド）、JVM を UTC にして接続後に `SET TIME ZONE 'Asia/Tokyo'` を送った pgJDBC。最後の構成では、`DEFAULT CURRENT_TIMESTAMP` から `LocalDateTime.now()` を引いた差が、PostgreSQL では 32400 秒、TiDB では 0 秒だった。JVM とセッションがどちらも UTC のとき（`SET TIME ZONE 'UTC'` を送った psql と、JVM を UTC にした pgJDBC でそのまま接続した場合）は、psql では両方とも0分、pgJDBC では両方とも0秒で、差が出なかった。[ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md)
 
 <a id="no-46"></a>
 ### No. 46 `setString` で timestamptz の列に書き込める
@@ -644,6 +648,7 @@ TiDB で `stringtype` を指定せずに `setString` を使って作ったアプ
 - 確度: 実測
 - 最小再現: [R4TzDefaults](results/tidb/r4_tz_jdbc_20261204-190354.txt)、[R3TzJdbc](results/tidb/r3_tz_jdbc_20261204-104618.txt)
 - 報告候補: いいえ（報告するなら No. 2 と同じ報告に入る）
+- 影響を受ける構成: `stringtype` を指定しない接続では、測ったどの構成でも、PostgreSQL は `42804` で拒否し、TiDB は受け付けた。URL に `stringtype=unspecified` を付けた接続では、JVM が Asia/Tokyo のとき（第4ラウンド）は保存される時刻が違い、JVM もセッションも UTC のときは両方とも 1796299200（UTC の 12:00）を保存して、差が出なかった。[ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md)
 
 ## 公式ドキュメントと実測が食い違うもの
 
