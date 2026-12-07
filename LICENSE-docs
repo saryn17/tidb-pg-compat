@@ -16,3 +16,7 @@ of its library.
   Apache License 2.0
 - results/tools/spring-boot-jdbc-4.2.0_txmanager_javap.txt: Spring Boot 4.2.0,
   Apache License 2.0
+
+Text by third parties quoted in the documents (such as passages from the AWS
+and PingCAP documentation) is not under CC BY 4.0 either. Its copyright stays
+with each copyright holder.

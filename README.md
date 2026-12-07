@@ -120,3 +120,4 @@ The rebuilt pages are identical to the ones in the repository. The self-test com
 - Code (`harness/`, `tools/`, `java/`, `apps/`, `sql/`): MIT License. See [LICENSE](LICENSE).
 - Documents (the `*.md` files, including the page templates in `tools/`) and logs (`results/`): CC BY 4.0. See [LICENSE-docs](LICENSE-docs).
 - The javap output of third-party JAR files in `results/tools/` (pgJDBC, Flyway, Spring Boot) is not under CC BY 4.0. Each file follows the license of its library: the BSD 2-Clause License for pgJDBC, and the Apache License 2.0 for Flyway and Spring Boot. [LICENSE-docs](LICENSE-docs) lists the files.
+- Text by third parties quoted in the documents (such as passages from the AWS and PingCAP documentation) is not under CC BY 4.0. Its copyright stays with each copyright holder.
