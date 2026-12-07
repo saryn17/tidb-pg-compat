@@ -39,6 +39,8 @@ TiDB の実験は、原則として3回ずつ実行しました（1回だけ実�
 4. ENUM を宣言の順ではなくラベルの文字列の順で比べます。`WHERE p >= 'medium'` で `high` が漏れます（No. 4）
 5. `timestamptz` を文字列にすると（`::text`、`||`、`concat()`）、UTC の時刻がオフセット無しで返ります（No. 6）
 
+JVM とセッションがどちらも UTC の構成では No. 2、7、45 の差は出ず、No. 6 のオフセットの差と、`stringtype=unspecified` を付けない接続での No. 46 の差は残りました（[ROUND6-RESULTS.ja.md](ROUND6-RESULTS.ja.md)）。
+
 FINDINGS.ja.md には46件の差分があります。危険度ごとの件数は、S が4、A が7、B が11、C が11、D が13 です。危険度はこの検証で決めた分類で、定義は FINDINGS.ja.md の「読み方」にあります。件数は見つけた差の数で、互換率ではありません。
 
 ## フォルダ

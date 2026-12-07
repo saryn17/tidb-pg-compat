@@ -39,6 +39,8 @@ The five differences most likely to hurt an application, from "Five findings to 
 4. ENUM comparisons follow the label text, not the declared order. `WHERE p >= 'medium'` misses `high`. (No. 4)
 5. Converting `timestamptz` to text (`::text`, `||`, `concat()`) gives the UTC time without an offset. (No. 6)
 
+With both the JVM and the session in UTC, No. 2, 7 and 45 showed no difference; the offset difference of No. 6 remained, and so did No. 46 on a connection without `stringtype=unspecified` ([ROUND6-RESULTS.md](ROUND6-RESULTS.md)).
+
 FINDINGS.md lists 46 differences. By severity: S 4, A 7, B 11, C 11, D 13. The severity levels are this project's own classification, defined in "How to read" in FINDINGS.md. The counts are numbers of differences found, not a compatibility rate.
 
 ## Folders
