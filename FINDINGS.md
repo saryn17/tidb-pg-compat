@@ -384,7 +384,7 @@ Constraint definitions are not normalized. `pg_get_constraintdef` and `\d` give 
 
 - Severity: C
 - Layer: 4 (metadata)
-- Official docs: General statement only (as above). Basis: [compatibility page, System catalogs and tooling](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#system-catalogs-and-tooling)
+- Official docs: General statement only (the catalog is not identical to PostgreSQL). Basis: [compatibility page, System catalogs and tooling](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#system-catalogs-and-tooling)
 - Confidence: Measured
 - Minimal repro: [Case 3](results/tidb/case3_check_20261203-171614.txt), [r2_p1_meta part 2](results/tidb/r2_p1_meta_20261204-053852.txt)
 - Report candidate: No (within the general statement)

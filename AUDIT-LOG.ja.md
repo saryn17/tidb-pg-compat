@@ -103,7 +103,7 @@ No. 11 と No. 12 の手順を Aurora DSQL でも実行し、PostgreSQL 17 と T
 
 2026-12-07 に行った。
 
-- 公開していないファイルへのリンクを外した。作業の前は、FINDINGS.md と FINDINGS.ja.md にそれぞれ28本（`FACTCHECK.md` へ2本、`reports/` へ26本）、ROUND2-RESULTS.md と ROUND2-RESULTS.ja.md にそれぞれ2本（`FACTCHECK.md` と `PLAN.md`）、計60本のリンクの先が、リポジトリに無かった。FINDINGS.md の「公式記載」には、根拠にした公式ページの節へのリンクを書いた。[tools/linkcheck.py](tools/linkcheck.py) を足し、[tools/selftest_gen.py](tools/selftest_gen.py) の最後で、リポジトリと、リンクを1本わざと壊した写しに対して実行する
+- 公開していないファイルへのリンクを外した。作業の前は、FINDINGS.md と FINDINGS.ja.md にそれぞれ28本（`FACTCHECK.md` へ2本、`reports/` へ26本）、ROUND2-RESULTS.md と ROUND2-RESULTS.ja.md にそれぞれ2本（`FACTCHECK.md` と `PLAN.md`）、計60本のリンクの先がリポジトリに無かった。FINDINGS.md の「公式記載」には、根拠にした公式ページの節へのリンクを書いた。[tools/linkcheck.py](tools/linkcheck.py) を足し、[tools/selftest_gen.py](tools/selftest_gen.py) の最後で、リポジトリと、リンクを1本わざと壊した写しに対して実行する
 - JVM を UTC（`-Duser.timezone=UTC`）にして、No. 2、6、7、45、46 の確認をやり直した。psql ではセッションを UTC にした。JDBC のプログラムは変えていない。結果は [ROUND6-RESULTS.md](ROUND6-RESULTS.ja.md) にある。FINDINGS.md の5つの発見に「影響を受ける構成」を足し、差が出た構成と出なかった構成を書いた
 - FINDINGS.md を、要約の表と No. ごとの節に分けた。節の見出しの前に、`no-1`〜`no-46` のアンカーを置いた。監査への対応、公式ドキュメントとの照合の経緯、第5ラウンドの節をこの文書に移した。「記事で目を引くトップ3」は消し、「実務危険度トップ5」は「実務で特に注意する5件」にした。移す前と後で、コードの部分、数字、リンク先、エラーコード、No. の参照の集合を [tools/restructure_check.py](tools/restructure_check.py) で比べた。この節で足したものを除くと、差が出たのは、消したトップ3のコードの部分2つ、新しいリンク、「影響を受ける構成」で足したコードの部分3つで、どれもこのラウンドで意図した変更
 - 危険度の定義と、外部のシステムへの副作用を危険度に含めていないことを、FINDINGS.md の「読み方」に書いた。No. 11、No. 12 と PRACTICAL-SCENARIOS.md のシナリオ3に、副作用がある処理での扱いを足した。危険度の文字と件数は変えていない

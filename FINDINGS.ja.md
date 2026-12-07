@@ -384,7 +384,7 @@ No. 12 の COMMIT のときの `40001` は、Spring の DataSourceTransactionMan
 
 - 危険度: C
 - レイヤー: 4（メタデータ）
-- 公式記載: 一般的な記載のみ（同上）。根拠: [互換性ページの System catalogs and tooling](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#system-catalogs-and-tooling)
+- 公式記載: 一般的な記載のみ（カタログは PostgreSQL と同一ではない）。根拠: [互換性ページの System catalogs and tooling](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/#system-catalogs-and-tooling)
 - 確度: 実測
 - 最小再現: [Case 3](results/tidb/case3_check_20261203-171614.txt)、[r2_p1_meta の 2](results/tidb/r2_p1_meta_20261204-053852.txt)
 - 報告候補: いいえ（一般的な記載の範囲）
@@ -655,7 +655,7 @@ TiDB で `stringtype` を指定せずに `setString` を使って作ったアプ
 
 ## 公式ドキュメントと実測が食い違うもの
 
-ここに挙げるのは PostgreSQL との差分ではない。TiDB は PostgreSQL と同じ結果を返したが、公式ドキュメントには違う挙動が書かれている。公式の記載の場所は表の各行にリンクした（引用は載せていない）。1つのビルド（`20261201-0dbe462`）で PostgreSQL と同じように動いたからといって、今後もそう動くとは限らない。報告では意図して改善したものか、保証していない実装なのかを確かめる依頼として書く。
+ここに挙げるのは PostgreSQL との差分ではない。TiDB は PostgreSQL と同じ結果を返したが、公式ドキュメントには違う挙動が書かれている。表の各行から、公式ドキュメントの該当する節にリンクした（引用は載せていない）。1つのビルド（`20261201-0dbe462`）で PostgreSQL と同じように動いたからといって、今後もそう動くとは限らない。報告では意図して改善したものか、保証していない実装なのかを確かめる依頼として書く。
 
 | 項目 | 公式の記載 | 実測（PostgreSQL 17 と同じ） | 最小再現 |
 |---|---|---|---|
