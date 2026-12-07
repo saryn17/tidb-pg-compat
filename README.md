@@ -74,7 +74,7 @@ You need Docker, Python 3 and a TiDB Cloud Starter cluster with PostgreSQL compa
    TIDBPG_USER=<user>
    TIDBPG_PASSWORD=<password>
    # optional: TIDBPG_PORT (default 5432), TIDBPG_DATABASE (default postgres)
-   # outside Windows: PGCOMPAT_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+   # optional: PGCOMPAT_CA_BUNDLE (a CA certificate file; by default the first one found from the list in harness/common.py)
    # round 5 only: DSQLPG_HOST, DSQLPG_REGION and DSQLPG_AWS_PROFILE (an AWS CLI profile that is allowed dsql:DbConnectAdmin)
    ```
 

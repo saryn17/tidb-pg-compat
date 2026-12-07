@@ -74,7 +74,7 @@ Docker、Python 3、PostgreSQL 互換の TiDB Cloud Starter のクラスタが�
    TIDBPG_USER=<user>
    TIDBPG_PASSWORD=<password>
    # 省略可: TIDBPG_PORT（既定 5432）、TIDBPG_DATABASE（既定 postgres）
-   # Windows 以外: PGCOMPAT_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+   # 省略可: PGCOMPAT_CA_BUNDLE（CA 証明書のファイル。既定は harness/common.py に並べたもののうち最初に見つかったもの）
    # 第5ラウンドだけ: DSQLPG_HOST、DSQLPG_REGION、DSQLPG_AWS_PROFILE（dsql:DbConnectAdmin を許した AWS CLI のプロファイル）
    ```
 

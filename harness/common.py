@@ -26,9 +26,14 @@ NETWORK = "pgcompat"
 LOCAL_CONTAINERS = {"pg17": "pgcompat-pg17", "pg18": "pgcompat-pg18"}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = os.path.join(ROOT, "results")
-# The CA certificates mounted into the containers for the TiDB connection (verify-full). Set PGCOMPAT_CA_BUNDLE
-# (environment or .env) to a PEM file elsewhere, for example /etc/ssl/certs/ca-certificates.crt on Linux.
-CA_BUNDLE_DEFAULT = r"C:\Program Files\Git\mingw64\etc\ssl\certs\ca-bundle.crt"
+# The CA certificates mounted into the containers for the TiDB and DSQL connections (verify-full). PGCOMPAT_CA_BUNDLE
+# (environment or .env) names a PEM file. When it is unset, the first file of this list that exists is used.
+CA_BUNDLE_CANDIDATES = (
+    r"C:\Program Files\Git\mingw64\etc\ssl\certs\ca-bundle.crt",
+    "/etc/ssl/certs/ca-certificates.crt",
+    "/etc/pki/tls/certs/ca-bundle.crt",
+    "/etc/ssl/cert.pem",
+)
 
 PSQL = "exec stdbuf -oL -eL psql -X -v VERBOSITY=verbose -v ON_ERROR_STOP=0 -P pager=off -a 2>&1"
 PSQL_INFO = "exec psql -X -At -v ON_ERROR_STOP=1 2>&1"
@@ -68,7 +73,18 @@ def _user_env(name: str) -> str | None:
         return os.environ.get(name)
 
 
-CA_BUNDLE = os.environ.get("PGCOMPAT_CA_BUNDLE") or _user_env("PGCOMPAT_CA_BUNDLE") or CA_BUNDLE_DEFAULT
+def ca_bundle(setting: str | None, isfile=os.path.isfile) -> str:
+    """The setting when there is one; else the first candidate that exists; else the first candidate, so that
+    Target stops with its name."""
+    if setting:
+        return setting
+    for path in CA_BUNDLE_CANDIDATES:
+        if isfile(path):
+            return path
+    return CA_BUNDLE_CANDIDATES[0]
+
+
+CA_BUNDLE = ca_bundle(os.environ.get("PGCOMPAT_CA_BUNDLE") or _user_env("PGCOMPAT_CA_BUNDLE"))
 DSQL_TOKEN_SECONDS = 900
 
 
@@ -108,7 +124,7 @@ class Target:
                         "PGDATABASE": "postgres"}
         elif name in ("tidb", "dsql"):
             # postgres:17.12 has no CA bundle, so sslrootcert=system cannot work inside it.
-            # Mount a CA bundle from the host, read-only (by default the one that ships with Git for Windows).
+            # Mount a CA bundle from the host, read-only (see CA_BUNDLE_CANDIDATES).
             if not os.path.isfile(CA_BUNDLE):
                 raise SystemExit(f"CA bundle not found: {CA_BUNDLE}. Set PGCOMPAT_CA_BUNDLE (environment or .env) "
                                  "to a PEM file of public CA certificates, e.g. /etc/ssl/certs/ca-certificates.crt")
