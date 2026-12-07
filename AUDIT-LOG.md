@@ -2,7 +2,7 @@
 
 **English** | [日本語](AUDIT-LOG.ja.md)
 
-How the differences in [FINDINGS.md](FINDINGS.md) were checked, the responses to the round 2 to round 4 audits, and the record of round 5. Moved out of FINDINGS.md in round 6.
+How the differences in [FINDINGS.md](FINDINGS.md) were checked, the responses to the round 2 to round 4 audits, and the records of rounds 5 and 6. Moved out of FINDINGS.md in round 6.
 
 ## How the verification was done
 
@@ -98,3 +98,13 @@ One line each on what was done for G-01 to G-11 in the final-round brief (2026-1
 ## Round 5: comparison with Aurora DSQL
 
 The steps of No. 11 and No. 12 were also run on Aurora DSQL and set next to PostgreSQL 17 and TiDB in [ROUND5-RESULTS.md](ROUND5-RESULTS.md). The DSQL results are not added to the numbered findings.
+
+## Round 6: finishing for publication, and the JVM in UTC
+
+Done on 2026-12-07.
+
+- Links to unpublished files were removed. Before this, 60 links pointed to files that are not in the repository: 28 in each of FINDINGS.md and FINDINGS.ja.md (2 to `FACTCHECK.md`, 26 to `reports/`), and 2 in each of ROUND2-RESULTS.md and ROUND2-RESULTS.ja.md (`FACTCHECK.md` and `PLAN.md`). "Official docs" in FINDINGS.md now links the sections of the official pages it rests on. [tools/linkcheck.py](tools/linkcheck.py) was added. [tools/selftest_gen.py](tools/selftest_gen.py) runs it at the end, on the repository and on a copy with one link broken on purpose
+- The checks of No. 2, 6, 7, 45 and 46 were run again with the JVM in UTC (`-Duser.timezone=UTC`), and in psql with the session in UTC. The JDBC programs were not changed. The results are in [ROUND6-RESULTS.md](ROUND6-RESULTS.md). The five findings in FINDINGS.md got a "Configurations affected" line that names where the difference appeared and where it did not
+- FINDINGS.md was split into a summary table and one section per finding, with the anchors `no-1` to `no-46` before the headings. The audit responses, the history of the official-docs checks and the round 5 section moved to this document. "Top 3 for the article" was deleted, and "Top 5 by practical risk" became "Five findings to watch in practice". [tools/restructure_check.py](tools/restructure_check.py) compared the code spans, numbers, link targets, error codes and "No. n" references before and after. Leaving out what this section adds, the differences were the 2 code spans of the deleted Top 3, the new links, and the 3 code spans added by the "Configurations affected" lines, all changes intended in this round
+- How to read in FINDINGS.md now defines the severity levels and says that side effects on external systems are not part of the severity. No. 11, No. 12 and scenario 3 of PRACTICAL-SCENARIOS.md got a note on processes with such side effects. The severity letters and counts were not changed
+- [LICENSE](LICENSE) (MIT) and [LICENSE-docs](LICENSE-docs) (CC BY 4.0) were added

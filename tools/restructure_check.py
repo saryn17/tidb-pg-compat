@@ -36,6 +36,7 @@ SETS = ["code", "number", "link", "sqlstate", "no"]
 TOP3 = "the ranking \"Top 3 for the article\" was deleted"
 MOVE = "the audit responses moved to AUDIT-LOG, which links to FINDINGS and to its other language"
 CONF = "round 6 added the configurations measured to No. 2, 6, 7, 45 and 46"
+ROUND6 = "the round 6 section of AUDIT-LOG records what round 6 did"
 # (language, set, "+" added or "-" removed, value): reason
 EXPECTED = {}
 for _lang, _sfx in (("ja", ".ja"), ("en", "")):
@@ -48,6 +49,17 @@ for _lang, _sfx in (("ja", ".ja"), ("en", "")):
         (_lang, "code", "+", "SET TIME ZONE 'UTC'"): CONF,
         (_lang, "code", "+", "2026-12-03 12:00:00+00"): CONF,
         (_lang, "code", "+", "P1Jdbc"): CONF,
+        (_lang, "code", "+", "-Duser.timezone=UTC"): ROUND6,
+        (_lang, "code", "+", "FACTCHECK.md"): ROUND6,
+        (_lang, "code", "+", "PLAN.md"): ROUND6,
+        (_lang, "code", "+", "no-1"): ROUND6,
+        (_lang, "code", "+", "no-46"): ROUND6,
+        (_lang, "number", "+", "4.0"): ROUND6,
+        (_lang, "link", "+", "LICENSE"): ROUND6,
+        (_lang, "link", "+", "LICENSE-docs"): ROUND6,
+        (_lang, "link", "+", "tools/linkcheck.py"): ROUND6,
+        (_lang, "link", "+", "tools/restructure_check.py"): ROUND6,
+        (_lang, "link", "+", "tools/selftest_gen.py"): ROUND6,
     })
 EXPECTED[("ja", "link", "+", "FINDINGS.ja.md")] = MOVE
 EXPECTED[("en", "link", "+", "FINDINGS.md")] = MOVE
