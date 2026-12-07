@@ -14,7 +14,7 @@
 | PostgreSQL | 17.12 と 18.7（Docker） |
 | Aurora DSQL | 第5ラウンドで比べるためだけに使いました。AWS us-east-1 の単一リージョンのクラスタ（`version()` は PostgreSQL 16 と返します） |
 | クライアント | psql 17.12、pgJDBC 42.7.15（JDK 21）、Spring Boot 4.2.0 |
-| 日付 | 2026-12-03〜2026-12-05 |
+| 日付 | 2026-12-03〜2026-12-07 |
 
 TiDB の実験は、原則として3回ずつ実行しました（1回だけ実行したものは、それぞれの結果のページに書いてあります）。
 
@@ -26,6 +26,8 @@ TiDB の実験は、原則として3回ずつ実行しました（1回だけ実�
 | [PRACTICAL-SCENARIOS.ja.md](PRACTICAL-SCENARIOS.ja.md) | アプリから見て何が変わるか。シナリオごと |
 | [RESULTS.ja.md](RESULTS.ja.md)、[ROUND2](ROUND2-RESULTS.ja.md)、[ROUND3](ROUND3-RESULTS.ja.md)、[ROUND4](ROUND4-RESULTS.ja.md) | PostgreSQL と TiDB の出力を並べたもの。ラウンドごとに1ページ |
 | [ROUND5](ROUND5-RESULTS.ja.md) | 発見 No. 11 と No. 12 の手順を Aurora DSQL でも実行し、PostgreSQL 17 と TiDB と並べたもの |
+| [ROUND6](ROUND6-RESULTS.ja.md) | 発見 No. 2、6、7、45、46 を、JVM を UTC にして（psql ではセッションを UTC にして）測り直したもの |
+| [AUDIT-LOG.ja.md](AUDIT-LOG.ja.md) | 検証の進め方と、監査の指摘ごとの対応 |
 
 ## 主な発見
 
@@ -36,6 +38,8 @@ TiDB の実験は、原則として3回ずつ実行しました（1回だけ実�
 3. `SERIALIZABLE` が `REPEATABLE READ` として動くので、Write Skew で両方のトランザクションがコミットします。REPEATABLE READ に下がることは公式ドキュメントに書かれています。JDBC では、下がったことを知らせる警告は例外になりません（No. 1）
 4. ENUM を宣言の順ではなくラベルの文字列の順で比べます。`WHERE p >= 'medium'` で `high` が漏れます（No. 4）
 5. `timestamptz` を文字列にすると（`::text`、`||`、`concat()`）、UTC の時刻がオフセット無しで返ります（No. 6）
+
+FINDINGS.ja.md には46件の差分があります。危険度ごとの件数は、S が4、A が7、B が11、C が11、D が13 です。危険度はこの検証で決めた分類で、定義は FINDINGS.ja.md の「読み方」にあります。件数は見つけた差の数で、互換率ではありません。
 
 ## フォルダ
 
@@ -89,11 +93,13 @@ python -I -X utf8 tools/gen_r2.py . tools/ROUND2.en.tpl.md ROUND2-RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND3.en.tpl.md ROUND3-RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND4.en.tpl.md ROUND4-RESULTS.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND5.en.tpl.md ROUND5-RESULTS.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND6.en.tpl.md ROUND6-RESULTS.md
 python -I -X utf8 tools/gen_results.py . tools/RESULTS.tpl.md RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND2.tpl.md ROUND2-RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND3.tpl.md ROUND3-RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND4.tpl.md ROUND4-RESULTS.ja.md
 python -I -X utf8 tools/gen_r2.py . tools/ROUND5.tpl.md ROUND5-RESULTS.ja.md
+python -I -X utf8 tools/gen_r2.py . tools/ROUND6.tpl.md ROUND6-RESULTS.ja.md
 python -I -X utf8 tools/selftest_gen.py
 ```
 
@@ -106,3 +112,8 @@ python -I -X utf8 tools/selftest_gen.py
 - 個人で行った検証です。PingCAP とは関係がなく、PingCAP の確認も受けていません。
 - 結果はパブリックプレビューの1つのビルドで得たものです。後のビルドでは挙動が変わっているかもしれません。
 - 報告の下書き（`reports/`）、第2ラウンドの計画（PLAN.md）、公式ドキュメントと実測を照らし合わせたメモ（FACTCHECK.md）は公開していません。名前を挙げている文書はありますが、リンクはしていません。
+
+## ライセンス
+
+- コード（`harness/`、`tools/`、`java/`、`apps/`、`sql/`）は MIT ライセンスです。[LICENSE](LICENSE) にあります。
+- 文書（`*.md` のファイル。`tools/` にあるページのテンプレートも含みます）とログ（`results/`）は CC BY 4.0 です。[LICENSE-docs](LICENSE-docs) にあります。
