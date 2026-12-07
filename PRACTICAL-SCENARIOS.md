@@ -11,6 +11,7 @@ This page has the results of measuring, scenario by scenario (mostly in round 2)
 - The counts of the parallel experiments (scenarios 1, 13) are not numbers to compare with PostgreSQL as success or conflict rates. PostgreSQL is in local Docker and TiDB is in us-east-1, so the round-trip time of one statement differs by orders of magnitude, and so does the number of transactions that overlap in time. In the two-session logs, the median time from sending a statement that did not wait to its completion is 0.003 s on PostgreSQL 17 (763 statements) and 0.236 s on TiDB (1982 statements). What can be compared is which statement raises the error and whether the final value matches the number of successes
 - The app experiments used `apps/spring-jpa` (Spring Boot 4.2.0, Hibernate 7.4.15, Flyway 12.11.0, pgJDBC 42.7.15)
 - The "On PostgreSQL" and "On TiDB" rows are measured. "Impact on the business" is the app's behavior as inferred from those measurements
+- Scenario numbers are fixed. Numbers 9 to 12 are not used
 - Severity follows the definitions in "How to read" in [FINDINGS.md](FINDINGS.md) (S: data is silently corrupted, A: no error and a wrong result, B: an error is raised but at a different place or of a different kind, C: operations and tools, D: display)
 - "Measured" in Confidence means the database's responses were measured. Behavior outside the database, such as calls to external APIs, was not run. The tables call those parts "the app's behavior"
 - Workarounds were not measured unless the text says they were
