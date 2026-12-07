@@ -218,6 +218,8 @@ CHAR(n) を VARCHAR として扱い、空白で埋めない。`'a'::char(3) = 'a
 
 REPEATABLE READ で、スナップショットを取ったあとにほかのセッションが変更してコミットした行を、ロックを取る読み取りで読むと、古い値を返して成功する。`40001` は COMMIT のときに出る。PostgreSQL はその読み取りの文で `40001` を返す。`FOR UPDATE`、`FOR NO KEY UPDATE`、`FOR SHARE`、`NOWAIT`、`SKIP LOCKED` のどれでも同じだった。古い値を返した `FOR UPDATE` も行ロックは取っている（3つ目のセッションの UPDATE が待った）。
 
+Aurora DSQL でも、`FOR UPDATE` はほかのセッションが変更する前の値を返し、`40001` は COMMIT で出た。TiDB はほかのセッションの COMMIT まで待ってから古い値を返し、DSQL は待たなかった（[ROUND5-RESULTS.md](ROUND5-RESULTS.ja.md)。DSQL で試したのは `FOR UPDATE` だけ）。
+
 - 危険度: B
   - 古い値を読んでから COMMIT で失敗するまでの間に外部への副作用がある処理では、A 相当として扱う。PostgreSQL の REPEATABLE READ では、ロックを取る読み取りの文の時点で `40001` になるので、副作用がその文より後にあれば、実行される前に止まる
 - レイヤー: 5（トランザクション）
@@ -230,6 +232,8 @@ REPEATABLE READ で、スナップショットを取ったあとにほかのセ�
 ### No. 12 REPEATABLE READ の UPDATE がスナップショットの値で成功する
 
 REPEATABLE READ で、No. 11 と同じ状況の UPDATE（条件付き、`version` 列を使う楽観ロック、`RETURNING` 付き）が、スナップショットの値で条件を判定して `UPDATE 1` を返す。`RETURNING` もスナップショットの値から計算した値を返す。`INSERT ... ON CONFLICT DO UPDATE` は、スナップショットに無い行（ほかのセッションがコミットしたもの）との衝突として扱い、その行の値から更新して `INSERT 0 1` を返す。どの場合も `40001` は COMMIT のときに出る。PostgreSQL はその文で `40001` を返す。最終的なデータは同じで、Lost Update は起きない。
+
+Aurora DSQL でも、UPDATE はスナップショットの値で条件を判定して `UPDATE 1` を返し、`40001` は COMMIT で出た。ほかのセッションがまだコミットしていない場合（最小再現の RETURNING）、TiDB の UPDATE はその COMMIT まで待ち、DSQL は待たなかった。コミットを終えていた場合（`version` 列）は、どちらも待たなかった（[ROUND5-RESULTS.md](ROUND5-RESULTS.ja.md)。DSQL で試したのはこの2つだけ）。
 
 - 危険度: B
   - 古い値を読んでから COMMIT で失敗するまでの間に外部への副作用がある処理では、A 相当として扱う。PostgreSQL の REPEATABLE READ では、UPDATE（`INSERT ... ON CONFLICT DO UPDATE` を含む）の文の時点で `40001` になるので、副作用がその文より後にあれば、実行される前に止まる

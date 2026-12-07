@@ -218,6 +218,8 @@ The results after the wait are consistent with the isolation level, and the diff
 
 In REPEATABLE READ, a locking read of a row that another session changed and committed after the snapshot returns the old value and succeeds. `40001` comes at COMMIT. PostgreSQL gives `40001` at that read. The same with `FOR UPDATE`, `FOR NO KEY UPDATE`, `FOR SHARE`, `NOWAIT` and `SKIP LOCKED`. A `FOR UPDATE` that returned the old value still holds the row lock (an UPDATE from a third session waited).
 
+On Aurora DSQL too, `FOR UPDATE` returned the value from before the other session's change, and `40001` came at COMMIT. TiDB waited for the other session's COMMIT before returning the old value, and DSQL did not wait ([ROUND5-RESULTS.md](ROUND5-RESULTS.md); only `FOR UPDATE` was tried on DSQL).
+
 - Severity: B
   - Where a process has a side effect outside the database between reading the old value and failing at COMMIT, treat this as A. On PostgreSQL in REPEATABLE READ, `40001` comes at the locking read itself, so a side effect placed after that statement is stopped before it runs
 - Layer: 5 (transactions)
@@ -230,6 +232,8 @@ In REPEATABLE READ, a locking read of a row that another session changed and com
 ### No. 12 In REPEATABLE READ, UPDATEs succeed on snapshot values
 
 In REPEATABLE READ, an UPDATE in the same situation (conditional, optimistic locking on a `version` column, with `RETURNING`) decides on the snapshot value and returns `UPDATE 1`. `RETURNING` also returns a value computed from the snapshot. `INSERT ... ON CONFLICT DO UPDATE` conflicts with a row that is not in the snapshot (committed by another session), updates from that row's value and returns `INSERT 0 1`. In every case `40001` comes at COMMIT. PostgreSQL gives `40001` at the statement. The final data is the same, and no update is lost.
+
+On Aurora DSQL too, the UPDATE decided on the snapshot value and returned `UPDATE 1`, and `40001` came at COMMIT. When the other session had not committed yet (the RETURNING repro), TiDB's UPDATE waited for that COMMIT and DSQL's did not. When it had committed before the UPDATE (the `version` column), neither waited ([ROUND5-RESULTS.md](ROUND5-RESULTS.md); only these two were tried on DSQL).
 
 - Severity: B
   - Where a process has a side effect outside the database between reading the old value and failing at COMMIT, treat this as A. On PostgreSQL in REPEATABLE READ, `40001` comes at the UPDATE (or `INSERT ... ON CONFLICT DO UPDATE`) itself, so a side effect placed after that statement is stopped before it runs
