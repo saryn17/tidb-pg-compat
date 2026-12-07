@@ -104,6 +104,9 @@ for _lang, _sfx in (("ja", ".ja"), ("en", "")):
         (_lang, "ROUND2-RESULTS", "number", "-", "5.1"): AREA,
         (_lang, "ROUND2-RESULTS", "number", "-", "5.2"): AREA,
         (_lang, "ROUND2-RESULTS", "link", "+", f"ROUND2-RESULTS{_sfx}.md"): "the split pages link to the contents page",
+        **{(_lang, "ROUND2-RESULTS", "link", "+", f"PRACTICAL-SCENARIOS{_sfx}.md#scenario-{_n}"): (
+            "page 4 links scenarios 2, 5, 6 and 8 to their sections and rows in PRACTICAL-SCENARIOS")
+           for _n in (2, 5, 6, 8)},
         (_lang, "ROUND3-RESULTS", "code", "-", "M-07"): ("an expected-value check names the output line by its text "
                                                         "instead of its label; both match the same lines of the logs"),
         (_lang, "ROUND3-RESULTS", "code", "+", "timestamp (without time zone) column"): (

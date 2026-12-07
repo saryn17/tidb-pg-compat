@@ -6,7 +6,7 @@
 
 ## Spring Boot のアプリ（`apps/spring-jpa`）
 
-このアプリは、シナリオ2（@Version）、5（制約名）、6（起動時のマイグレーション）、8（例外の握りつぶし）、COMMIT 時の 40001 の例外と再試行、ENUM の抽出を、1回の起動で順に実行する。結果の読み方は [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)。
+このアプリは、[シナリオ2](PRACTICAL-SCENARIOS.ja.md#scenario-2)（@Version）、[5](PRACTICAL-SCENARIOS.ja.md#scenario-5)（制約名）、[6](PRACTICAL-SCENARIOS.ja.md#scenario-6)（起動時のマイグレーション）、[8](PRACTICAL-SCENARIOS.ja.md#scenario-8)（例外の握りつぶし）、COMMIT 時の 40001 の例外と再試行、ENUM の抽出を、1回の起動で順に実行する。結果の読み方は [PRACTICAL-SCENARIOS.md](PRACTICAL-SCENARIOS.ja.md)。
 
 ### 設定を足さずに起動
 

@@ -263,6 +263,7 @@ Timeline (REPEATABLE READ, DataSourceTransactionManager, balance starts at 100):
 
 ---
 
+<a id="scenario-5"></a>
 ## Scenario 5: returning "this email address is already registered" at sign-up
 
 | Item | Content |
@@ -319,6 +320,7 @@ Timeline (in one session; `INITIALLY DEFERRED`, row 1 has pos 1, row 2 has pos 2
 
 ---
 
+<a id="scenario-6"></a>
 ## Scenario 6: a migration tool runs at app startup
 
 | Item | Content |
@@ -382,7 +384,7 @@ These gave the same results as PostgreSQL. Pitfalls that exist on PostgreSQL exi
 
 | No. | Scenario | Result (the same on PostgreSQL and TiDB) | Evidence |
 |---|---|---|---|
-| 2 | Optimistic locking with JPA's `@Version` | In READ COMMITTED, `ObjectOptimisticLockingFailureException` arrives on both, so the app can tell the user that someone else updated the record. In REPEATABLE READ, both give `CannotAcquireLockException` (not the optimistic locking exception). TiDB raises it at COMMIT and PostgreSQL at the UPDATE of the flush, but Hibernate flushes at COMMIT, so on both it arrives at the end of the transaction | [PostgreSQL 17](results/pg17/spring_all_20261203-222702.txt), [TiDB](results/tidb/spring_all_defaultschema_20261203-222146.txt) |
+| <a id="scenario-2"></a>2 | Optimistic locking with JPA's `@Version` | In READ COMMITTED, `ObjectOptimisticLockingFailureException` arrives on both, so the app can tell the user that someone else updated the record. In REPEATABLE READ, both give `CannotAcquireLockException` (not the optimistic locking exception). TiDB raises it at COMMIT and PostgreSQL at the UPDATE of the flush, but Hibernate flushes at COMMIT, so on both it arrives at the end of the transaction | [PostgreSQL 17](results/pg17/spring_all_20261203-222702.txt), [TiDB](results/tidb/spring_all_defaultschema_20261203-222146.txt) |
 | 7 | Soft delete and a partial UNIQUE index | With a UNIQUE on `WHERE deleted_at IS NULL`, the first active row with the same email as a deleted one goes in, and a second active one gets `23505` | Part 1 of `r2_ddl.sql` ([PostgreSQL 17](results/pg17/r2_ddl_20261203-183541.txt), [TiDB](results/tidb/r2_ddl_20261203-215402.txt)) |
-| 8 | Swallowing an exception and carrying on | Nothing was partly committed. Statements after an error get `25P02`. JPA raises an exception at the next query. With JdbcTemplate and plain JDBC, COMMIT after an error returns without an exception, and the whole transaction is silently rolled back. With SAVEPOINT or pgJDBC's `autosave=always`, the rows before and after the error remain | The Spring app's `swallow` (as above), [JDBC](results/tidb/r2_txerror_jdbc_20261203-215444.txt), [SQL](results/tidb/r2_txerror_20261203-215306.txt) |
+| <a id="scenario-8"></a>8 | Swallowing an exception and carrying on | Nothing was partly committed. Statements after an error get `25P02`. JPA raises an exception at the next query. With JdbcTemplate and plain JDBC, COMMIT after an error returns without an exception, and the whole transaction is silently rolled back. With SAVEPOINT or pgJDBC's `autosave=always`, the rows before and after the error remain | The Spring app's `swallow` (as above), [JDBC](results/tidb/r2_txerror_jdbc_20261203-215444.txt), [SQL](results/tidb/r2_txerror_20261203-215306.txt) |
 | 14 | Row-level security and column-level GRANT | Other tenants' rows are not visible, UPDATE and DELETE affect 0 rows, and an INSERT in another tenant's name gets `42501`. SELECT and UPDATE of a column without the privilege get `42501`. The only difference is the `GRANT` command tag (PostgreSQL: `GRANT ROLE`) | `r2_rls.sql` ([PostgreSQL 17](results/pg17/r2_rls_20261203-220809.txt), [TiDB](results/tidb/r2_rls_20261203-222956.txt)) |

@@ -263,6 +263,7 @@ READ COMMITTED では、手順8でどちらもジョブ3を返し、COMMIT が�
 
 ---
 
+<a id="scenario-5"></a>
 ## シナリオ5: 会員登録で「このメールアドレスは登録済みです」と返す
 
 | 項目 | 内容 |
@@ -319,6 +320,7 @@ READ COMMITTED では、手順8でどちらもジョブ3を返し、COMMIT が�
 
 ---
 
+<a id="scenario-6"></a>
 ## シナリオ6: アプリの起動時にマイグレーションツールを実行する
 
 | 項目 | 内容 |
@@ -382,7 +384,7 @@ PostgreSQL と同じ結果だったもの。PostgreSQL でも起きる注意点�
 
 | No. | シナリオ | 結果（PostgreSQL と TiDB で同じ） | 根拠 |
 |---|---|---|---|
-| 2 | JPA の `@Version` で楽観ロック | READ COMMITTED では両方とも `ObjectOptimisticLockingFailureException` が届き、「他の人が更新しました」と出し分けられる。REPEATABLE READ では両方とも `CannotAcquireLockException`（楽観ロックの例外ではない）。TiDB は COMMIT で、PostgreSQL は flush の UPDATE で出るが、Hibernate は COMMIT のときに flush するので、どちらもトランザクションの終わりで届く | [PostgreSQL 17](results/pg17/spring_all_20261203-222702.txt)、[TiDB](results/tidb/spring_all_defaultschema_20261203-222146.txt) |
+| <a id="scenario-2"></a>2 | JPA の `@Version` で楽観ロック | READ COMMITTED では両方とも `ObjectOptimisticLockingFailureException` が届き、「他の人が更新しました」と出し分けられる。REPEATABLE READ では両方とも `CannotAcquireLockException`（楽観ロックの例外ではない）。TiDB は COMMIT で、PostgreSQL は flush の UPDATE で出るが、Hibernate は COMMIT のときに flush するので、どちらもトランザクションの終わりで届く | [PostgreSQL 17](results/pg17/spring_all_20261203-222702.txt)、[TiDB](results/tidb/spring_all_defaultschema_20261203-222146.txt) |
 | 7 | 論理削除と部分 UNIQUE インデックス | `WHERE deleted_at IS NULL` の UNIQUE で、削除済みと同じメールの有効な1件目は入り、有効な2件目は `23505` | `r2_ddl.sql` の 1（[PostgreSQL 17](results/pg17/r2_ddl_20261203-183541.txt)、[TiDB](results/tidb/r2_ddl_20261203-215402.txt)） |
-| 8 | 例外を握りつぶして処理を続ける | 一部だけコミットされることは無かった。エラーの後の文は `25P02` になる。JPA は次の問い合わせで例外が出る。JdbcTemplate と素の JDBC では、エラーのあとでも COMMIT が例外を出さずに戻るが、トランザクション全体は取り消されている。SAVEPOINT や pgJDBC の `autosave=always` を使えば、エラーの前後の行は残る | Spring アプリの `swallow`（同上）、[JDBC](results/tidb/r2_txerror_jdbc_20261203-215444.txt)、[SQL](results/tidb/r2_txerror_20261203-215306.txt) |
+| <a id="scenario-8"></a>8 | 例外を握りつぶして処理を続ける | 一部だけコミットされることは無かった。エラーの後の文は `25P02` になる。JPA は次の問い合わせで例外が出る。JdbcTemplate と素の JDBC では、エラーのあとでも COMMIT が例外を出さずに戻るが、トランザクション全体は取り消されている。SAVEPOINT や pgJDBC の `autosave=always` を使えば、エラーの前後の行は残る | Spring アプリの `swallow`（同上）、[JDBC](results/tidb/r2_txerror_jdbc_20261203-215444.txt)、[SQL](results/tidb/r2_txerror_20261203-215306.txt) |
 | 14 | 行レベルセキュリティと列単位の GRANT | ほかのテナントの行は見えず、UPDATE と DELETE は0行、ほかのテナント名義の INSERT は `42501`。権限の無い列の SELECT と UPDATE は `42501`。違いは `GRANT` の応答タグ（PostgreSQL は `GRANT ROLE`）だけ | `r2_rls.sql`（[PostgreSQL 17](results/pg17/r2_rls_20261203-220809.txt)、[TiDB](results/tidb/r2_rls_20261203-222956.txt)） |
