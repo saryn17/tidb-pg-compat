@@ -1,14 +1,17 @@
-"""Self-test for tools/gen_r2.py: damaged copies of the JDBC logs (rounds 3 and 4) and of the Aurora DSQL logs (round 5)
-must stop the generation of every page that uses them.
+"""Self-test for tools/gen_r2.py: damaged copies of the JDBC logs (rounds 3, 4 and 6), of the psql logs of round 6 and of
+the Aurora DSQL logs (round 5) must stop the generation of every page that uses them.
 
   python -I -X utf8 tools/selftest_gen.py [repo root]
 
 The script copies tools/ and results/ into a temporary folder, damages the copy in one way, runs gen_r2.py on the copy
 for each template that reads the damaged logs, and checks that it stops with the message of a check meant to catch
 that damage:
-  number    one value in one log changed (-32400 s to -32340 s)         -> "same:" (the three runs differ), or the
+  number    one value in one log changed (-32400 s to -32340 s; in the round 6 JDBC logs, the first epoch 1796299200
+            after the start of block (i), and in the round 6 psql logs the first 1796299200.000000, to 1796299260)
+                                                                        -> "same:" (the three runs differ), or the
                                                                            block check, when it comes first
-  exit      all three logs end with "# exit code: 1"                    -> "exit code:"
+  exit      all three logs end with "# exit code: 1" (psql: "# psql exit code: 1")
+                                                                        -> "exit code:"
   missing   one of the three logs deleted                               -> "same:" ... "expected 3"
   swap      in all three logs, the results under "== (i)" and "== (ii)" swapped, headers kept
                                                                         -> "expectb:" ... "block (i)"
@@ -19,6 +22,10 @@ Round 4 logs (results/tidb/r4_tz_jdbc_*.txt): ROUND4-RESULTS.md, ROUND4-RESULTS.
 04 (ja, en) get all five; report 01 gets the first four, as it makes no claim about the swapped value. Round 3 logs
 (results/tidb/r3_tz_jdbc_*.txt): ROUND3-RESULTS.md and ROUND3-RESULTS.ja.md get the first four; the value lines of
 their blocks are the same in (i) and (ii), so swapping them changes nothing.
+Round 6 logs, with the JVM in UTC: the TiDB logs of R4TzDefaults (results/tidb/r6_r4_tz_jdbc_utc_*.txt) get all five
+for ROUND6-RESULTS.md and ROUND6-RESULTS.ja.md (in them the "c_local DEFAULT LOCALTIMESTAMP" lines of (i) and (ii)
+differ); those of R3TzJdbc (r6_r3_tz_jdbc_utc_*.txt) get the first four; the TiDB psql logs (r6_tz_utc_*.txt) get number,
+exit and missing (they have no connection-method blocks).
 Round 5 logs (results/dsql/mr-forupdate_RR_run*.json, two-session runs): ROUND5-RESULTS.md and ROUND5-RESULTS.ja.md get
   dmissing  one of the three .json logs deleted                         -> "same:" ... "expected 3"
   dvalue    in one log, step 4 returns (1, 1) instead of (1, 0)         -> "same:" ... "differ"
@@ -48,6 +55,7 @@ ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.pat
 FOUR = ["number", "exit", "missing", "swap"]
 ALL = FOUR + ["value"]
 DSQL = ["dmissing", "dvalue", "dwait", "dstatus", "dexpect"]
+PSQL = ["number", "exit", "missing"]
 REPORTS = [(f"tools/reports/{lang}/{name}.tpl.md", f"reports/{lang}/{name}.md", cases)
            for lang in ("ja", "en")
            for name, cases in (("01-tz-naive-input", FOUR), ("03-tz-to-timestamp", ALL),
@@ -57,7 +65,13 @@ TARGETS = [("results/tidb/r4_tz_jdbc_*.txt", [("tools/ROUND4.en.tpl.md", "ROUND4
            ("results/tidb/r3_tz_jdbc_*.txt", [("tools/ROUND3.en.tpl.md", "ROUND3-RESULTS.md", FOUR),
                                               ("tools/ROUND3.tpl.md", "ROUND3-RESULTS.ja.md", FOUR)]),
            ("results/dsql/mr-forupdate_RR_run*.json", [("tools/ROUND5.en.tpl.md", "ROUND5-RESULTS.md", DSQL),
-                                                       ("tools/ROUND5.tpl.md", "ROUND5-RESULTS.ja.md", DSQL)])]
+                                                       ("tools/ROUND5.tpl.md", "ROUND5-RESULTS.ja.md", DSQL)]),
+           ("results/tidb/r6_r4_tz_jdbc_utc_*.txt", [("tools/ROUND6.en.tpl.md", "ROUND6-RESULTS.md", ALL),
+                                                     ("tools/ROUND6.tpl.md", "ROUND6-RESULTS.ja.md", ALL)]),
+           ("results/tidb/r6_r3_tz_jdbc_utc_*.txt", [("tools/ROUND6.en.tpl.md", "ROUND6-RESULTS.md", FOUR),
+                                                     ("tools/ROUND6.tpl.md", "ROUND6-RESULTS.ja.md", FOUR)]),
+           ("results/tidb/r6_tz_utc_*.txt", [("tools/ROUND6.en.tpl.md", "ROUND6-RESULTS.md", PSQL),
+                                             ("tools/ROUND6.tpl.md", "ROUND6-RESULTS.ja.md", PSQL)])]
 EXPECT = {"number": [["same:", "differ"], ["expectb:", "block (i)"]], "exit": [["exit code:", "expected 0"]],
           "missing": [["same:", "expected 3"]], "swap": [["expectb:", "block (i)"]],
           "value": [["expectb:", "block (i)"]], "dmissing": [["same:", "expected 3"]],
@@ -88,14 +102,20 @@ def heads(lines):
 
 def change_number(text):
     lines = text.split("\n")
+    if not any(l.startswith("== (i) ") for l in lines):  # a psql log
+        k = next(i for i, l in enumerate(lines) if "1796299200.000000" in l)
+        lines[k] = lines[k].replace("1796299200.000000", "1796299260.000000", 1)
+        return "\n".join(lines)
     start = heads(lines)[0]
-    k = next(i for i in range(start, len(lines)) if "-32400 s" in lines[i])
-    lines[k] = lines[k].replace("-32400 s", "-32340 s", 1)
+    old, new = ("-32400 s", "-32340 s") if any("-32400 s" in l for l in lines[start:]) else ("epoch 1796299200",
+                                                                                             "epoch 1796299260")
+    k = next(i for i in range(start, len(lines)) if old in lines[i])
+    lines[k] = lines[k].replace(old, new, 1)
     return "\n".join(lines)
 
 
 def exit_one(text):
-    return re.sub(r"^# exit code: 0$", "# exit code: 1", text, flags=re.M)
+    return re.sub(r"^# (psql )?exit code: 0$", r"# \1exit code: 1", text, flags=re.M)
 
 
 def swap_i_ii(text):
